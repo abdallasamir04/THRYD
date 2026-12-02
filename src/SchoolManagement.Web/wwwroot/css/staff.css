@@ -1037,3 +1037,155 @@ a.leader-card__position:hover { background: var(--color-primary-soft); text-deco
 @media (max-width: 640px) {
     .sub-grid { padding: 0; }
 }
+
+/* ---------------------------------------------------------------- subject colours, breaks and unassigned lessons (timetable grids)
+   A lesson takes its department's tone (SubjectColors.cs): the app's avatar tones plus a few timetable tones, each with a
+   light and a dark value. Text stays in the theme's text colours, so contrast never depends on the subject colour. */
+:root {
+    --subj-orange: #c2410c; --subj-orange-soft: #ffedd5;
+    --subj-fuchsia: #a21caf; --subj-fuchsia-soft: #fae8ff;
+    --subj-lime: #4d7c0f; --subj-lime-soft: #ecfccb;
+    --subj-brown: #8a4b1f; --subj-brown-soft: #f5e9dd;
+    --subj-gold: #a16207; --subj-gold-soft: #fef6c3;
+    --subj-slate: #475569; --subj-slate-soft: #e9eef4;
+    --subj-red: #b91c1c; --subj-red-soft: #fee4e2;
+}
+:root[data-theme="dark"] {
+    --subj-orange: #fdba74; --subj-orange-soft: rgb(251 146 60 / 0.15);
+    --subj-fuchsia: #f0abfc; --subj-fuchsia-soft: rgb(232 121 249 / 0.14);
+    --subj-lime: #bef264; --subj-lime-soft: rgb(163 230 53 / 0.13);
+    --subj-brown: #e7b98a; --subj-brown-soft: rgb(214 160 110 / 0.15);
+    --subj-gold: #fde047; --subj-gold-soft: rgb(250 204 21 / 0.13);
+    --subj-slate: #cbd5e1; --subj-slate-soft: rgb(203 213 225 / 0.12);
+    --subj-red: #fca5a5; --subj-red-soft: rgb(248 113 113 / 0.14);
+}
+.tt-subj--blue { --subj: var(--tone-blue); --subj-soft: var(--tone-blue-soft); }
+.tt-subj--green { --subj: var(--tone-green); --subj-soft: var(--tone-green-soft); }
+.tt-subj--teal { --subj: var(--tone-teal); --subj-soft: var(--tone-teal-soft); }
+.tt-subj--amber { --subj: var(--tone-amber); --subj-soft: var(--tone-amber-soft); }
+.tt-subj--cyan { --subj: var(--tone-cyan); --subj-soft: var(--tone-cyan-soft); }
+.tt-subj--violet { --subj: var(--tone-violet); --subj-soft: var(--tone-violet-soft); }
+.tt-subj--rose { --subj: var(--tone-rose); --subj-soft: var(--tone-rose-soft); }
+.tt-subj--indigo { --subj: var(--tone-indigo); --subj-soft: var(--tone-indigo-soft); }
+.tt-subj--orange { --subj: var(--subj-orange); --subj-soft: var(--subj-orange-soft); }
+.tt-subj--fuchsia { --subj: var(--subj-fuchsia); --subj-soft: var(--subj-fuchsia-soft); }
+.tt-subj--lime { --subj: var(--subj-lime); --subj-soft: var(--subj-lime-soft); }
+.tt-subj--brown { --subj: var(--subj-brown); --subj-soft: var(--subj-brown-soft); }
+.tt-subj--gold { --subj: var(--subj-gold); --subj-soft: var(--subj-gold-soft); }
+.tt-subj--slate { --subj: var(--subj-slate); --subj-soft: var(--subj-slate-soft); }
+.tt-subj--red { --subj: var(--subj-red); --subj-soft: var(--subj-red-soft); }
+
+.tt-cell--filled.tt-subj { background: var(--subj-soft); border-color: color-mix(in srgb, var(--subj) 26%, transparent); border-inline-start: 4px solid var(--subj); }
+.tt-cell--filled.tt-subj:hover { border-color: color-mix(in srgb, var(--subj) 55%, transparent); }
+/* Existing states keep their meaning on top of the subject colour. */
+.tt-cell--filled.tt-subj.has-sub { border-inline-start-color: var(--color-warning); }
+.tt-cell--filled.tt-subj.has-conflict { border-color: var(--color-error); border-inline-start-color: var(--color-error); }
+
+/* A lesson without a teacher (teachers not distributed yet): the subject stays, the teacher line says so. */
+.tt-cell__line--unassigned { align-self: flex-start; max-width: 100%; padding: 0 7px; border-radius: var(--radius-pill); border: 1px dashed color-mix(in srgb, var(--subj, var(--color-text-muted)) 45%, var(--color-border));
+    background: var(--color-surface); color: var(--color-text-muted); font-size: 0.68rem; font-weight: 700; line-height: 1.6; }
+.tt-swatch--unassigned { background: var(--color-surface); border-style: dashed; border-color: var(--color-text-faint); }
+
+/* Breaks (Break, Breakfast…): neutral stripes, never a lesson colour, never clickable. */
+.tt-break, .tt-cell--break, .tt-swatch--break {
+    background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-text-muted) 11%, var(--color-surface)) 0 7px,
+        color-mix(in srgb, var(--color-text-muted) 4%, var(--color-surface)) 7px 14px);
+    border: 1px solid var(--color-border); color: var(--color-text-muted);
+}
+.tt__cell--break { display: flex; }
+.tt-break { flex: 1; display: flex; align-items: center; justify-content: center; border-radius: 12px; min-width: 0; }
+.tt-break__label { writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 800; font-size: 0.78rem; letter-spacing: 0.14em; text-transform: uppercase; white-space: nowrap; }
+.tt-cell--break { align-items: center; text-align: center; min-height: 52px; border-radius: 10px; }
+.tt-cell--break .tt-cell__title { color: var(--color-text-muted); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.tt__period--break { background: color-mix(in srgb, var(--color-text-muted) 10%, var(--color-surface)); }
+.tt__period--break { padding-inline: 2px; }
+.tt__period--break .tt__slotname { color: var(--color-text-muted); font-size: 0.7rem; line-height: 1.15; }
+.tt__period--break .tt__time { white-space: normal; line-height: 1.25; }
+.tt__tag--break { background: var(--color-surface-raised); color: var(--color-text-muted); }
+.tt-dayCard__row.is-break .tt__slot { background: color-mix(in srgb, var(--color-text-muted) 10%, var(--color-surface)); }
+.tt-dayCard__row.is-break .tt__slot, .tt-dayCard__row.is-break .tt-cell { min-height: 44px; }
+
+/* Class grid: each column sized for its content (breaks narrow, lessons readable), scrolling sideways when needed. */
+.tt.tt--days-rows { grid-template-columns: var(--tt-template, 96px repeat(var(--tt-cols, 10), minmax(74px, 1fr))); }
+.tt--days-rows .tt-cell__title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.2; overflow-wrap: anywhere; }
+.tt--days-rows .tt__period { min-height: 64px; }
+/* 12-hour times ("08:00 AM – 09:00 AM") may wrap inside a period header rather than overflow it. */
+.tt--days-rows .tt__period .tt__time { white-space: normal; line-height: 1.25; }
+.tt--days-rows .tt-cell--filled .tt-cell__meta { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; }
+
+/* Subject legend (the colours used in this timetable). */
+.tt-subjects { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.tt-subjects li { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 4px; border-radius: var(--radius-pill); font-size: 0.74rem; font-weight: 700;
+    background: var(--subj-soft); border: 1px solid color-mix(in srgb, var(--subj) 30%, transparent); color: var(--color-text); }
+.tt-subjects li::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--subj); margin-inline-start: 4px; }
+
+/* ---------------------------------------------------------------- class timetable: fits the available width
+   The class grid's columns are proportional (see _Grid.cshtml), so the whole week — every day, period, Breakfast and Break —
+   is always visible without sideways scrolling. The card is a size container: text and spacing tighten as it gets narrower,
+   and below a usable width the class timetable switches to the day cards instead of clipping. Class grid only. */
+.tt-card:has(.tt--days-rows) { container: tt-class / inline-size; }
+.tt-wrap:has(> .tt--days-rows) { overflow-x: visible; }
+.tt--days-rows > * { min-width: 0; }
+.tt--days-rows .tt__day { padding: 8px 10px; }
+.tt__dayname-short { display: none; }
+.tt--days-rows .tt__period { padding: 8px 4px; }
+.tt--days-rows .tt__period .tt__slotname { text-align: center; overflow-wrap: break-word; line-height: 1.15; }
+.tt--days-rows .tt-cell__title { overflow-wrap: break-word; hyphens: auto; }
+.tt--days-rows .tt-cell__line--unassigned { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Laptops (about 1440px and below with the sidebar open). */
+@container tt-class (max-width: 1120px) {
+    .tt.tt--days-rows { gap: 4px; }
+    .tt--days-rows .tt__day { padding: 6px; min-height: 76px; }
+    .tt--days-rows .tt__dayname { font-size: 0.8rem; }
+    .tt--days-rows .tt-cell { min-height: 76px; padding: 6px 5px; }
+    .tt--days-rows .tt-cell--filled.tt-subj { border-inline-start-width: 3px; }
+    .tt--days-rows .tt-cell__title { font-size: 0.8rem; }
+    .tt--days-rows .tt-cell__meta { font-size: 0.64rem; }
+    .tt--days-rows .tt-cell__line--unassigned { font-size: 0.64rem; padding: 0 5px; }
+    .tt--days-rows .tt-cell__line--unassigned .icon { display: none; }
+    .tt--days-rows .tt__period { padding: 6px 2px; min-height: 58px; }
+    .tt--days-rows .tt__period .tt__slotname { font-size: 0.74rem; }
+    .tt--days-rows .tt__period .tt__time { font-size: 0.62rem; }
+    .tt--days-rows .tt__period--break .tt__slotname { font-size: 0.62rem; }
+    .tt--days-rows .tt__period--break .tt__time { font-size: 0.58rem; }
+    .tt--days-rows .tt-break__label { font-size: 0.7rem; letter-spacing: 0.1em; }
+}
+
+/* Small laptops / large tablets: short day names, the most compact cards. */
+@container tt-class (max-width: 880px) {
+    .tt--days-rows .tt__day { padding: 6px; }
+    .tt--days-rows .tt__dayname-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .tt--days-rows .tt__dayname-short { display: inline; }
+    .tt--days-rows .tt-cell { min-height: 70px; padding: 5px 3px; }
+    .tt--days-rows .tt-cell__title { font-size: 0.72rem; -webkit-line-clamp: 3; hyphens: auto; }
+    .tt--days-rows .tt-cell__line--unassigned { font-size: 0.58rem; padding: 0 2px; letter-spacing: -0.01em; }
+    .tt--days-rows .tt__period--break .tt__time--range > span { display: block; }
+    .tt--days-rows .tt__period .tt__slotname { font-size: 0.68rem; }
+    .tt--days-rows .tt__period .tt__time { font-size: 0.58rem; }
+    .tt--days-rows .tt__tag--break { font-size: 0.56rem; padding: 0 4px; }
+    .tt--days-rows .tt__period--break .tt__slotname { font-size: 0.56rem; }
+}
+
+/* Too narrow for a readable week grid: the same lessons as one card per day (no column is ever hidden or clipped). */
+@container tt-class (max-width: 680px) {
+    .tt-wrap:has(> .tt--days-rows) { display: none; }
+    .tt-days--class { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+}
+
+/* The "Unassigned" label follows its own card's width (whatever the screen): the icon goes first, then the text tightens. */
+.tt--days-rows .tt-cell--filled { container: tt-cell / inline-size; }
+@container tt-cell (max-width: 96px) { .tt--days-rows .tt-cell__line--unassigned .icon { display: none; } }
+@container tt-cell (max-width: 76px) { .tt--days-rows .tt-cell__line--unassigned { font-size: 0.58rem; padding: 0 3px; } }
+@container tt-cell (max-width: 62px) { .tt--days-rows .tt-cell__line--unassigned { font-size: 0.5rem; padding: 0 1px; letter-spacing: -0.01em; } }
+
+/* ---------------------------------------------------------------- class timetable lesson cards: centred, no "Unassigned" badge
+   The badge is hidden on purpose (display only): the lesson stays unassigned in the data, PTC still reports it, the card's
+   accessible name still says "(unassigned)", and an assigned teacher's name shows as usual. Lesson cards only — day labels,
+   period, Breakfast and Break headers keep their alignment. */
+.tt-cell--filled .tt-cell__line--unassigned { display: none; }
+.tt-legend li:has(> .tt-swatch--unassigned) { display: none; }
+.tt--days-rows .tt-cell--filled, .tt-days--class .tt-cell--filled { align-items: center; text-align: center; }
+.tt--days-rows .tt-cell--filled .tt-cell__line, .tt-days--class .tt-cell--filled .tt-cell__line { justify-content: center; max-width: 100%; }
+/* An assigned teacher's name wraps (centred) instead of being cut off in a narrow card. */
+.tt--days-rows .tt-cell--filled .tt-cell__line { white-space: normal; overflow-wrap: anywhere; line-height: 1.2; }

@@ -8,6 +8,11 @@
     var periodsUrl = Model.IsClass ? $"/timetable/periods?classId={Model.EntityId}" : "/timetable/periods";
     var sessions = g.Sessions.Count;
     var pdfPath = (Model.IsClass ? "/timetable/classes/" : "/timetable/teachers/") + Model.EntityId + "/pdf";
+    var unassigned = g.Sessions.Count(s => s.IsUnassigned);
+    var hasBreaks = g.Slots.Any(s => s.IsBreak);
+    // The subjects in this timetable with their colours (the same colour in every timetable).
+    var subjectTones = g.Sessions.GroupBy(s => s.DepartmentName).OrderBy(x => x.Key)
+        .Select(x => (Department: x.Key, Tone: SubjectColors.For(x.Key), Subjects: x.Select(s => s.Subject).Distinct().Order().ToList())).ToList();
 }
 <span data-refresh-on-save hidden></span>
 
@@ -63,11 +68,27 @@
             <li><span class="tt-swatch tt-swatch--sub"></span>Substitution (this week)</li>
         }
         <li><span class="tt-swatch tt-swatch--empty"></span>Free</li>
+        @if (hasBreaks) { <li><span class="tt-swatch tt-swatch--break"></span>Break</li> }
+        @if (unassigned > 0) { <li><span class="tt-swatch tt-swatch--unassigned"></span>Teacher unassigned</li> }
         <li><span class="tt-swatch tt-swatch--na"></span>No period that day</li>
         @if (g.Problems.Count > 0) { <li><span class="tt-swatch tt-swatch--conflict"></span>Conflict</li> }
         @if (g.Cancelled.Count > 0) { <li><span class="tt-swatch tt-swatch--cancelled"></span>Cancelled lesson</li> }
     </ul>
 </div>
+@if (subjectTones.Count > 0)
+{
+    <ul class="tt-subjects" aria-label="Subject colours">
+        @foreach (var t in subjectTones)
+        {
+            <li class="tt-subj--@t.Tone" dir="auto" title="@string.Join(", ", t.Subjects)">@t.Department</li>
+        }
+    </ul>
+}
+
+@if (Model.IsClass && unassigned > 0)
+{
+    <div class="notice">@Ui.Icon("user")<div class="notice__body"><strong>@(unassigned == sessions ? "No teachers assigned yet." : $"{Ui.Plural(unassigned, "lesson has", "lessons have")} no teacher yet.")</strong>Teachers have not been distributed to classes yet, so these lessons are shown as “Unassigned”. Open a lesson and choose Edit session to assign its teacher; until then it counts in no teacher's workload and gives PTC no teacher.</div></div>
+}
 
 @if (noTimes)
 {

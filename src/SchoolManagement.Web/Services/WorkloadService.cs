@@ -238,8 +238,8 @@ public sealed class WorkloadService(SchoolDbContext db, ICurrentUser currentUser
             .Select(g => new { g.Key.TeacherId, g.Key.Category, Sum = g.Sum(x => x.Periods) })
             .ToListAsync(ct);
         var byTeacher = sums.ToLookup(s => s.TeacherId);
-        var sessions = await db.TimetableAssignments.AsNoTracking().ActiveIn(week)
-            .GroupBy(t => t.TeacherId).Select(g => new { g.Key, Count = g.Count() })
+        var sessions = await db.TimetableAssignments.AsNoTracking().ActiveIn(week).Where(t => t.TeacherId != null)
+            .GroupBy(t => t.TeacherId!.Value).Select(g => new { g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.Key, x => x.Count, ct);
 
         IEnumerable<WorkloadSummary> result = list.Select(t =>

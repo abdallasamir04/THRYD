@@ -163,8 +163,8 @@ public sealed class AssignPeriodModel
     [Required(ErrorMessage = "Choose the subject.")]
     public string? Subject { get; set; }
 
+    /// <summary>Null = unassigned (teachers not distributed to classes yet): the lesson is kept without a teacher.</summary>
     [Display(Name = "Teacher")]
-    [Required(ErrorMessage = "Choose the teacher.")]
     public int? TeacherId { get; set; }
 
     [Display(Name = "Notes")]

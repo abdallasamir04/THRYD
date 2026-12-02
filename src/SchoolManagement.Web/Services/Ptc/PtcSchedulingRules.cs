@@ -77,9 +77,10 @@ public static class PtcSchedulingRules
         var lessonClasses = weeks.Keys.ToList();
         var first = weeks.Values.Min();
         var last = weeks.Values.Max();
+        // Only lessons with an actual, current teacher: an unassigned lesson (teachers not distributed yet) gives PTC no teacher.
         var lessons = await db.TimetableAssignments.AsNoTracking()
-            .Where(t => lessonClasses.Contains(t.SchoolClassId) && t.Teacher.ArchivedAt == null && t.StartsOn <= last && (t.EndedOn == null || t.EndedOn > first))
-            .Select(t => new { t.Id, t.SchoolClassId, t.StartsOn, t.EndedOn, t.DepartmentId, DepartmentName = t.Department.Name, t.Subject, t.TeacherId, TeacherName = t.Teacher.FullName })
+            .Where(t => lessonClasses.Contains(t.SchoolClassId) && t.TeacherId != null && t.Teacher!.ArchivedAt == null && t.StartsOn <= last && (t.EndedOn == null || t.EndedOn > first))
+            .Select(t => new { t.Id, t.SchoolClassId, t.StartsOn, t.EndedOn, t.DepartmentId, DepartmentName = t.Department.Name, t.Subject, TeacherId = t.TeacherId!.Value, TeacherName = t.Teacher!.FullName })
             .ToListAsync(ct);
         foreach (var byClass in lessons.GroupBy(l => l.SchoolClassId))
         {
@@ -91,6 +92,32 @@ public static class PtcSchedulingRules
                 .Select(l => new PtcSubjectOption(PtcSubjectOption.LessonKey(l.Id), l.Id, null, l.DepartmentId, l.DepartmentName, l.Subject, l.TeacherId, l.TeacherName))
                 .OrderBy(o => o.DepartmentName).ThenBy(o => o.Subject).ThenBy(o => o.TeacherName)
                 .ToList();
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// The class's current timetable lessons that have no teacher yet (teachers not distributed to classes), that school
+    /// week: lesson count and their distinct subjects. They give PTC no subject option (see <see cref="ClassSubjectsAsync(SchoolDbContext, IReadOnlyCollection{ValueTuple{int, DateOnly, int?}}, CancellationToken)"/>),
+    /// so readiness reports them instead of treating the class's teachers as known. Every requested class is in the result.
+    /// </summary>
+    public static async Task<IReadOnlyDictionary<int, (int Lessons, IReadOnlyList<string> Subjects)>> UnassignedLessonsAsync(SchoolDbContext db,
+        IReadOnlyCollection<(int ClassId, DateOnly Date)> classes, CancellationToken ct)
+    {
+        var weeks = classes.GroupBy(c => c.ClassId).ToDictionary(g => g.Key, g => SchoolWeek.StartOf(g.First().Date));
+        var result = weeks.Keys.ToDictionary(id => id, _ => (0, (IReadOnlyList<string>)[]));
+        if (weeks.Count == 0) return result;
+        var ids = weeks.Keys.ToList();
+        var first = weeks.Values.Min();
+        var last = weeks.Values.Max();
+        var rows = await db.TimetableAssignments.AsNoTracking()
+            .Where(t => ids.Contains(t.SchoolClassId) && t.TeacherId == null && t.StartsOn <= last && (t.EndedOn == null || t.EndedOn > first))
+            .Select(t => new { t.SchoolClassId, t.Subject, t.StartsOn, t.EndedOn }).ToListAsync(ct);
+        foreach (var byClass in rows.GroupBy(r => r.SchoolClassId))
+        {
+            var week = weeks[byClass.Key];
+            var current = byClass.Where(r => r.StartsOn <= week && (r.EndedOn == null || r.EndedOn > week)).ToList();
+            result[byClass.Key] = (current.Count, current.Select(r => r.Subject).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList());
         }
         return result;
     }

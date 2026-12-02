@@ -389,7 +389,7 @@ public sealed class AttendanceAlertService(SchoolDbContext db, ICurrentUser curr
             SlotName = a.Session != null ? a.Session.TimeSlot.Name : null,
             Start = a.Session != null ? a.Session.TimeSlot.StartTime : null,
             End = a.Session != null ? a.Session.TimeSlot.EndTime : null,
-            Teacher = a.Session != null ? a.Session.Teacher.FullName : null,
+            Teacher = a.Session != null && a.Session.Teacher != null ? a.Session.Teacher.FullName : null,
             a.CreatedAt, a.UpdatedAt, a.ResolvedBy, a.ResolvedAt, a.Resolution,
         }).ToListAsync(ct);
 

@@ -21,10 +21,12 @@ var rosterCommand = args.Length > 0 && args[0] == SchoolManagement.Web.Services.
 var floorCommand = args.Length > 0 && args[0] == "seed-floor-management";
 // "reconcile-official-staff": reconciles the staff records with the two official sources (idempotent), prints the report and exits.
 var officialStaffCommand = args.Length > 0 && args[0] == SchoolManagement.Web.Services.OrgStructure.OfficialStaffCommand.Name;
+// "import-official-timetable [--apply]": the class timetables from the official PDF, without teachers (see OfficialTimetableCommand).
+var officialTimetableCommand = args.Length > 0 && args[0] == SchoolManagement.Web.Services.Timetables.Official.OfficialTimetableCommand.Name;
 // "provision-accounts" / "reset-super-admin-password": sign-in accounts and the confidential credentials workbook (see AccountProvisioningCommand).
 var accountsCommand = args.Length > 0 && (args[0] == SchoolManagement.Web.Services.Accounts.AccountProvisioningCommand.Name
     || args[0] == SchoolManagement.Web.Services.Accounts.AccountProvisioningCommand.RecoveryName);
-var builder = WebApplication.CreateBuilder(testDataCommand is null && !orgSeedCommand && !rosterCommand && !floorCommand && !officialStaffCommand && !accountsCommand ? args : []);
+var builder = WebApplication.CreateBuilder(testDataCommand is null && !orgSeedCommand && !rosterCommand && !floorCommand && !officialStaffCommand && !accountsCommand && !officialTimetableCommand ? args : []);
 
 var connectionString = builder.Configuration.GetConnectionString("SchoolDb")
     ?? throw new InvalidOperationException("Connection string 'SchoolDb' is not configured.");
@@ -112,6 +114,7 @@ builder.Services.AddScoped<SchoolManagement.Web.Services.OrgStructure.IOrgStruct
 builder.Services.AddScoped<SchoolManagement.Web.Services.OrgStructure.IOrgStructureService, SchoolManagement.Web.Services.OrgStructure.OrgStructureService>();
 builder.Services.AddScoped<SchoolManagement.Web.Services.OrgStructure.IOrgStructureSeeder, SchoolManagement.Web.Services.OrgStructure.OrgStructureSeeder>();
 builder.Services.AddScoped<SchoolManagement.Web.Services.TeachingRoster.ITeachingRosterImporter, SchoolManagement.Web.Services.TeachingRoster.TeachingRosterImporter>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.Timetables.Official.OfficialTimetableImporter>();
 builder.Services.AddScoped<SchoolManagement.Web.Services.OrgStructure.IOfficialStaffReconciler, SchoolManagement.Web.Services.OrgStructure.OfficialStaffReconciler>();
 builder.Services.AddScoped<SchoolManagement.Web.Services.TeachingRoster.IStaffRosterQuery, SchoolManagement.Web.Services.TeachingRoster.StaffRosterQuery>();
 // Floor Management: floors' teams, reports / escalations, Social Worker tickets.
@@ -273,6 +276,12 @@ if (floorCommand)
 if (rosterCommand)
 {
     Environment.ExitCode = await SchoolManagement.Web.Services.TeachingRoster.TeachingRosterCommand.RunAsync(app);
+    return;
+}
+
+if (officialTimetableCommand)
+{
+    Environment.ExitCode = await SchoolManagement.Web.Services.Timetables.Official.OfficialTimetableCommand.RunAsync(app, args);
     return;
 }
 

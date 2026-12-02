@@ -198,8 +198,8 @@ public sealed class PtcTeacherAvailability
         if (weekdays.Count > 0)
         {
             var lessons = await db.TimetableAssignments.AsNoTracking()
-                .Where(t => ids.Contains(t.TeacherId) && weekdays.Contains(t.Day) && t.TimeSlot.StartTime != null && t.TimeSlot.EndTime != null)
-                .Select(t => new { t.Id, t.TeacherId, t.Day, t.StartsOn, t.EndedOn, Start = t.TimeSlot.StartTime!.Value, End = t.TimeSlot.EndTime!.Value, ClassName = t.SchoolClass.Name, t.Subject })
+                .Where(t => t.TeacherId != null && ids.Contains(t.TeacherId.Value) && weekdays.Contains(t.Day) && t.TimeSlot.StartTime != null && t.TimeSlot.EndTime != null)
+                .Select(t => new { t.Id, TeacherId = t.TeacherId!.Value, t.Day, t.StartsOn, t.EndedOn, Start = t.TimeSlot.StartTime!.Value, End = t.TimeSlot.EndTime!.Value, ClassName = t.SchoolClass.Name, t.Subject })
                 .ToListAsync(ct);
             // A lesson cancelled on that date (Attendance → session cancellations) does not keep the teacher busy.
             var lessonIds = lessons.Select(l => l.Id).ToList();

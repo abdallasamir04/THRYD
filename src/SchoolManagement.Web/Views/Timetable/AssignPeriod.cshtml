@@ -41,7 +41,7 @@
             <span class="modal__icon">@Ui.Icon(Model.IsEdit ? "pencil" : "calendar", "icon--lg")</span>
             <div>
                 <h2 class="modal__title">@heading</h2>
-                <p class="modal__sub">One subject and one teacher for this slot, every week from this week on.</p>
+                <p class="modal__sub">One subject and its teacher (or unassigned) for this slot, every week from this week on.</p>
             </div>
             <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
         </div>
@@ -81,9 +81,9 @@
             </div>
 
             <div class="field">
-                <label class="label" for="TeacherId">3 · Teacher <span class="req" aria-hidden="true">*</span></label>
-                <select class="select" id="TeacherId" name="TeacherId" data-ap-teacher data-val="true" data-val-required="Choose the teacher." disabled="@(Model.DepartmentId is null)">
-                    <option value="">@(Model.DepartmentId is null ? "Choose a department first" : Model.Candidates.Count == 0 ? "No eligible teachers" : "Choose a teacher…")</option>
+                <label class="label" for="TeacherId">3 · Teacher</label>
+                <select class="select" id="TeacherId" name="TeacherId" data-ap-teacher disabled="@(Model.DepartmentId is null)">
+                    <option value="">@(Model.DepartmentId is null ? "Choose a department first" : Model.Candidates.Count == 0 ? "Unassigned — no eligible teachers for this subject" : "Unassigned — teacher not distributed yet")</option>
                     @foreach (var c in Model.Candidates)
                     {
                         <option value="@c.Id" selected="@(Model.TeacherId == c.Id)" disabled="@(!c.Available && Model.TeacherId != c.Id)" data-info="@Info(c)" title="@c.Reason">@c.Name — @c.Total/@c.Max@(c.Available ? "" : " · unavailable")</option>
@@ -91,7 +91,7 @@
                 </select>
                 <span asp-validation-for="TeacherId" class="field-validation-error"></span>
                 <div class="teacher-info" data-ap-info hidden></div>
-                <p class="hint" data-ap-hint>Only academic staff of the chosen department who teach the subject are listed. Busy or full teachers are shown but cannot be chosen.</p>
+                <p class="hint" data-ap-hint>Only academic staff of the chosen department who teach the subject are listed. Busy or full teachers are shown but cannot be chosen. Leave it <strong>Unassigned</strong> until teachers are distributed to classes: the lesson stays in the timetable without a teacher.</p>
             </div>
 
             <div class="field">

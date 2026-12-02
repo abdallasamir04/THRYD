@@ -336,10 +336,10 @@ public partial class SchoolDbContext(DbContextOptions<SchoolDbContext> options) 
             e.HasOne(x => x.SchoolClass).WithMany().HasForeignKey(x => x.SchoolClassId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.TimeSlot).WithMany().HasForeignKey(x => x.TimeSlotId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Department).WithMany().HasForeignKey(x => x.DepartmentId).OnDelete(DeleteBehavior.Restrict);
-            e.HasOne(x => x.Teacher).WithMany().HasForeignKey(x => x.TeacherId).OnDelete(DeleteBehavior.Restrict);
-            // One current session per class slot, and a teacher in one class per slot.
+            e.HasOne(x => x.Teacher).WithMany().HasForeignKey(x => x.TeacherId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+            // One current session per class slot, and a teacher in one class per slot (unassigned lessons have no teacher to clash).
             e.HasIndex(x => new { x.SchoolClassId, x.Day, x.TimeSlotId }).IsUnique().HasFilter("[EndedOn] IS NULL").HasDatabaseName("UX_Timetable_ClassSlot");
-            e.HasIndex(x => new { x.TeacherId, x.Day, x.TimeSlotId }).IsUnique().HasFilter("[EndedOn] IS NULL").HasDatabaseName("UX_Timetable_TeacherSlot");
+            e.HasIndex(x => new { x.TeacherId, x.Day, x.TimeSlotId }).IsUnique().HasFilter("[EndedOn] IS NULL AND [TeacherId] IS NOT NULL").HasDatabaseName("UX_Timetable_TeacherSlot");
             e.HasIndex(x => new { x.TeacherId, x.StartsOn, x.EndedOn });
         });
 

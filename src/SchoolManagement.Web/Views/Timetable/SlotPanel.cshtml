@@ -19,7 +19,18 @@
     </div>
     <div class="modal__body form-grid">
         <dl class="dl" style="font-size:0.875rem">
-            <dt>Teacher</dt><dd dir="auto"><a href="/timetable/teachers/@s.TeacherId?week=@week">@s.TeacherName</a></dd>
+            <dt>Teacher</dt>
+            <dd dir="auto">
+                @if (s.TeacherId is { } teacherId)
+                {
+                    <a href="/timetable/teachers/@teacherId?week=@week">@s.TeacherName</a>
+                }
+                else
+                {
+                    <span class="tt-unassigned">@Ui.Icon("user", "icon--sm")Unassigned</span>
+                    <span class="muted" style="display:block;font-size:0.8rem;margin-top:2px">Teachers have not been distributed to classes yet. Use Edit session to assign one.</span>
+                }
+            </dd>
             <dt>Department</dt><dd>@s.DepartmentName</dd>
             <dt>Subject</dt><dd dir="auto">@s.Subject</dd>
             @if (!string.IsNullOrEmpty(s.Notes)) { <dt>Notes</dt><dd dir="auto">@s.Notes</dd> }
@@ -28,7 +39,7 @@
             <p class="dept-card__label" style="margin-bottom:6px">Substitute in the week of @SchoolWeek.Label(Model.Week)</p>
             @if (Model.Substitutions.Count == 0)
             {
-                <p class="muted" style="font-size:0.85rem">None — @s.TeacherName teaches this period.</p>
+                <p class="muted" style="font-size:0.85rem">@(s.IsUnassigned ? "None — this lesson has no teacher yet." : $"None — {s.TeacherName} teaches this period.")</p>
             }
             else
             {
@@ -49,14 +60,14 @@
         @if (Model.Editable)
         {
             <form action="/timetable/sessions/@s.Id/remove" method="post" data-ajax-form
-                  data-confirm="@s.Subject with @s.TeacherName will be removed from @s.ClassName from this week on. Earlier weeks keep it in their history, and @s.TeacherName's workload drops by 1 period a week."
+                  data-confirm="@s.SubjectWithTeacher will be removed from @s.ClassName from this week on. Earlier weeks keep it in their history@(s.IsUnassigned ? "." : $", and {s.TeacherName}'s workload drops by 1 period a week.")"
                   data-confirm-title="Remove this session?" data-confirm-button="Remove session">
                 @Html.AntiForgeryToken()
                 <button class="btn btn--soft-danger" type="submit">@Ui.Icon("trash")Remove</button>
             </form>
         }
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-inline-start:auto">
-            @if (Model.Substitutions.Count == 0)
+            @if (Model.Substitutions.Count == 0 && !s.IsUnassigned)
             {
                 <a class="btn btn--secondary" href="/timetable/substitute?sessionId=@s.Id&week=@week" data-modal>@Ui.Icon("swap")Substitute this week</a>
             }

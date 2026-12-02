@@ -50,7 +50,7 @@ public class TimeSlot
 }
 
 /// <summary>
-/// A weekly teaching session: one class, one day, one slot, one subject, one teacher. The class
+/// A weekly teaching session: one class, one day, one slot, one subject, one teacher (or none yet). The class
 /// timetable and the teacher timetable both read these rows (there is no second copy).
 /// A session counts as one Teaching Session in its teacher's workload for every week from
 /// <see cref="StartsOn"/> until <see cref="EndedOn"/> (exclusive). Removing or changing the
@@ -75,8 +75,13 @@ public class TimetableAssignment : IAuditable
     public Department Department { get; set; } = null!;
     public string Subject { get; set; } = "";
 
-    public int TeacherId { get; set; }
-    public Teacher Teacher { get; set; } = null!;
+    /// <summary>
+    /// The lesson's teacher; null while the lesson is unassigned (the class timetable is known, but teachers have not been
+    /// distributed to classes yet). An unassigned lesson keeps its class, day, period and subject, counts in nobody's
+    /// workload, never clashes with a teacher and gives PTC no teacher until one is assigned (Edit session → Teacher).
+    /// </summary>
+    public int? TeacherId { get; set; }
+    public Teacher? Teacher { get; set; }
     public string? Notes { get; set; }
 
     /// <summary>First school week (Sunday) the session is taught.</summary>

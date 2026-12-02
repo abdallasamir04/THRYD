@@ -259,7 +259,7 @@ public sealed partial class TestDataSeeder
         NewScope();
         var toCorrect = await Db.SessionAttendance.AsNoTracking()
             .Where(r => r.Status == SessionAttendanceStatus.Absent && r.Notes != "Absent from school today.")
-            .OrderBy(r => r.Id).Take(400).Select(r => new { r.TimetableAssignmentId, r.SessionDate, r.StudentId, Teacher = r.Session.Teacher.FullName }).ToListAsync();
+            .OrderBy(r => r.Id).Take(400).Select(r => new { r.TimetableAssignmentId, r.SessionDate, r.StudentId, Teacher = r.Session.Teacher != null ? r.Session.Teacher.FullName : null }).ToListAsync();
         var corrected = 0;
         foreach (var r in toCorrect.Where(_ => Chance(0.08)).Take(18))
         {

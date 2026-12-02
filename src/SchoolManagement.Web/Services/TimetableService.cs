@@ -12,7 +12,8 @@ public sealed record SlotView(int Id, int Number, string? Name, TimeOnly? Start,
     int? ClassId = null, string? ClassName = null, int DayMask = 0, int? ReplacesId = null, bool Archived = false)
 {
     public string Label => string.IsNullOrWhiteSpace(Name) ? $"Period {Number}" : Name!;
-    public string Times => ScheduleRules.Times(Start, End);
+    /// <summary>Shown everywhere a period appears (timetables, periods, PDFs): 12-hour with AM/PM.</summary>
+    public string Times => ScheduleRules.TimesAmPm(Start, End);
     public bool HasTimes => Start is not null;
     public bool IsSchoolWide => ClassId is null;
 
@@ -23,10 +24,33 @@ public sealed record SlotView(int Id, int Number, string? Name, TimeOnly? Start,
     public string DaysLabel => PeriodDays.Label(DayMask);
     public bool AppliesOn(DayOfWeek day) => PeriodDays.Applies(DayMask, day);
     public int? Minutes => Start is { } s && End is { } e ? (int)(e - s).TotalMinutes : null;
+
+    /// <summary>
+    /// A break (Break, Breakfast, Lunch…) or a non-teaching activity (Assembly…): a disabled period with such a name — the way
+    /// breaks are stored (Timetables → Upload and the official timetable import). Shown as a break, never as a lesson slot.
+    /// </summary>
+    public bool IsBreak => !IsActive && !Archived
+        && Timetables.Import.TimetableExtractor.SpecialKind(Name) is Timetables.Import.ImportCellKind.Break or Timetables.Import.ImportCellKind.Activity;
 }
 
 public sealed record SessionView(int Id, int ClassId, string ClassName, DayOfWeek Day, int SlotId, int DepartmentId, string DepartmentName,
-    string Subject, int TeacherId, string TeacherName, string? Notes, DateOnly StartsOn, DateOnly? EndedOn);
+    string Subject, int? TeacherId, string? TeacherName, string? Notes, DateOnly StartsOn, DateOnly? EndedOn)
+{
+    /// <summary>The lesson has no teacher yet (teachers not distributed to classes).</summary>
+    public bool IsUnassigned => TeacherId is null;
+
+    /// <summary>The teacher's name, or "Unassigned".</summary>
+    public string TeacherLabel => TeacherName ?? TimetableText.Unassigned;
+
+    /// <summary>"Math with Ms Sara", or "Math (unassigned)".</summary>
+    public string SubjectWithTeacher => TeacherName is null ? $"{Subject} (unassigned)" : $"{Subject} with {TeacherName}";
+}
+
+/// <summary>Shared wording for lessons without a teacher.</summary>
+public static class TimetableText
+{
+    public const string Unassigned = "Unassigned";
+}
 
 /// <summary>A single-week period placed in a slot (substitution or office hours), from the workload table.</summary>
 public sealed record WeekPeriodView(int Id, int TeacherId, string TeacherName, DayOfWeek Day, int SlotId, WorkloadCategory Category, int? ClassId, string? ClassName, string? Description);
@@ -171,7 +195,7 @@ public sealed class TimetableService(SchoolDbContext db, IWorkloadService worklo
         var term = TextNormalizer.NameKey(search);
         if (term.Length > 0) query = query.Where(t => t.NormalizedName.Contains(term));
         if (departmentId is { } d) query = query.Where(t => t.DepartmentId == d);
-        var counts = await db.TimetableAssignments.AsNoTracking().ActiveIn(current).GroupBy(t => t.TeacherId)
+        var counts = await db.TimetableAssignments.AsNoTracking().ActiveIn(current).Where(t => t.TeacherId != null).GroupBy(t => t.TeacherId!.Value)
             .Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
         var rows = await query.OrderBy(t => t.FullName)
             .Select(t => new { t.Id, t.FullName, Department = t.Department != null ? t.Department.Name : null, t.Subcategory, t.Subject }).ToListAsync(ct);
@@ -202,7 +226,7 @@ public sealed class TimetableService(SchoolDbContext db, IWorkloadService worklo
                     : !slot.IsActive ? $"{slot.Label} is disabled — move this lesson."
                     : $"{slot.Label} does not run on {ScheduleRules.DayName(s.Day)} — move this lesson.";
             }
-            AddOverlaps(map, sessions, problems, s => $"{s.Subject} ({s.TeacherName})");
+            AddOverlaps(map, sessions, problems, s => $"{s.Subject} ({s.TeacherLabel})");
         }
         return new TimetableGrid
         {
@@ -289,13 +313,17 @@ public sealed class TimetableService(SchoolDbContext db, IWorkloadService worklo
 
     // ------------------------------------------------------------------ assign period
 
-    /// <summary>What can be taught in a department: its subjects / subcategories, or the department name itself.</summary>
+    /// <summary>
+    /// What can be taught in a department: the department as a whole (its name: a lesson any of its teachers may give, or
+    /// one split between its subjects at the same time — e.g. a Second Language period with French and German groups), then
+    /// its subjects / subcategories. Teachers for the department name are every teacher of the department.
+    /// </summary>
     public async Task<IReadOnlyList<string>> SubjectsAsync(int departmentId, CancellationToken ct = default)
     {
         var name = await db.Departments.AsNoTracking().Where(d => d.Id == departmentId).Select(d => d.Name).FirstOrDefaultAsync(ct);
         if (name is null) return [];
         var rules = await DepartmentCatalog.ForAsync(db, departmentId, ct);
-        return rules is null ? [name] : rules.TeachingSubjects.Distinct().ToList();
+        return rules is null ? [name] : rules.TeachingSubjects.Prepend(name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     public async Task<IReadOnlyList<(int Id, string Name)>> TeachersForAsync(int departmentId, string subject, CancellationToken ct = default) =>
@@ -353,16 +381,18 @@ public sealed class TimetableService(SchoolDbContext db, IWorkloadService worklo
             var target = await db.TimeSlots.AsNoTracking().FirstOrDefaultAsync(s => s.Id == slotId, ct);
             if (target is null || !map.Schedules(session.SchoolClassId, slotId, day))
                 return ServiceResult.Fail("SlotId", $"{(target is null ? "This period" : ScheduleRules.PeriodName(target))} does not run on {ScheduleRules.DayName(day)} in {session.SchoolClass.Name}'s timetable.");
-            await ScheduleRules.LockTeacherAsync(db, session.TeacherId, ct);
+            if (session.TeacherId is { } lockId) await ScheduleRules.LockTeacherAsync(db, lockId, ct);
 
             var occupied = await db.TimetableAssignments.AsNoTracking()
                 .Where(t => t.SchoolClassId == session.SchoolClassId && t.Day == day && t.TimeSlotId == slotId && t.EndedOn == null)
-                .Select(t => new { t.Subject, Teacher = t.Teacher.FullName }).FirstOrDefaultAsync(ct);
+                .Select(t => new { t.Subject, Teacher = t.Teacher != null ? t.Teacher.FullName : null }).FirstOrDefaultAsync(ct);
             if (occupied is not null)
-                return ServiceResult.Fail("", $"{session.SchoolClass.Name} already has {occupied.Subject} with {occupied.Teacher} on {ScheduleRules.DayName(day)}, {ScheduleRules.PeriodName(target)}.");
+                return ServiceResult.Fail("", $"{session.SchoolClass.Name} already has {With(occupied.Subject, occupied.Teacher)} on {ScheduleRules.DayName(day)}, {ScheduleRules.PeriodName(target)}.");
             if (await ClassClashAsync(map, session.SchoolClassId, session.SchoolClass.Name, day, target, id, ct) is { } classClash)
                 return ServiceResult.Fail("", classClash);
-            if (await ScheduleRules.TeacherConflictAsync(db, session.TeacherId, session.Teacher.FullName, day, target, null, id, null, ct) is { } conflict)
+            // An unassigned lesson has no teacher whose other lessons or duties could clash.
+            if (session.Teacher is { } moving
+                && await ScheduleRules.TeacherConflictAsync(db, moving.Id, moving.FullName, day, target, null, id, null, ct) is { } conflict)
                 return ServiceResult.Fail("", conflict);
             // A substitute already placed in the lesson's current period would no longer match it.
             var current = SchoolWeek.Current;
@@ -397,10 +427,10 @@ public sealed class TimetableService(SchoolDbContext db, IWorkloadService worklo
     {
         var others = await db.TimetableAssignments.AsNoTracking()
             .Where(t => t.SchoolClassId == classId && t.Day == day && t.EndedOn == null && t.Id != (excludeId ?? 0) && t.TimeSlotId != slot.Id)
-            .Select(t => new { t.TimeSlotId, t.Subject, Teacher = t.Teacher.FullName }).ToListAsync(ct);
+            .Select(t => new { t.TimeSlotId, t.Subject, Teacher = t.Teacher != null ? t.Teacher.FullName : null }).ToListAsync(ct);
         foreach (var o in others)
             if (map.Get(o.TimeSlotId) is { } os && ScheduleRules.Overlaps(slot.Id, slot.StartTime, slot.EndTime, os.Id, os.Start, os.End))
-                return $"{className} already has {o.Subject} with {o.Teacher} on {ScheduleRules.DayName(day)} in {os.Label} ({os.Times}), which overlaps {ScheduleRules.PeriodName(slot)} ({ScheduleRules.Times(slot.StartTime, slot.EndTime)}).";
+                return $"{className} already has {With(o.Subject, o.Teacher)} on {ScheduleRules.DayName(day)} in {os.Label} ({os.Times}), which overlaps {ScheduleRules.PeriodName(slot)} ({ScheduleRules.TimesAmPm(slot.StartTime, slot.EndTime)}).";
         return null;
     }
 
@@ -412,7 +442,7 @@ public sealed class TimetableService(SchoolDbContext db, IWorkloadService worklo
         var session = await db.TimetableAssignments.FirstOrDefaultAsync(t => t.Id == id && t.EndedOn == null, ct);
         if (session is null) return ServiceResult.Fail("", "This session is no longer on the timetable.");
         await using var tx = await DbScope.BeginAsync(db, IsolationLevel.ReadCommitted, ct);
-        await ScheduleRules.LockTeacherAsync(db, session.TeacherId, ct);
+        if (session.TeacherId is { } teacherId) await ScheduleRules.LockTeacherAsync(db, teacherId, ct);
         End(session, reason);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
@@ -432,7 +462,7 @@ public sealed class TimetableService(SchoolDbContext db, IWorkloadService worklo
         if (input.DepartmentId is null) result.AddError("DepartmentId", "Choose the department.");
         var subject = TextNormalizer.CleanText(input.Subject);
         if (subject.Length == 0) result.AddError("Subject", "Choose the subject.");
-        if (input.TeacherId is null) result.AddError("TeacherId", "Choose the teacher.");
+        // No teacher = an unassigned lesson (teachers not distributed yet): it counts in nobody's workload and clashes with no one.
         var notes = input.Notes?.Trim();
         if (notes?.Length > TimetableAssignment.NotesMaxLength) result.AddError("Notes", $"Use {TimetableAssignment.NotesMaxLength} characters or fewer.");
         if (!result.Succeeded) return result;
@@ -441,11 +471,16 @@ public sealed class TimetableService(SchoolDbContext db, IWorkloadService worklo
         var canonical = subjects.FirstOrDefault(s => string.Equals(s, subject, StringComparison.OrdinalIgnoreCase));
         if (canonical is null) return ServiceResult.Fail("Subject", "Choose a subject of the selected department.");
 
-        if (await db.ManagementMembers.AnyAsync(m => m.Id == input.TeacherId, ct))
-            return ServiceResult.Fail("TeacherId", "Management Team members are not academic staff and cannot be timetabled.");
-        var teacher = await (await EligibleTeachersAsync(input.DepartmentId.Value, canonical, ct)).Where(t => t.Id == input.TeacherId)
-            .Select(t => new { t.Id, t.FullName }).FirstOrDefaultAsync(ct);
-        if (teacher is null) return ServiceResult.Fail("TeacherId", $"Choose a teacher of the selected department who teaches {canonical}.");
+        (int Id, string FullName)? teacher = null;
+        if (input.TeacherId is { } teacherId)
+        {
+            if (await db.ManagementMembers.AnyAsync(m => m.Id == teacherId, ct))
+                return ServiceResult.Fail("TeacherId", "Management Team members are not academic staff and cannot be timetabled.");
+            var found = await (await EligibleTeachersAsync(input.DepartmentId.Value, canonical, ct)).Where(t => t.Id == teacherId)
+                .Select(t => new { t.Id, t.FullName }).FirstOrDefaultAsync(ct);
+            if (found is null) return ServiceResult.Fail("TeacherId", $"Choose a teacher of the selected department who teaches {canonical}.");
+            teacher = (found.Id, found.FullName);
+        }
 
         await using var tx = await DbScope.BeginAsync(db, IsolationLevel.ReadCommitted, ct);
         try
@@ -469,25 +504,27 @@ public sealed class TimetableService(SchoolDbContext db, IWorkloadService worklo
                     return ServiceResult.Fail("", "A session cannot be moved to another class or slot. Remove it and assign the new slot instead.");
             }
 
-            foreach (var t in new SortedSet<int> { teacher.Id, existing?.TeacherId ?? teacher.Id })
-                await ScheduleRules.LockTeacherAsync(db, t, ct);
+            var locks = new SortedSet<int>();
+            if (teacher is { } tl) locks.Add(tl.Id);
+            if (existing?.TeacherId is { } oldTeacher) locks.Add(oldTeacher);
+            foreach (var t in locks) await ScheduleRules.LockTeacherAsync(db, t, ct);
 
             // One subject and one teacher per class slot.
             var occupied = await db.TimetableAssignments.AsNoTracking()
                 .Where(t => t.SchoolClassId == input.ClassId && t.Day == input.Day && t.TimeSlotId == input.SlotId && t.EndedOn == null && t.Id != (id ?? 0))
-                .Select(t => new { t.Subject, Teacher = t.Teacher.FullName }).FirstOrDefaultAsync(ct);
+                .Select(t => new { t.Subject, Teacher = t.Teacher != null ? t.Teacher.FullName : null }).FirstOrDefaultAsync(ct);
             if (occupied is not null)
-                return ServiceResult.Fail("", $"{cls!.Name} already has {occupied.Subject} with {occupied.Teacher} on {ScheduleRules.DayName(input.Day)}, {ScheduleRules.PeriodName(slot!)}. Remove it first.");
+                return ServiceResult.Fail("", $"{cls!.Name} already has {With(occupied.Subject, occupied.Teacher)} on {ScheduleRules.DayName(input.Day)}, {ScheduleRules.PeriodName(slot!)}. Remove it first.");
             // A class has one lesson at a time: no other lesson of the class that day may overlap these times.
             if (await ClassClashAsync(map, input.ClassId, cls!.Name, input.Day, slot!, id, ct) is { } classClash)
                 return ServiceResult.Fail("", classClash);
 
-            var sameTeacher = existing is not null && existing.TeacherId == teacher.Id;
-            if (!sameTeacher)
+            var sameTeacher = existing is not null && existing.TeacherId == teacher?.Id;
+            if (!sameTeacher && teacher is { } chosen)
             {
-                var conflict = await ScheduleRules.TeacherConflictAsync(db, teacher.Id, teacher.FullName, input.Day, slot!, null, id, null, ct);
+                var conflict = await ScheduleRules.TeacherConflictAsync(db, chosen.Id, chosen.FullName, input.Day, slot!, null, id, null, ct);
                 if (conflict is not null) return ServiceResult.Fail("TeacherId", conflict);
-                var capacity = await CheckCapacityAsync(teacher.Id, teacher.FullName, current, ct);
+                var capacity = await CheckCapacityAsync(chosen.Id, chosen.FullName, current, ct);
                 if (!capacity.Succeeded) return capacity;
             }
 
@@ -504,13 +541,13 @@ public sealed class TimetableService(SchoolDbContext db, IWorkloadService worklo
             // so neither teacher's week counts the period twice and earlier weeks keep their history.
             if (existing is not null)
             {
-                End(existing, $"Teacher changed to {teacher.FullName}");
+                End(existing, teacher is { } next ? $"Teacher changed to {next.FullName}" : "Teacher removed (lesson unassigned)");
                 await db.SaveChangesAsync(ct);
             }
             var row = new TimetableAssignment
             {
                 SchoolClassId = input.ClassId, Day = input.Day, TimeSlotId = input.SlotId, DepartmentId = input.DepartmentId.Value,
-                Subject = canonical, TeacherId = teacher.Id, Notes = Empty(notes), StartsOn = current,
+                Subject = canonical, TeacherId = teacher?.Id, Notes = Empty(notes), StartsOn = current,
                 CreatedBy = currentUser.Name, UpdatedBy = currentUser.Name,
             };
             db.TimetableAssignments.Add(row);
@@ -521,7 +558,7 @@ public sealed class TimetableService(SchoolDbContext db, IWorkloadService worklo
         catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: WorkloadService.LimitErrorNumber })
         {
             db.ChangeTracker.Clear();
-            return ServiceResult.Fail("TeacherId", $"Cannot assign {teacher.FullName}: this would exceed the weekly maximum of {WorkloadRules.Max} periods.");
+            return ServiceResult.Fail("TeacherId", $"Cannot assign {teacher?.FullName}: this would exceed the weekly maximum of {WorkloadRules.Max} periods.");
         }
         catch (DbUpdateException ex) when (DbErrors.IsUniqueViolation(ex))
         {
@@ -573,11 +610,14 @@ public sealed class TimetableService(SchoolDbContext db, IWorkloadService worklo
 
     private static string? Empty(string? s) => string.IsNullOrWhiteSpace(s) ? null : s;
 
+    /// <summary>"Math with Ms Sara", or "Math (unassigned)" for a lesson without a teacher.</summary>
+    private static string With(string subject, string? teacher) => teacher is null ? $"{subject} (unassigned)" : $"{subject} with {teacher}";
+
     private void End(TimetableAssignment session, string reason) => TimetableRows.End(session, reason, currentUser.Name);
 
     private static IQueryable<SessionView> Sessions(IQueryable<TimetableAssignment> q) =>
         q.AsNoTracking().Select(t => new SessionView(t.Id, t.SchoolClassId, t.SchoolClass.Name, t.Day, t.TimeSlotId, t.DepartmentId, t.Department.Name,
-            t.Subject, t.TeacherId, t.Teacher.FullName, t.Notes, t.StartsOn, t.EndedOn));
+            t.Subject, t.TeacherId, t.Teacher != null ? t.Teacher.FullName : null, t.Notes, t.StartsOn, t.EndedOn));
 
     private static IQueryable<WeekPeriodView> Periods(IQueryable<TeacherWorkloadAssignment> q) =>
         q.AsNoTracking().Select(w => new WeekPeriodView(w.Id, w.TeacherId, w.Teacher.FullName, w.Day!.Value, w.TimeSlotId!.Value, w.Category,

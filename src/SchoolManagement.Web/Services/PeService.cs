@@ -57,7 +57,7 @@ public sealed class PeService(SchoolDbContext db, ICurrentUser currentUser) : IP
         var rows = await db.TimetableAssignments.AsNoTracking().Where(t => t.DepartmentId == pe).ActiveIn(SchoolWeek.StartOf(week))
             .Select(t => new
             {
-                t.Id, t.Day, t.TimeSlotId, ClassName = t.SchoolClass.Name, TeacherName = t.Teacher.FullName,
+                t.Id, t.Day, t.TimeSlotId, ClassName = t.SchoolClass.Name, TeacherName = t.Teacher != null ? t.Teacher.FullName : TimetableText.Unassigned,
                 Detail = db.PeSessionDetails.Where(d => d.TimetableAssignmentId == t.Id)
                     .Select(d => new { d.Facility, CoTeacher = d.CoTeacher != null ? d.CoTeacher.FullName : null }).FirstOrDefault(),
             })
@@ -71,7 +71,7 @@ public sealed class PeService(SchoolDbContext db, ICurrentUser currentUser) : IP
         var pe = await DepartmentIdAsync(ct);
         var s = await db.TimetableAssignments.AsNoTracking().Where(t => t.Id == sessionId && t.DepartmentId == pe)
             .Select(t => new SessionView(t.Id, t.SchoolClassId, t.SchoolClass.Name, t.Day, t.TimeSlotId, t.DepartmentId, t.Department.Name,
-                t.Subject, t.TeacherId, t.Teacher.FullName, t.Notes, t.StartsOn, t.EndedOn))
+                t.Subject, t.TeacherId, t.Teacher != null ? t.Teacher.FullName : null, t.Notes, t.StartsOn, t.EndedOn))
             .FirstOrDefaultAsync(ct);
         if (s is null) return null;
         var slot = await db.TimeSlots.AsNoTracking().Where(x => x.Id == s.SlotId).Select(PeriodMap.Project).FirstAsync(ct);

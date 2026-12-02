@@ -47,7 +47,7 @@ public sealed partial class TestDataSeeder(IServiceProvider root, TestDataTracke
     private List<DutyMade> _duties = [];
 
     private sealed record Staff(int Id, string Name, string Dept, string Teaches, ManagementPosition? Position = null);
-    private sealed record Lesson(int ClassId, int Day, int Slot, string Dept, string Subject, int TeacherId);
+    private sealed record Lesson(int ClassId, int Day, int Slot, string Dept, string Subject, int? TeacherId);
     private sealed record DutyMade(int Id, DateOnly Date, DutyComponent Component, string Location, TimeOnly Start, TimeOnly End,
         int Primary, AttendanceStatus PrimaryAtt, int? Backup, bool BackupPresent);
 
@@ -486,7 +486,7 @@ public sealed partial class TestDataSeeder(IServiceProvider root, TestDataTracke
             return Math.Min(22, (int)Math.Ceiling(demand.GetValueOrDefault(t.Teaches) / (double)Math.Max(1, team)) + 2);
         });
         var load = _teachers.ToDictionary(t => t.Id, _ => 0);
-        var busy = new HashSet<(int Teacher, int Day, int Slot)>(_existingLessons.Select(l => (l.TeacherId, l.Day, l.Slot)));
+        var busy = new HashSet<(int Teacher, int Day, int Slot)>(_existingLessons.Where(l => l.TeacherId is not null).Select(l => (l.TeacherId!.Value, l.Day, l.Slot)));
         var planned = new List<Lesson>();
         var unplaced = 0;
 

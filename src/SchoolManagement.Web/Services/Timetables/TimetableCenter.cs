@@ -76,7 +76,7 @@ public sealed class TimetableData(SchoolDbContext db, ITimetableService timetabl
         var rows = await q.Select(t => new
         {
             t.Id, t.Day, t.TimeSlotId, t.SchoolClassId, ClassName = t.SchoolClass.Name, t.SchoolClass.SortOrder, t.DepartmentId,
-            Department = t.Department.Name, t.Subject, t.TeacherId, Teacher = t.Teacher.FullName,
+            Department = t.Department.Name, t.Subject, t.TeacherId, Teacher = t.Teacher != null ? t.Teacher.FullName : TimetableText.Unassigned,
         }).ToListAsync(ct);
         var subs = (await db.WorkloadAssignments.AsNoTracking()
                 .Where(w => w.Category == WorkloadCategory.Substitution && w.WeekStart == week && w.Day != null && w.TimeSlotId != null && w.SchoolClassId != null)
@@ -134,11 +134,11 @@ public sealed class TeacherTimetableSource(ITimetableService timetable, ITeacher
     public async Task<IReadOnlyList<TimetableItem>> ItemsAsync(TimetableScope s, CancellationToken ct)
     {
         var list = await teachers.ListAllAsync(new TeacherListQuery { DepartmentId = s.DepartmentId, PageSize = 10_000 }, ct);
-        var counts = await data.Active(s.Week).GroupBy(t => t.TeacherId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
+        var counts = await data.Active(s.Week).Where(t => t.TeacherId != null).GroupBy(t => t.TeacherId!.Value).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
         HashSet<int>? teachesSubject = null;
         if (!string.IsNullOrWhiteSpace(s.Subject))
             teachesSubject = (await data.Active(s.Week).Where(t => t.Subject == s.Subject && (s.DepartmentId == null || t.DepartmentId == s.DepartmentId))
-                .Select(t => t.TeacherId).Distinct().ToListAsync(ct)).ToHashSet();
+                .Where(t => t.TeacherId != null).Select(t => t.TeacherId!.Value).Distinct().ToListAsync(ct)).ToHashSet();
         return list
             .Where(t => s.TeacherId is null || t.Id == s.TeacherId)
             .Where(t => teachesSubject is null || teachesSubject.Contains(t.Id) || string.Equals(t.Subject, s.Subject, StringComparison.OrdinalIgnoreCase)

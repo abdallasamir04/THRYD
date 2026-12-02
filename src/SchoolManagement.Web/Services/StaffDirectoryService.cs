@@ -133,7 +133,7 @@ public sealed class StaffDirectoryService(SchoolDbContext db, IClassTeamService 
         var heads = (await db.DepartmentHeads.AsNoTracking().Where(h => h.IsCurrent).Select(h => new { h.TeacherId, h.Department.Name }).ToListAsync(ct))
             .ToLookup(h => h.TeacherId, h => h.Name);
         var teaching = (await db.WorkloadAssignments.AsNoTracking().Select(w => w.TeacherId).Distinct().ToListAsync(ct))
-            .Concat(await db.TimetableAssignments.AsNoTracking().Select(t => t.TeacherId).Distinct().ToListAsync(ct))
+            .Concat(await db.TimetableAssignments.AsNoTracking().Where(t => t.TeacherId != null).Select(t => t.TeacherId!.Value).Distinct().ToListAsync(ct))
             .ToHashSet();
         // Organizational positions of every person, read from their own assignments (database → entry → card).
         var positions = await org.CurrentByStaffAsync(null, ct);

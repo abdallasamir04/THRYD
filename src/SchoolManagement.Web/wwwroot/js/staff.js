@@ -202,7 +202,8 @@
             while (teacher.options.length > 0) teacher.remove(0);
             var first = document.createElement("option");
             first.value = "";
-            first.textContent = items.length ? "Choose a teacher…" : "No eligible teachers for this subject";
+            // No teacher = an unassigned lesson (teachers not distributed to classes yet).
+            first.textContent = items.length ? "Unassigned — teacher not distributed yet" : "Unassigned — no eligible teachers for this subject";
             teacher.appendChild(first);
             items.forEach(function (c) {
                 var o = document.createElement("option");

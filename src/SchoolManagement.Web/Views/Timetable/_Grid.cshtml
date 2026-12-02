@@ -6,6 +6,9 @@
     session rows. Desktop shows a grid; phones show one card per day (same cells, no sideways scroll).
     Class view, current/future week: a lesson can be dragged onto a free period (staff.js); the Move form in the
     lesson panel does the same without a mouse.
+    Lessons take their department's colour (SubjectColors: the same subject looks the same in every timetable). A break
+    (a disabled period named Break / Breakfast…, see SlotView.IsBreak) is one bar across the week in the class grid, as in
+    the printed timetable; a lesson without a teacher says "Unassigned".
 *@
 @{
     var g = Model.Grid;
@@ -20,12 +23,38 @@
         : $"/timetable/teacher-slot?teacherId={Model.EntityId}&day={day}&slotId={slot.Id}&week={week}";
 
     string SlotName(SlotView s) => Model.IsClass ? s.Label : s.FullLabel;
+    // Narrow cells wrap only at the dash: "08:00 AM" stays on one line (display only; the text is the same).
+    string T(string times) => times.Replace(" AM", " AM").Replace(" PM", " PM");
+
+    // A break shown as one bar over every day: an every-day break with no lesson left in it.
+    bool BreakBar(SlotView s) => s.IsBreak && s.AllDays && g.Sessions.All(x => x.SlotId != s.Id);
+    string Minutes(SlotView s) => s.Minutes is { } m ? $"{m} min" : "";
+    // Proportional columns that always share the available width (no sideways scrolling): days, lesson periods and the
+    // narrower breaks (as in the printed timetable). Text tightens with the card's width (container queries in staff.css).
+    var template = "minmax(0, 1fr) " + string.Join(" ", slots.Select(s => BreakBar(s) ? "minmax(0, 0.65fr)" : "minmax(0, 1fr)"));
 
     void Head(SlotView slot, string css)
     {
+        if (slot.IsBreak)
+        {
+            <div class="@css tt__period--break" role="columnheader">
+                <span class="tt__slotname" dir="auto">@SlotName(slot)</span>
+                @if (slot.Start is { } bs && slot.End is { } be)
+                {
+                    @* The same "07:30 AM – 07:50 AM"; its parts stack in a narrow break column (staff.css). *@
+                    <span class="tt__time tt__time--range"><span>@T(ScheduleRules.TimeAmPm(bs))</span><span class="tt__dash"> – </span><span>@T(ScheduleRules.TimeAmPm(be))</span></span>
+                }
+                else
+                {
+                    <span class="tt__time is-missing">@slot.Times</span>
+                }
+                @if (slot.Minutes is not null) { <span class="tt__tag tt__tag--break">@Minutes(slot)</span> }
+            </div>
+            return;
+        }
         <div class="@css @(slot.IsActive ? "" : "is-disabled")" role="columnheader">
             <span class="tt__slotname" dir="auto">@SlotName(slot)</span>
-            <span class="tt__time @(slot.HasTimes ? "" : "is-missing")">@slot.Times</span>
+            <span class="tt__time @(slot.HasTimes ? "" : "is-missing")">@T(slot.Times)</span>
             @if (!slot.IsActive || slot.Archived)
             {
                 <span class="tt__tag tt__tag--muted">@(slot.Archived ? "Deleted" : "Disabled")</span>
@@ -51,16 +80,29 @@
             var sub = periods.FirstOrDefault(p => p.Category == WorkloadCategory.Substitution);
             var problem = g.Problems.GetValueOrDefault(session.Id);
             var cancelled = g.CancelReason(session);
-            var state = $"{(sub is null ? "" : "has-sub")} {(problem is null ? "" : "has-conflict")} {(cancelled is null ? "" : "is-cancelled")}";
+            var state = $"{(sub is null ? "" : "has-sub")} {(problem is null ? "" : "has-conflict")} {(cancelled is null ? "" : "is-cancelled")} {(session.IsUnassigned ? "is-unassigned" : "")}";
+            var tone = $"tt-subj tt-subj--{SubjectColors.For(session.DepartmentName)}";
             if (Model.IsClass)
             {
-                <a class="tt-cell tt-cell--filled @state" href="@AssignUrl(day, slot)" data-modal
+                <a class="tt-cell tt-cell--filled @tone @state" href="@AssignUrl(day, slot)" data-modal
                    draggable="@(drag ? "true" : null)" data-move-session="@(drag ? (int?)session.Id : null)" data-move-label="@session.Subject"
-                   aria-label="@where: @session.Subject with @session.TeacherName@(problem is null ? "" : ". Conflict: " + problem)@(cancelled is null ? "" : ". Cancelled: " + cancelled)"
-                   title="@session.Subject · @session.TeacherName · @SlotName(slot) @slot.Times@(sub is null ? "" : " · Sub: " + sub.TeacherName)@(problem is null ? "" : " · " + problem)">
+                   aria-label="@where: @session.SubjectWithTeacher@(problem is null ? "" : ". Conflict: " + problem)@(cancelled is null ? "" : ". Cancelled: " + cancelled)"
+                   title="@session.Subject · @session.TeacherLabel · @SlotName(slot) @slot.Times@(sub is null ? "" : " · Sub: " + sub.TeacherName)@(problem is null ? "" : " · " + problem)">
                     <span class="tt-cell__title" dir="auto">@session.Subject</span>
-                    <span class="tt-cell__line" dir="auto">@Ui.Icon("user", "icon--sm")@session.TeacherName</span>
-                    <span class="tt-cell__meta">@(slot.HasTimes ? slot.Times : session.DepartmentName)</span>
+                    @if (session.IsUnassigned)
+                    {
+                        <span class="tt-cell__line tt-cell__line--unassigned">@Ui.Icon("user", "icon--sm")Unassigned</span>
+                    }
+                    else
+                    {
+                        <span class="tt-cell__line" dir="auto">@Ui.Icon("user", "icon--sm")@session.TeacherName</span>
+                    }
+                    @* No time on the card (the period header shows it) and no lesson notes (kept on the lesson: shown in its panel and
+                       Edit form). Only an untimed period shows the department. *@
+                    @if ((slot.HasTimes ? null : session.DepartmentName) is { } meta)
+                    {
+                        <span class="tt-cell__meta" dir="auto">@meta</span>
+                    }
                     @if (sub is not null) { <span class="tt-cell__flag" dir="auto">@Ui.Icon("swap", "icon--sm")Sub: @sub.TeacherName</span> }
                     @if (cancelled is not null) { <span class="tt-cell__flag tt-cell__flag--muted">@Ui.Icon("x-circle", "icon--sm")Cancelled</span> }
                     @if (problem is not null) { <span class="tt-cell__flag tt-cell__flag--danger">@Ui.Icon("alert-triangle", "icon--sm")Conflict</span> }
@@ -68,11 +110,11 @@
             }
             else
             {
-                <a class="tt-cell tt-cell--filled @state" href="/timetable/classes/@session.ClassId?week=@week" aria-label="@where: @session.ClassName, @session.Subject@(problem is null ? "" : ". Conflict: " + problem)"
+                <a class="tt-cell tt-cell--filled @tone @state" href="/timetable/classes/@session.ClassId?week=@week" aria-label="@where: @session.ClassName, @session.Subject@(problem is null ? "" : ". Conflict: " + problem)"
                    title="@session.ClassName · @session.Subject · @SlotName(slot) @slot.Times@(problem is null ? "" : " · " + problem)">
                     <span class="tt-cell__title">@session.ClassName</span>
                     <span class="tt-cell__line" dir="auto">@session.Subject</span>
-                    <span class="tt-cell__meta">@(slot.HasTimes ? slot.Times : session.DepartmentName)</span>
+                    <span class="tt-cell__meta">@(slot.HasTimes ? T(slot.Times) : session.DepartmentName)</span>
                     @if (cancelled is not null) { <span class="tt-cell__flag tt-cell__flag--muted">@Ui.Icon("x-circle", "icon--sm")Cancelled</span> }
                     @if (problem is not null) { <span class="tt-cell__flag tt-cell__flag--danger">@Ui.Icon("alert-triangle", "icon--sm")Conflict</span> }
                 </a>
@@ -86,6 +128,13 @@
                 @if (p.ClassName is not null) { <span class="tt-cell__line">@p.ClassName</span> }
                 <span class="tt-cell__meta">This week only</span>
             </a>
+        }
+        else if (slot.IsBreak)
+        {
+            <div class="tt-cell tt-cell--break" aria-label="@where: @slot.Label@(slot.HasTimes ? ", " + slot.Times : "")">
+                <span class="tt-cell__title" dir="auto">@slot.Label</span>
+                <span class="tt-cell__meta">@T(slot.Times)@(slot.Minutes is null ? "" : " · " + Minutes(slot))</span>
+            </div>
         }
         else if (!g.Scheduled(day, slot))
         {
@@ -125,7 +174,7 @@ else
             @foreach (var d in g.Duties)
             {
                 <span class="tt-duty @(d.Counted ? "is-counted" : "")" title="@(d.Counted ? "Counted in workload" : "Not counted in workload yet")">
-                    <strong>@d.Date.ToString("ddd", c)</strong> @DutyComponents.Name(d.Component) · @ScheduleRules.Times(d.Start, d.End)
+                    <strong>@d.Date.ToString("ddd", c)</strong> @DutyComponents.Name(d.Component) · @ScheduleRules.TimesAmPm(d.Start, d.End)
                     @(d.Counted ? "✓" : "")
                 </span>
             }
@@ -136,18 +185,32 @@ else
     {
         @* Class timetable: days are the rows, the class's periods the columns. *@
         <div class="tt-wrap">
-            <div class="tt tt--days-rows" role="table" aria-label="@Model.Name weekly timetable" style="--tt-cols:@slots.Count" data-tt-dnd="@(drag ? "" : null)">
+            <div class="tt tt--days-rows" role="table" aria-label="@Model.Name weekly timetable" style="--tt-cols:@slots.Count;--tt-template:@template" data-tt-dnd="@(drag ? "" : null)">
                 <div class="tt__corner" role="columnheader"><span class="visually-hidden">Day</span></div>
                 @foreach (var slot in slots) { Head(slot, "tt__period"); }
                 @foreach (var day in ScheduleRules.Days)
                 {
                     var date = ScheduleRules.DateOf(g.Week, day);
+                    var first = day == ScheduleRules.Days[0];
                     <div class="tt__day @(date == today ? "is-today" : "")" role="rowheader">
-                        <span class="tt__dayname">@ScheduleRules.DayName(day)</span>
+                        <span class="tt__dayname"><span class="tt__dayname-full">@ScheduleRules.DayName(day)</span><span class="tt__dayname-short" aria-hidden="true">@ScheduleRules.DayShort(day)</span></span>
                         <span class="tt__date">@date.ToString("d MMM", c)</span>
                     </div>
                     @foreach (var slot in slots)
                     {
+                        if (BreakBar(slot))
+                        {
+                            @* One bar down the whole week; the grid skips the cells it covers on the later days. *@
+                            if (first)
+                            {
+                                <div class="tt__cell tt__cell--break" role="cell" style="grid-row:span @ScheduleRules.Days.Length" aria-label="@slot.Label every day, @slot.Times">
+                                    <div class="tt-break" title="@slot.Label · @slot.Times@(slot.Minutes is null ? "" : " · " + Minutes(slot))">
+                                        <span class="tt-break__label" dir="auto">@slot.Label</span>
+                                    </div>
+                                </div>
+                            }
+                            continue;
+                        }
                         <div class="tt__cell" role="cell">@{ Cell(day, slot); }</div>
                     }
                 }
@@ -178,11 +241,11 @@ else
     }
 
     @* Phones: one card per day with only the periods that run that day (or hold a lesson). *@
-    <div class="tt-days" aria-label="@Model.Name weekly timetable by day">
+    <div class="tt-days @(Model.IsClass ? "tt-days--class" : "")" aria-label="@Model.Name weekly timetable by day">
         @foreach (var day in ScheduleRules.Days)
         {
             var date = ScheduleRules.DateOf(g.Week, day);
-            var rows = slots.Where(s => g.Scheduled(day, s) || g.Session(day, s.Id) is not null || g.PeriodsAt(day, s.Id).Any()).ToList();
+            var rows = slots.Where(s => g.Scheduled(day, s) || (s.IsBreak && s.AppliesOn(day)) || g.Session(day, s.Id) is not null || g.PeriodsAt(day, s.Id).Any()).ToList();
             <section class="tt-dayCard @(date == today ? "is-today" : "")">
                 <h3 class="tt-dayCard__head">@ScheduleRules.DayName(day) <span>@date.ToString("d MMM", c)</span></h3>
                 @if (rows.Count == 0)
@@ -191,8 +254,8 @@ else
                 }
                 @foreach (var slot in rows)
                 {
-                    <div class="tt-dayCard__row">
-                        <div class="tt__slot"><span class="tt__slotname" dir="auto">@SlotName(slot)</span><span class="tt__time @(slot.HasTimes ? "" : "is-missing")">@slot.Times</span></div>
+                    <div class="tt-dayCard__row @(slot.IsBreak ? "is-break" : "")">
+                        <div class="tt__slot"><span class="tt__slotname" dir="auto">@SlotName(slot)</span><span class="tt__time @(slot.HasTimes ? "" : "is-missing")">@T(slot.Times)</span></div>
                         @{ Cell(day, slot); }
                     </div>
                 }

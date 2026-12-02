@@ -6988,7 +6988,7 @@ namespace SchoolManagement.Web.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.Property<int>("TeacherId")
+                    b.Property<int?>("TeacherId")
                         .HasColumnType("int");
 
                     b.Property<int>("TimeSlotId")
@@ -7015,7 +7015,7 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.HasIndex("TeacherId", "Day", "TimeSlotId")
                         .IsUnique()
                         .HasDatabaseName("UX_Timetable_TeacherSlot")
-                        .HasFilter("[EndedOn] IS NULL");
+                        .HasFilter("[EndedOn] IS NULL AND [TeacherId] IS NOT NULL");
 
                     b.HasIndex("TeacherId", "StartsOn", "EndedOn");
 
@@ -8941,8 +8941,7 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.HasOne("SchoolManagement.Web.Entities.Teacher", "Teacher")
                         .WithMany()
                         .HasForeignKey("TeacherId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("SchoolManagement.Web.Entities.TimeSlot", "TimeSlot")
                         .WithMany()

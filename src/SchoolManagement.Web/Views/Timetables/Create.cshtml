@@ -55,7 +55,7 @@
                     <details class="tt-replace__lessons" style="margin-top:12px" open="@(plan.Lessons.Count <= 8 ? "open" : null)">
                         <summary class="muted">@Ui.Plural(plan.Lessons.Count, "current lesson", "current lessons") of @chosen.Name</summary>
                         <ul style="margin:8px 0 0;padding-inline-start:18px;max-height:220px;overflow:auto">
-                            @foreach (var l in plan.Lessons) { <li dir="auto">@ScheduleRules.DayName(l.Day): @l.Subject <span class="muted">(@l.TeacherName)</span></li> }
+                            @foreach (var l in plan.Lessons) { <li dir="auto">@ScheduleRules.DayName(l.Day): @l.Subject <span class="muted">(@(l.TeacherName ?? "Unassigned"))</span></li> }
                         </ul>
                     </details>
                 }

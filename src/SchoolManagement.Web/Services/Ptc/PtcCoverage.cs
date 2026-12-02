@@ -215,8 +215,8 @@ public static class PtcCoverageEngine
         {
             var weekdays = dates.Select(d => d.DayOfWeek).Distinct().ToList();
             var raw = await db.TimetableAssignments.AsNoTracking()
-                .Where(l => teacherIds.Contains(l.TeacherId) && weekdays.Contains(l.Day) && (l.TimeSlot.StartTime == null || l.TimeSlot.EndTime == null))
-                .Select(l => new { l.TeacherId, l.Day, l.StartsOn, l.EndedOn, ClassName = l.SchoolClass.Name, l.Subject, l.TimeSlot.Number }).ToListAsync(ct);
+                .Where(l => l.TeacherId != null && teacherIds.Contains(l.TeacherId.Value) && weekdays.Contains(l.Day) && (l.TimeSlot.StartTime == null || l.TimeSlot.EndTime == null))
+                .Select(l => new { TeacherId = l.TeacherId!.Value, l.Day, l.StartsOn, l.EndedOn, ClassName = l.SchoolClass.Name, l.Subject, l.TimeSlot.Number }).ToListAsync(ct);
             foreach (var s in schedules)
             {
                 var week = SchoolWeek.StartOf(s.Date);

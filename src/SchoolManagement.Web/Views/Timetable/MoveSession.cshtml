@@ -28,7 +28,7 @@
             <span class="modal__icon">@Ui.Icon("arrow-right", "icon--lg")</span>
             <div>
                 <h2 class="modal__title" dir="auto">Move @s.Subject · @s.ClassName</h2>
-                <p class="modal__sub" dir="auto">Now: @ScheduleRules.DayName(s.Day), @Model.Slot?.Label (@Model.Slot?.Times) with @s.TeacherName</p>
+                <p class="modal__sub" dir="auto">Now: @ScheduleRules.DayName(s.Day), @Model.Slot?.Label (@Model.Slot?.Times) · @(s.IsUnassigned ? "teacher not assigned yet" : "with " + s.TeacherName)</p>
             </div>
             <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
         </div>
@@ -54,7 +54,7 @@
                             </optgroup>
                         }
                     </select>
-                    <p class="hint">Only free periods of @s.ClassName are listed. @s.TeacherName must be free at the new time. The lesson moves from this week; earlier weeks and attendance stay as they were. Tip: on the class timetable you can also drag a lesson onto a free period.</p>
+                    <p class="hint">Only free periods of @s.ClassName are listed.@(s.IsUnassigned ? "" : $" {s.TeacherName} must be free at the new time.") The lesson moves from this week; earlier weeks and attendance stay as they were. Tip: on the class timetable you can also drag a lesson onto a free period.</p>
                 </div>
             }
         </div>

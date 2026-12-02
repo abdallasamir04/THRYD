@@ -207,6 +207,8 @@ public class TimetableController(ITimetableService timetable, IWorkloadService w
         return Saved("The class uses the school period again.", PeriodsUrl(classId));
     }
 
+    private const string NoTeacherToCover = "This lesson has no teacher yet, so there is no one to cover. Assign its teacher first (Edit session).";
+
     private static string PeriodsUrl(int? classId) => classId is { } c ? $"/timetable/periods?classId={c}" : "/timetable/periods";
 
     private static void Fill(PeriodFormModel model, PeriodMap map, SlotView? p)
@@ -248,7 +250,7 @@ public class TimetableController(ITimetableService timetable, IWorkloadService w
             if (result.Succeeded)
             {
                 var slot = await timetable.GetSlotAsync(slotId.Value, ct);
-                return Saved($"{s.Subject} with {s.TeacherName} moved to {ScheduleRules.DayName(day.Value)}, {slot?.Label} ({slot?.Times}) from this week.", $"/timetable/classes/{s.ClassId}");
+                return Saved($"{s.SubjectWithTeacher} moved to {ScheduleRules.DayName(day.Value)}, {slot?.Label} ({slot?.Times}) from this week.", $"/timetable/classes/{s.ClassId}");
             }
             if (IsAjax && model.DragDrop) return AjaxFailure(string.Join(" ", result.Errors.Select(e => e.Value)), 409);
             AddErrors(result);
@@ -330,7 +332,7 @@ public class TimetableController(ITimetableService timetable, IWorkloadService w
         var s = await timetable.GetSessionAsync(id, ct);
         var result = await timetable.RemoveSessionAsync(id, ct);
         if (!result.Succeeded) return Failure(result.Errors[0].Value);
-        return Saved($"{s!.Subject} with {s.TeacherName} removed from {s.ClassName} ({ScheduleRules.DayName(s.Day)}). Workload updated from this week.", $"/timetable/classes/{s.ClassId}");
+        return Saved($"{s!.SubjectWithTeacher} removed from {s.ClassName} ({ScheduleRules.DayName(s.Day)}).{(s.IsUnassigned ? "" : " Workload updated from this week.")}", $"/timetable/classes/{s.ClassId}");
     }
 
     /// <summary>Teachers for the chosen department + subject, with workload and availability at this slot (display only; the save re-checks).</summary>
@@ -352,6 +354,7 @@ public class TimetableController(ITimetableService timetable, IWorkloadService w
     {
         var model = new SubstituteModel { SessionId = sessionId, Week = week };
         if (!await FillAsync(model, ct)) return NotFoundResult("This session is no longer on the timetable.");
+        if (model.Session!.IsUnassigned) return NotFoundResult(NoTeacherToCover);
         return PageOrPartial("Substitute", model);
     }
 
@@ -360,6 +363,7 @@ public class TimetableController(ITimetableService timetable, IWorkloadService w
     {
         if (!await FillAsync(model, ct)) return NotFoundResult("This session is no longer on the timetable.");
         var s = model.Session!;
+        if (s.IsUnassigned) return NotFoundResult(NoTeacherToCover);
         if (model.TeacherId == s.TeacherId) ModelState.AddModelError("TeacherId", "Choose a teacher other than the class's own teacher.");
         if (ModelState.IsValid)
         {
@@ -465,7 +469,10 @@ public class TimetableController(ITimetableService timetable, IWorkloadService w
     private async Task<IActionResult> SessionSaved(int id, string verb, CancellationToken ct)
     {
         var s = (await timetable.GetSessionAsync(id, ct))!;
-        var w = await workload.SummaryAsync(s.TeacherId, SchoolWeek.Current, ct);
+        if (s.TeacherId is not { } teacherId)
+            return Saved($"{s.Subject} (unassigned) {verb} for {s.ClassName}, {ScheduleRules.DayName(s.Day)}. Assign its teacher once teachers are distributed.",
+                $"/timetable/classes/{s.ClassId}");
+        var w = await workload.SummaryAsync(teacherId, SchoolWeek.Current, ct);
         return Saved($"{s.Subject} with {s.TeacherName} {verb} for {s.ClassName}, {ScheduleRules.DayName(s.Day)}. {s.TeacherName}: {w?.Total}/{w?.Max} periods this week.",
             $"/timetable/classes/{s.ClassId}");
     }

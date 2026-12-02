@@ -128,9 +128,12 @@ public enum PeriodScope
 public sealed record PeriodInput(string? Name, TimeOnly? Start, TimeOnly? End, int? Order, bool IsActive, bool AllDays, IReadOnlyList<DayOfWeek>? Days);
 
 /// <summary>A current lesson affected by a period change.</summary>
-public sealed record LessonRef(int Id, int ClassId, string ClassName, DayOfWeek Day, string Subject, int TeacherId, string TeacherName)
+public sealed record LessonRef(int Id, int ClassId, string ClassName, DayOfWeek Day, string Subject, int? TeacherId, string? TeacherName)
 {
-    public string Text => $"{ClassName} · {ScheduleRules.DayName(Day)}: {Subject} ({TeacherName})";
+    public string Text => $"{ClassName} · {ScheduleRules.DayName(Day)}: {Subject} ({TeacherName ?? TimetableText.Unassigned})";
+
+    /// <summary>"Math with Ms Sara", or "Math (unassigned)".</summary>
+    public string SubjectWithTeacher => TeacherName is null ? $"{Subject} (unassigned)" : $"{Subject} with {TeacherName}";
 }
 
 /// <summary>What a period change would do: shown before it is applied, and the reasons it cannot be.</summary>
@@ -235,7 +238,7 @@ public sealed class PeriodService(SchoolDbContext db, ICurrentUser currentUser) 
             var target = scope == PeriodScope.ThisClass ? map.ClassName(classId!.Value) : $"all {Ui.Plural(classes.Count, "class", "classes")}";
             var plan = new PeriodPlan
             {
-                Summary = $"Add “{cand.Label}” ({ScheduleRules.Times(cand.Start, cand.End)}, {PeriodDays.Label(mask)}) to {target}.",
+                Summary = $"Add “{cand.Label}” ({ScheduleRules.TimesAmPm(cand.Start, cand.End)}, {PeriodDays.Label(mask)}) to {target}.",
                 Classes = classes.Select(map.ClassName).ToList(),
                 Conflicts = Format(map, problems),
                 Fingerprint = Fingerprint("add", scope, classId, cand, input),
@@ -282,22 +285,22 @@ public sealed class PeriodService(SchoolDbContext db, ICurrentUser currentUser) 
             var problems = new List<Problem>();
             foreach (var c in classes) StructureProblems(map, c, cand, [p.Id], days, problems);
             foreach (var l in lessons.Where(l => !PeriodDays.Applies(mask, l.Day)))
-                problems.Add(new($"{l.Subject} with {l.TeacherName} is taught in {p.Label} on {ScheduleRules.DayName(l.Day)} — move or remove it first, or keep that day", l.ClassId, l.Day));
+                problems.Add(new($"{l.SubjectWithTeacher} is taught in {p.Label} on {ScheduleRules.DayName(l.Day)} — move or remove it first, or keep that day", l.ClassId, l.Day));
             if (!input.IsActive && lessons.Count > 0)
-                foreach (var l in lessons) problems.Add(new($"{l.Subject} with {l.TeacherName} is taught in {p.Label} — move or remove the lessons before disabling it", l.ClassId, l.Day));
+                foreach (var l in lessons) problems.Add(new($"{l.SubjectWithTeacher} is taught in {p.Label} — move or remove the lessons before disabling it", l.ClassId, l.Day));
             var conflicts = Format(map, problems).ToList();
             if (timesChanged && input.Start is not null && input.IsActive)
             {
                 var moved = new TimeSlot { Id = fork ? 0 : p.Id, Number = order, Name = name, StartTime = input.Start, EndTime = input.End };
-                foreach (var l in lessons.Where(l => PeriodDays.Applies(mask, l.Day)))
-                    if (await ScheduleRules.TeacherConflictAsync(db, l.TeacherId, l.TeacherName, l.Day, moved, null, l.Id, null, ct) is { } clash)
+                foreach (var l in lessons.Where(l => PeriodDays.Applies(mask, l.Day) && l.TeacherId is not null))
+                    if (await ScheduleRules.TeacherConflictAsync(db, l.TeacherId!.Value, l.TeacherName!, l.Day, moved, null, l.Id, null, ct) is { } clash)
                         conflicts.Add($"{l.ClassName} · {ScheduleRules.DayName(l.Day)} at the new times: {clash}");
             }
 
             var target = fork ? $"{map.ClassName(classId!.Value)} only" : p.ClassId is { } ownClass ? $"{map.ClassName(ownClass)} only" : $"all {Ui.Plural(classes.Count, "class", "classes")} using it";
             var plan = new PeriodPlan
             {
-                Summary = $"Change {p.Label} ({p.Times}, {p.DaysLabel}) to “{cand.Label}” ({ScheduleRules.Times(cand.Start, cand.End)}, {PeriodDays.Label(mask)}{(input.IsActive ? "" : ", disabled")}) for {target}.",
+                Summary = $"Change {p.Label} ({p.Times}, {p.DaysLabel}) to “{cand.Label}” ({ScheduleRules.TimesAmPm(cand.Start, cand.End)}, {PeriodDays.Label(mask)}{(input.IsActive ? "" : ", disabled")}) for {target}.",
                 Classes = classes.Select(map.ClassName).ToList(),
                 Conflicts = conflicts,
                 Lessons = lessons,
@@ -662,7 +665,7 @@ public sealed class PeriodService(SchoolDbContext db, ICurrentUser currentUser) 
 
     private static async Task<IReadOnlyList<LessonRef>> Refs(IQueryable<TimetableAssignment> q, CancellationToken ct) =>
         await q.AsNoTracking().OrderBy(t => t.SchoolClass.SortOrder).ThenBy(t => t.SchoolClass.Name).ThenBy(t => t.Day)
-            .Select(t => new LessonRef(t.Id, t.SchoolClassId, t.SchoolClass.Name, t.Day, t.Subject, t.TeacherId, t.Teacher.FullName)).ToListAsync(ct);
+            .Select(t => new LessonRef(t.Id, t.SchoolClassId, t.SchoolClass.Name, t.Day, t.Subject, t.TeacherId, t.Teacher != null ? t.Teacher.FullName : null)).ToListAsync(ct);
 
     /// <summary>Was the period ever used (lessons, single-week periods, a class's own version)? Then it is archived, never removed.</summary>
     private async Task<bool> UsedAsync(int slotId, CancellationToken ct) =>
@@ -670,9 +673,10 @@ public sealed class PeriodService(SchoolDbContext db, ICurrentUser currentUser) 
         || await db.WorkloadAssignments.AnyAsync(w => w.TimeSlotId == slotId, ct)
         || await db.TimeSlots.AnyAsync(s => s.ReplacesTimeSlotId == slotId, ct);
 
-    private async Task LockTeachersAsync(IEnumerable<int> teacherIds, CancellationToken ct)
+    private async Task LockTeachersAsync(IEnumerable<int?> teacherIds, CancellationToken ct)
     {
-        foreach (var t in teacherIds.Distinct().Order()) await ScheduleRules.LockTeacherAsync(db, t, ct);
+        // Unassigned lessons (no teacher) have no workload to lock.
+        foreach (var t in teacherIds.OfType<int>().Distinct().Order()) await ScheduleRules.LockTeacherAsync(db, t, ct);
     }
 
     private void End(TimetableAssignment session, string reason) => TimetableRows.End(session, reason, currentUser.Name);

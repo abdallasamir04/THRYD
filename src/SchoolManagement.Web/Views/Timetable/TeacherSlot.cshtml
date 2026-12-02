@@ -100,7 +100,7 @@
                                 <label class="duty-pick__item @(d.Counted ? "is-counted" : "")">
                                     <input type="radio" name="DutyAssignmentId" value="@d.Id" disabled="@d.Counted" checked="@(Model.DutyAssignmentId == d.Id)" />
                                     <span>
-                                        <strong>@DutyComponents.Name(d.Component)</strong> · @ScheduleRules.Times(d.Start, d.End)
+                                        <strong>@DutyComponents.Name(d.Component)</strong> · @ScheduleRules.TimesAmPm(d.Start, d.End)
                                         <span class="person__meta" dir="auto">@d.Description@(d.Location is null ? "" : " · " + d.Location) · @d.Role</span>
                                     </span>
                                     <span class="badge @(d.Counted ? "badge--success" : "badge--neutral")">@(d.Counted ? "Counted" : "Not counted")</span>

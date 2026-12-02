@@ -13,7 +13,7 @@ namespace SchoolManagement.Web.Services;
 /// </summary>
 public sealed record LessonView(
     int SessionId, DateOnly Date, int ClassId, string ClassName, int ClassOrder, int SlotId, int SlotNumber, string? SlotName,
-    TimeOnly? Start, TimeOnly? End, string DepartmentName, string Subject, int TeacherId, string TeacherName,
+    TimeOnly? Start, TimeOnly? End, string DepartmentName, string Subject, int? TeacherId, string TeacherName,
     int? SubstituteId, string? SubstituteName, string? CancelReason, bool Upcoming)
 {
     public string Period => string.IsNullOrWhiteSpace(SlotName) ? $"Period {SlotNumber}" : SlotName!;
@@ -135,7 +135,7 @@ public static class Lessons
         {
             t.Id, t.SchoolClassId, ClassName = t.SchoolClass.Name, ClassOrder = t.SchoolClass.SortOrder, t.TimeSlotId,
             SlotNumber = t.TimeSlot.Number, SlotName = t.TimeSlot.Name, t.TimeSlot.StartTime, t.TimeSlot.EndTime,
-            Department = t.Department.Name, t.Subject, t.TeacherId, Teacher = t.Teacher.FullName,
+            Department = t.Department.Name, t.Subject, t.TeacherId, Teacher = t.Teacher != null ? t.Teacher.FullName : TimetableText.Unassigned,
             Active = t.StartsOn <= week && (t.EndedOn == null || t.EndedOn > week),
         }).ToListAsync(ct);
         if (rows.Count == 0) return [];

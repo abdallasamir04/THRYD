@@ -241,11 +241,14 @@ public sealed class PtcAdminService(SchoolDbContext db, IPtcAccess access, ISett
 
         // Subjects and teachers come from the timetable for every class (KG included): an assigned class's PTC week, or the
         // event's first week for a class not assigned yet.
-        var subjects = await PtcSchedulingRules.ClassSubjectsAsync(db, classes.Select(c =>
+        var classWeeks = classes.Select(c =>
         {
             var sc = schedules.FirstOrDefault(s => s.ClassId == c.Id)?.Row;
             return (ClassId: c.Id, Date: sc?.Date ?? ev.StartDate, ScheduleId: sc?.Id);
-        }).ToList(), ct);
+        }).ToList();
+        var subjects = await PtcSchedulingRules.ClassSubjectsAsync(db, classWeeks, ct);
+        // Lessons whose teacher has not been distributed yet: reported, never treated as known teachers.
+        var unassigned = await PtcSchedulingRules.UnassignedLessonsAsync(db, classWeeks.Select(c => (c.ClassId, c.Date)).ToList(), ct);
         var contacts = await ContactCountsAsync(classIds, ct);
         var kgTeams = await KgTeamsAsync(classes.Where(c => ClassStages.IsKgStage(c.Name)).Select(c => c.Id).ToList(), ev.AcademicYearId, ct);
         var today = _time.Today;
@@ -260,7 +263,7 @@ public sealed class PtcAdminService(SchoolDbContext db, IPtcAccess access, ISett
         {
             var schedule = schedules.FirstOrDefault(s => s.ClassId == c.Id)?.Row;
             var isKg = ClassStages.IsKgStage(c.Name);
-            var issues = schedule is null ? [] : ClassIssues(c.Name, c.IsActive, schedule, subjects[c.Id], contacts[c.Id], ev.StartDate, ev.EndDate,
+            var issues = schedule is null ? [] : ClassIssues(c.Name, c.IsActive, schedule, subjects[c.Id], unassigned[c.Id], contacts[c.Id], ev.StartDate, ev.EndDate,
                 ev.Status == PtcEventStatus.Draft ? today : null, id);
             if (schedule is not null && legacy.TryGetValue(schedule.Id, out var old))
                 issues.Add(new PtcIssue(PtcIssueArea.Teachers, false,
@@ -316,7 +319,7 @@ public sealed class PtcAdminService(SchoolDbContext db, IPtcAccess access, ISett
 
     /// <summary>What is missing or invalid for one assigned class (<paramref name="today"/> set: dates before it are blocking).</summary>
     private static List<PtcIssue> ClassIssues(string name, bool active, PtcScheduleRow s, IReadOnlyList<PtcSubjectOption> subjects,
-        PtcContactCounts contacts, DateOnly from, DateOnly to, DateOnly? today, int eventId)
+        (int Lessons, IReadOnlyList<string> Subjects) unassigned, PtcContactCounts contacts, DateOnly from, DateOnly to, DateOnly? today, int eventId)
     {
         var href = $"/ptc/schedules/{s.Id}";
         var issues = new List<PtcIssue>();
@@ -343,7 +346,12 @@ public sealed class PtcAdminService(SchoolDbContext db, IPtcAccess access, ISett
             Block(PtcIssueArea.Rounds, $"{name} has no Round open for booking.");
 
         if (subjects.Count == 0)
-            Block(PtcIssueArea.Teachers, $"No timetable assignments found for {name}: its subjects and their actual teachers cannot be identified.");
+            Block(PtcIssueArea.Teachers, unassigned.Lessons > 0
+                ? $"{name}'s timetable has {Ui.Plural(unassigned.Lessons, "lesson", "lessons")} but no teacher is assigned to any of them yet (teachers not distributed): its PTC subjects and their actual teachers cannot be identified."
+                : $"No timetable assignments found for {name}: its subjects and their actual teachers cannot be identified.");
+        else if (unassigned.Lessons > 0)
+            Warn(PtcIssueArea.Teachers, $"{name} has {Ui.Plural(unassigned.Lessons, "timetable lesson", "timetable lessons")} without a teacher ({string.Join(", ", unassigned.Subjects)}): "
+                + "these subjects are not offered for PTC until a teacher is assigned in the timetable.");
 
         if (contacts.Students == 0) Warn(PtcIssueArea.ParentContacts, $"{name} has no students.");
         else if (contacts.WithoutUsable > 0)
@@ -471,13 +479,24 @@ public sealed class PtcAdminService(SchoolDbContext db, IPtcAccess access, ISett
                 : "Classes whose subjects and actual teachers come from their timetable lessons (every class, KG included).", "/timetables"));
 
         var week = SchoolWeek.StartOf(today);
-        var noTeacher = await db.TimetableAssignments.AsNoTracking().ActiveIn(week).CountAsync(t => ids.Contains(t.SchoolClassId) && t.Teacher.ArchivedAt != null, ct);
+        var noTeacher = await db.TimetableAssignments.AsNoTracking().ActiveIn(week).CountAsync(t => ids.Contains(t.SchoolClassId) && t.TeacherId != null && t.Teacher!.ArchivedAt != null, ct);
+        // Lessons without a teacher yet (teachers not distributed to classes): missing teacher assignments, never "ready".
+        var unassigned = await PtcSchedulingRules.UnassignedLessonsAsync(db, classes.Select(c => (c.Id, today)).ToList(), ct);
+        var unassignedLessons = unassigned.Values.Sum(u => u.Lessons);
+        var unassignedClasses = classes.Count(c => unassigned[c.Id].Lessons > 0);
         var missingClasses = classes.Where(c => subjects[c.Id].Count == 0).Select(c => c.Name).ToList();
+        var noLessons = missingClasses.Where(n => unassigned[classes.First(c => c.Name == n).Id].Lessons == 0).ToList();
+        var teachersPending = missingClasses.Except(noLessons).ToList();
         list.Add(new PtcIndicator("Missing timetable assignments",
-            missingClasses.Count == 0 && noTeacher == 0 ? PtcReadiness.Ready : PtcReadiness.Blocked,
-            missingClasses.Count == 0 ? "None" : $"{Ui.Plural(missingClasses.Count, "class", "classes")} missing",
-            (missingClasses.Count == 0 ? "Every active class has timetable lessons with a current teacher." : "No timetable assignments: " + Names(missingClasses) + ".")
-            + (noTeacher > 0 ? $" {Ui.Plural(noTeacher, "lesson's teacher is", "lessons' teachers are")} no longer current staff." : "")));
+            missingClasses.Count > 0 || noTeacher > 0 ? PtcReadiness.Blocked : unassignedLessons > 0 ? PtcReadiness.Incomplete : PtcReadiness.Ready,
+            missingClasses.Count == 0 && unassignedLessons == 0 ? "None"
+                : missingClasses.Count > 0 ? $"{Ui.Plural(missingClasses.Count, "class", "classes")} missing"
+                : $"{Ui.Plural(unassignedLessons, "lesson", "lessons")} unassigned",
+            (missingClasses.Count == 0 && unassignedLessons == 0 ? "Every active class has timetable lessons with a current teacher." : "")
+            + (noLessons.Count > 0 ? "No timetable assignments: " + Names(noLessons) + "." : "")
+            + (teachersPending.Count > 0 ? $"{(noLessons.Count > 0 ? " " : "")}No teacher assigned yet (teachers not distributed): " + Names(teachersPending) + "." : "")
+            + (unassignedLessons > 0 ? $" {Ui.Plural(unassignedLessons, "timetable lesson has", "timetable lessons have")} no teacher in {Ui.Plural(unassignedClasses, "class", "classes")}: those subjects get no PTC teacher until one is assigned." : "")
+            + (noTeacher > 0 ? $" {Ui.Plural(noTeacher, "lesson's teacher is", "lessons' teachers are")} no longer current staff." : ""), "/timetables"));
 
         // 4. Parent contact numbers.
         var contacts = await ContactCountsAsync(ids, ct);

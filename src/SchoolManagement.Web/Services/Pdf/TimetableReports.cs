@@ -7,7 +7,7 @@ namespace SchoolManagement.Web.Services.Pdf;
 /// <summary>One lesson of a week as read from the timetable (plus a substitute placed in its slot that week).</summary>
 public sealed record WeekLesson(
     int SessionId, DayOfWeek Day, int SlotId, int ClassId, string ClassName, int ClassOrder, int DepartmentId, string DepartmentName,
-    string Subject, int TeacherId, string TeacherName, string? SubstituteName);
+    string Subject, int? TeacherId, string TeacherName, string? SubstituteName);
 
 /// <summary>
 /// PDFs of the Timetables Center that have no page of their own: subject, department and school-wide
@@ -36,7 +36,7 @@ public static class TimetableReports
             Title = "Subject Timetable",
             Subtitle = $"Subject: {subject}",
             Meta = Meta(week, ("Department", department), ("Classes", lessons.Select(l => l.ClassId).Distinct().Count().ToString(C)),
-                ("Lessons", lessons.Count.ToString(C)), ("Teachers", lessons.Select(l => l.TeacherId).Distinct().Count().ToString(C))),
+                ("Lessons", lessons.Count.ToString(C)), ("Teachers", lessons.Where(l => l.TeacherId != null).Select(l => l.TeacherId).Distinct().Count().ToString(C))),
             Sections =
             [
                 .. Past(week),
@@ -120,7 +120,7 @@ public static class TimetableReports
             Title = "School Timetable",
             Subtitle = "All classes",
             Meta = Meta(week, ("Classes", classes.Count.ToString(C)), ("Lessons", lessons.Count.ToString(C)),
-                ("Teachers", lessons.Select(l => l.TeacherId).Distinct().Count().ToString(C))),
+                ("Teachers", lessons.Where(l => l.TeacherId != null).Select(l => l.TeacherId).Distinct().Count().ToString(C))),
             Sections = sections,
             FileNameParts = ["School Timetable", SchoolWeek.Iso(week)],
         };
@@ -144,7 +144,7 @@ public static class TimetableReports
                     [
                         r.DutyDate.ToString("ddd d MMM", C),
                         new PdfCell(r.Description, DutyComponents.Name(r.Component)),
-                        ScheduleRules.Times(r.StartTime, r.EndTime),
+                        ScheduleRules.TimesAmPm(r.StartTime, r.EndTime),
                         r.Location,
                         new PdfCell(r.PrimaryName, Strong: true),
                         r.BackupName,
@@ -173,8 +173,8 @@ public static class TimetableReports
                 [
                     PdfCell.Num(s.Number),
                     new PdfCell(s.Label, Strong: true),
-                    s.Start?.ToString("HH:mm", C),
-                    s.End?.ToString("HH:mm", C),
+                    s.Start is { } st ? ScheduleRules.TimeAmPm(st) : null,
+                    s.End is { } en ? ScheduleRules.TimeAmPm(en) : null,
                     s.ScopeLabel,
                     s.DaysLabel,
                     PdfCell.Status(s.IsActive ? "Active" : "Inactive", s.IsActive ? PdfTone.Success : PdfTone.Muted),

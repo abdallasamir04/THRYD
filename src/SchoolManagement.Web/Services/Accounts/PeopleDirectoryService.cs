@@ -162,8 +162,8 @@ public sealed class PeopleDirectoryService(SchoolDbContext db, IOptions<DutyAudi
         }
 
         // ---------------- academic: current timetable lessons, workload, KG class teams, PTC substitutes
-        var lessons = await db.TimetableAssignments.AsNoTracking().Where(t => t.EndedOn == null && ids.Contains(t.TeacherId))
-            .Select(t => new { t.Id, t.TeacherId, Department = t.Department.Name, t.Subject, Class = t.SchoolClass.Name, t.Day, Slot = t.TimeSlot.Name, t.TimeSlot.Number,
+        var lessons = await db.TimetableAssignments.AsNoTracking().Where(t => t.EndedOn == null && t.TeacherId != null && ids.Contains(t.TeacherId.Value))
+            .Select(t => new { t.Id, TeacherId = t.TeacherId!.Value, Department = t.Department.Name, t.Subject, Class = t.SchoolClass.Name, t.Day, Slot = t.TimeSlot.Name, t.TimeSlot.Number,
                 t.TimeSlot.StartTime, t.TimeSlot.EndTime, t.StartsOn, t.Notes })
             .ToListAsync(ct);
         var workload = await db.WorkloadAssignments.AsNoTracking().Where(w => ids.Contains(w.TeacherId))

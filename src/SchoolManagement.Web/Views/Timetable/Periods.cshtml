@@ -24,8 +24,8 @@
             <td class="col-num" data-label="Order">@s.Number</td>
             @if (showClass) { <td data-label="Class"><a href="/timetable/periods?classId=@s.ClassId"><strong>@s.ClassName</strong></a></td> }
             <td data-label="Period"><strong dir="auto">@s.Label</strong></td>
-            <td data-label="Start" class="num">@(s.Start?.ToString("HH:mm") ?? "—")</td>
-            <td data-label="End" class="num">@(s.End?.ToString("HH:mm") ?? "—")</td>
+            <td data-label="Start" class="num">@(s.Start is { } st ? ScheduleRules.TimeAmPm(st) : "—")</td>
+            <td data-label="End" class="num">@(s.End is { } en ? ScheduleRules.TimeAmPm(en) : "—")</td>
             <td data-label="Duration" class="num">@(s.Minutes is { } m ? $"{m} min" : "—")</td>
             <td data-label="Days">@s.DaysLabel</td>
             <td data-label="Applies to">
@@ -114,7 +114,7 @@
             <div class="period-days__day">
                 <span class="period-days__name">@ScheduleRules.DayName(day)</span>
                 <strong class="period-days__count">@list.Count</strong>
-                <span class="period-days__label">@(list.Count == 1 ? "period" : "periods")@(list.Count > 0 && list.All(s => s.HasTimes) ? $" · {list.Min(s => s.Start)!.Value.ToString("HH:mm")}–{list.Max(s => s.End)!.Value.ToString("HH:mm")}" : "")</span>
+                <span class="period-days__label">@(list.Count == 1 ? "period" : "periods")@(list.Count > 0 && list.All(s => s.HasTimes) ? $" · {ScheduleRules.TimesAmPm(list.Min(s => s.Start), list.Max(s => s.End))}" : "")</span>
             </div>
         }
     </section>

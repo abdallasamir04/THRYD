@@ -30,7 +30,7 @@
             <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
 
             <div class="slot-facts" aria-label="Session">
-                <div><span class="slot-facts__label">Assigned teacher</span><strong dir="auto">@s.TeacherName</strong></div>
+                <div><span class="slot-facts__label">Assigned teacher</span><strong dir="auto">@s.TeacherLabel</strong></div>
                 <div><span class="slot-facts__label">Assigned grade</span><strong>@v.Grade</strong><span class="person__meta">Class @s.ClassName</span></div>
                 <div><span class="slot-facts__label">Session time</span><strong class="@(v.Slot.HasTimes ? "" : "faint")">@v.Slot.Times</strong><span class="person__meta">@v.Slot.Label</span></div>
             </div>

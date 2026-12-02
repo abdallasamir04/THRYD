@@ -18,15 +18,21 @@ public static class PdfReports
     /// <summary>Class timetable: days down the side, periods across the top (as on the website).</summary>
     public static PdfReport ClassTimetable(TimetableGrid g, string className, string? details, IReadOnlyList<DayOfWeek>? days = null)
     {
-        var slots = Active(g);
+        // The class's lesson periods and its breaks (Breakfast, Break), in their place in the day, as on the website.
+        var slots = g.Slots.Where(s => s.IsActive || s.IsBreak).ToList();
         var shown = days ?? ScheduleRules.Days;
         var cells = shown.Select(day => Row(slots.Select(slot =>
         {
             var list = new List<PdfGridEntry>();
+            if (slot.IsBreak && g.Session(day, slot.Id) is null)
+            {
+                if (slot.AppliesOn(day)) list.Add(new(slot.Label, [slot.Minutes is { } m ? $"{m} min" : ""], PdfTone.Muted));
+                return (IReadOnlyList<PdfGridEntry>)list;
+            }
             if (g.Session(day, slot.Id) is { } s)
                 list.Add(g.CancelReason(s) is { } why
-                    ? new(s.Subject, [.. Lines(s.Subject, s.TeacherName, s.DepartmentName), $"Cancelled: {why}"], PdfTone.Muted)
-                    : new(s.Subject, Lines(s.Subject, s.TeacherName, s.DepartmentName)));
+                    ? new(s.Subject, [.. Lines(s.Subject, s.TeacherLabel, s.DepartmentName), $"Cancelled: {why}"], PdfTone.Muted)
+                    : new(s.Subject, Lines(s.Subject, s.TeacherLabel, s.DepartmentName)));
             else if (!g.Scheduled(day, slot)) list.Add(new("—", ["No period this day"], PdfTone.Muted));
             foreach (var sub in g.PeriodsAt(day, slot.Id).Where(p => p.Category == WorkloadCategory.Substitution))
                 list.Add(new("Substitute", [sub.TeacherName, "This week only"], PdfTone.Warning));
@@ -47,7 +53,7 @@ public static class PdfReports
                     Columns = slots.Select(s => new PdfAxis(s.Label, s.HasTimes ? s.Times : "Time not set")).ToList(),
                     Rows = shown.Select(d => DayAxis(g.Week, d)).ToList(),
                     Cells = cells,
-                    Legend = [("Teaching session (every week)", PdfTone.Primary), ("Substitute this week", PdfTone.Warning)],
+                    Legend = [("Teaching session (every week)", PdfTone.Primary), ("Substitute this week", PdfTone.Warning), ("Break", PdfTone.Muted)],
                 },
             ],
             FileNameParts = ["Class Timetable", className],
@@ -102,7 +108,7 @@ public static class PdfReports
                 Rows = duties.OrderBy(d => d.Date).ThenBy(d => d.Start).Select(d => R(
                     d.Date.ToString("ddd d MMM", C),
                     new PdfCell(d.Description, DutyComponents.Name(d.Component)),
-                    ScheduleRules.Times(d.Start, d.End),
+                    ScheduleRules.TimesAmPm(d.Start, d.End),
                     d.Location,
                     d.Role,
                     PdfCell.Status(d.Counted ? "Yes" : "No", d.Counted ? PdfTone.Success : PdfTone.Muted))).ToList(),
