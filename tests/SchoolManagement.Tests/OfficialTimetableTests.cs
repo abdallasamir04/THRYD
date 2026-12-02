@@ -57,7 +57,9 @@ public class OfficialTimetableTests(DbFixture fx)
         Assert.Equal("English|English|Arabic|Arabic|Music|Math|CB|", prek.Days[0]);
         var g10b = SchoolTimetablePdf.Classes.Single(c => c.ClassName == "G10B");
         Assert.Equal("PE|Science|F/G|Math|Arabic KH|English|AI|", g10b.Days[4]);
-        Assert.Equal("cience", SchoolTimetablePdf.Classes.Single(c => c.ClassName == "G6A").Cell(3, 7)); // printed typo, kept as printed
+        Assert.Equal("Science", SchoolTimetablePdf.Classes.Single(c => c.ClassName == "G6A").Cell(3, 7)); // "cience" in the first PDF, corrected in the revision
+        var g8a = SchoolTimetablePdf.Classes.Single(c => c.ClassName == "G8A");
+        Assert.Equal("Arabic|Science|Science|English|ASS|Math|CB|", g8a.Days[0]); // revised PDF (2026-12-02)
     }
 
     [Fact]

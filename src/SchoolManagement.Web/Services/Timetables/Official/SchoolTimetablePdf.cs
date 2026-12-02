@@ -32,15 +32,16 @@ public sealed record OfficialDayStructure(DayStructure Key, IReadOnlyList<(TimeO
 public sealed record OfficialSubjectCode(string Department, string Subject, string? Note = null);
 
 /// <summary>
-/// The official class timetables, transcribed from <c>E:\noo\جدول المدرسة.pdf</c> (13 pages: Pre-K on page 1, then two
-/// classes a page) by reading each page's text with its coordinates and checking every page visually. The PDF defines the
+/// The official class timetables, transcribed from <c>E:\noo\جدول المدرسة-٢.pdf</c> (13 pages: Pre-K on page 1, then two
+/// classes a page) by reading each page's text with its coordinates. It is the 2026-12-02 revision of <c>جدول المدرسة.pdf</c>:
+/// the same periods, times, Breakfast and Breaks, with lessons rearranged in 17 classes. The PDF defines the
 /// class timetable structure only — subjects, days, periods, times and breaks — and names no teachers: teachers have not
 /// been distributed to classes yet, so every lesson is imported without a teacher. Times printed as 1:15 / 2:00 / 2:45 are
 /// afternoon times (13:15 / 14:00 / 14:45). Period 8 (14:00–14:45) is empty for every class in the PDF.
 /// </summary>
 public static class SchoolTimetablePdf
 {
-    public const string SourceFile = "جدول المدرسة.pdf";
+    public const string SourceFile = "جدول المدرسة-٢.pdf";
     public const int PdfPages = 13;
     public const int Periods = 8;
     public const string BreakName = "Break";
@@ -79,7 +80,7 @@ public static class SchoolTimetablePdf
     /// Reading = Library / Reading; AI = ICT · AI; F = French; G = German (Deutsch); F/G = a Second Language period with French
     /// and German groups at the same time (the department as a whole). Letters after a subject (Math H, Math M, Science S /
     /// A / M, Arabic KH) are not explained in the PDF: the lesson is that department's subject and keeps the printed code in
-    /// its notes for the school to confirm. "cience" (G6A, Wednesday P7) is a typo for Science.
+    /// its notes for the school to confirm. "cience" was a typo for Science in the first PDF (G6A, Wednesday P7; corrected in the second).
     /// </summary>
     public static readonly IReadOnlyDictionary<string, OfficialSubjectCode> Codes = new Dictionary<string, OfficialSubjectCode>(StringComparer.Ordinal)
     {
@@ -131,14 +132,14 @@ public static class SchoolTimetablePdf
         new("KG1B", 2, DayStructure.A,
         [
             "English|English|Art|Math|Reading|Arabic|Arabic|",
-            "English|English|Arabic|G|Math|Music|CB|",
+            "English|English|Arabic|Music|Math|G|CB|",
             "English|English|Music|Arabic|PE|Science|Math|",
             "English|English|Arabic|Arabic|Math|Art|CB|",
             "English|English|Arabic|PE|Science|Math|Rel|",
         ]),
         new("KG2A", 3, DayStructure.B,
         [
-            "English|English|Music|Math|Arabic|G|CB|",
+            "English|English|Arabic|Music|Math|G|CB|",
             "English|English|Arabic|Reading|Math|PE|Music|",
             "English|English|Rel|Arabic|Arabic|Math|Science|",
             "Arabic|English|English|Math|PE|Science|Art|",
@@ -146,18 +147,18 @@ public static class SchoolTimetablePdf
         ]),
         new("KG2B", 3, DayStructure.B,
         [
-            "English|English|CB|Music|Math|Arabic|G|",
-            "Arabic|English|English|Rel|PE|Math|CB|",
+            "English|English|Music|CB|Math|Arabic|G|",
+            "English|English|Arabic|Rel|PE|Math|CB|",
             "English|English|Arabic|Arabic|Science|Math|Art|",
             "Arabic|Arabic|Reading|English|English|PE|Math|",
-            "Arabic|English|English|Music|Math|Science|Art|",
+            "English|English|Arabic|Music|Math|Science|Art|",
         ]),
         new("G1A", 4, DayStructure.B,
         [
             "English|English|Math|Rel|ESS|Art|PE|",
             "Math|Music|Arabic|AI|Science|English|English|",
             "Arabic|Science|Math|English|English|Math H|G|",
-            "Arabic|F|ESS|English|Math|CB|Rel|",
+            "Arabic|F|ESS|English|Math|Rel|CB|",
             "English|Science|Arabic|Art|Math H|PE|CB|",
         ]),
         new("G1B", 4, DayStructure.B,
@@ -165,7 +166,7 @@ public static class SchoolTimetablePdf
             "Math|F|Arabic|English|English|PE|Art|",
             "English|English|Rel|Science|Math|Arabic|ESS|",
             "English|Math|Science|Arabic|G|Art|CB|",
-            "English|English|Math|ESS|Math H|AI|Music|",
+            "English|English|Math|ESS|AI|Math H|Music|",
             "Arabic|English|Science|Math H|PE|CB|Rel|",
         ]),
         new("G2A", 5, DayStructure.B,
@@ -206,7 +207,7 @@ public static class SchoolTimetablePdf
             "Science|English|ESS|Music|Arabic|Math|AI|",
             "Arabic|Rel|English|PE|Science|Math|F/G|",
             "F/G|English|Science S|ASS|Math|Arabic|PE|",
-            "English|ESS|Math M|Science|F/G|Arabic|Art|",
+            "English|ESS|Math M|Science|Arabic|F/G|Art|",
         ]),
         new("G4B", 7, DayStructure.C,
         [
@@ -214,7 +215,7 @@ public static class SchoolTimetablePdf
             "English|ESS|PE|Arabic|Math|Science|CB|",
             "Science|English|Arabic|Art|Math|AI|F/G|",
             "F/G|Math|Rel|PE|ASS|English|Science S|",
-            "ESS|Math M|Arabic|English|F/G|Science|Rel|",
+            "ESS|Math M|Arabic|English|Science|F/G|Rel|",
         ]),
         new("G5A", 8, DayStructure.C,
         [
@@ -230,14 +231,14 @@ public static class SchoolTimetablePdf
             "ASS|Math|PE|Science|Art|English|Rel|",
             "Math|Science|PE|English|AI|Arabic|Rel|",
             "Arabic|English|ESS|Math M|F/G|AI|Science|",
-            "F/G|ASS|English|Math|Arabic|CB|Science S|",
+            "F/G|ASS|English|Math|CB|Arabic|Science S|",
         ]),
         new("G6A", 9, DayStructure.C,
         [
             "ESS|English|Arabic|Science|Math|Music|Rel|",
             "Arabic|Art|Math|English|Science|PE|F/G|",
             "ASS|F/G|PE|Arabic|English|CB|Math M|",
-            "English|AI|Math|Rel|ESS|Arabic|cience|",
+            "English|AI|Math|Rel|ESS|Arabic|Science|",
             "English|Math|PE|Science|F/G|Art|ASS|",
         ]),
         new("G6B", 9, DayStructure.C,
@@ -251,30 +252,30 @@ public static class SchoolTimetablePdf
         new("G7A", 10, DayStructure.D,
         [
             "Math|F/G|Art|English|Science|Arabic|PE|",
-            "Music|English|ASS|Arabic KH|ESS|Math|CB|",
-            "Arabic|Rel|Science|English|Math|PE|ASS|",
-            "Arabic|English|F/G|ESS|Math M|Science|Science|",
+            "Music|ESS|ASS|Arabic KH|English|Math|CB|",
+            "Arabic|ASS|Science|English|Math|PE|Rel|",
+            "Arabic|Math M|F/G|ESS|English|Science|Science|",
             "PE|Rel|English|Arabic|Math|Science M|Ai|",
         ]),
         new("G7B", 10, DayStructure.D,
         [
             "Science|F/G|English|Math|Arabic|ESS|PE|",
             "Art|Science|English|Math|Arabic KH|ASS|Rel|",
-            "Math|ESS|Arabic|Music|English|PE|Science|",
+            "Math|ESS|Arabic|Science|English|PE|Music|",
             "Rel|Science|F/G|English|Arabic|Arabic|CB|",
             "PE|Arabic|ASS|Math M|English|AI|Science|",
         ]),
         new("G8A", 11, DayStructure.D,
         [
-            "Arabic|Science|Science|ASS|English|Math|CB|",
+            "Arabic|Science|Science|English|ASS|Math|CB|",
             "PE|Rel|Science|English|F/G|Math|Music|",
-            "ESS|Arabic|English|Math|Science|Rel|AI|",
+            "English|Arabic|ESS|Math|Science|AI|Rel|",
             "Math M|F/G|Arabic|Science A|English|ESS|PE|",
-            "Art|Arabic|Math|English|ASS|PE|Arabic KH|",
+            "Art|Math|Arabic|English|ASS|PE|Arabic KH|",
         ]),
         new("G8B", 11, DayStructure.D,
         [
-            "Music|ESS|Math|English|Arabic|Rel|AI|",
+            "Music|Math|ESS|Arabic|English|Rel|AI|",
             "PE|Science|CB|Math|F/G|English|Arabic|",
             "Arabic|Art|Math|ASS|English|Science|Science|",
             "ASS|F/G|Science|English|Arabic KH|Math M|PE|",
@@ -284,31 +285,31 @@ public static class SchoolTimetablePdf
         [
             "PE|English|F/G|Arabic|Math|Science|Science|",
             "Math|ASS|Arabic|English|Science|Music|ESS|",
-            "English|Science A|ASS|Arabic KH|F/G|AI|Math|",
-            "English|Science|Arabic|Math|English|PE|Rel|",
-            "English|CB|Arabic|Art|ESS|Rel|Math M|",
+            "English|Science A|ASS|Arabic KH|F/G|Math|AI|",
+            "English|Science|Arabic|Math|Art|PE|Rel|",
+            "Arabic|English|CB|Art|ESS|Rel|Math M|",
         ]),
         new("G9B", 12, DayStructure.D,
         [
-            "PE|AI|F/G|English|ASS|Arabic|Math|",
-            "Arabic KH|English|Music|Rel|Math|Science|Science|",
-            "ESS|Science|English|Arabic|F/G|Math|English|",
+            "PE|AI|F/G|ASS|English|Arabic|Math|",
+            "English|Arabic KH|Music|Rel|Math|Science|Science|",
+            "ESS|Science|English|Arabic|F/G|Art|Math|",
             "Math|English|Art|Arabic|Science|PE|ASS|",
-            "Arabic|ESS|English|Science A|Rel|Math M|CB|",
+            "English|ESS|Arabic|Science A|Rel|Math M|CB|",
         ]),
         new("G10A", 13, DayStructure.D,
         [
             "Math|ASS|Rel|PE|Arabic|Art|AI|",
             "English|English|Science|Science|Math|Arabic|PE|",
-            "Arabic|English|Science|F/G|Math|Music|Rel|",
+            "Arabic|English|Science|F/G|Math|Rel|PE|",
             "Math|ESS|ASS|English|English|Arabic KH|Science|",
             "Science|Math|F/G|Arabic KH|English|ESS|PE|",
         ]),
         new("G10B", 13, DayStructure.D,
         [
-            "ASS|Math|Arabic|ESS|Rel|PE|Art|",
+            "ASS|Arabic|Math|ESS|Rel|PE|Art|",
             "Science|Science|Math|English|English|PE|Arabic|",
-            "Math|Arabic|Rel|F/G|Science|English|Music|",
+            "Math|Arabic|Rel|F/G|Science|PE|English|",
             "English|English|Arabic KH|ASS|Math|Science|ESS|",
             "PE|Science|F/G|Math|Arabic KH|English|AI|",
         ]),

@@ -56,7 +56,7 @@ public class StudentListColumnsTests(DbFixture fx)
         Assert.Contains(">Deutsch</td>", Row(deutsch.Id));
         Assert.Contains("class=\"student-hl\" style=\"--student-hl:#FBE5D6\"", Row(deutsch.Id));  // row colour on the row
         Assert.DoesNotContain("student-name-color", Row(deutsch.Id));                            // not as a text colour
-        Assert.Equal(2, Regex.Matches(Row(none.Id), ">—</td>").Count);                          // no REL, no language
+        Assert.Equal(3, Regex.Matches(Row(none.Id), ">—</td>").Count);                          // no list number, no REL, no language
 
         // Sorting: by REL and by Second Language, students without a value last.
         string Order(string sort, string dir)

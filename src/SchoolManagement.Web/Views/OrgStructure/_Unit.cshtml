@@ -87,7 +87,6 @@
                                         @if (!string.IsNullOrWhiteSpace(h.GradeRange) && h.GradeRange != p.GradeRange) { <span>@h.GradeRange</span> }
                                         @if (!string.IsNullOrWhiteSpace(h.Scope)) { <span>@Ui.Icon("door", "icon--sm")@h.Scope</span> }
                                         @if (h.ReportsToName is not null) { <span>Reports to @h.ReportsToName</span> }
-                                        <span class="org-tag@(h.IsPrimary ? " org-tag--primary" : "")">@(h.IsPrimary ? "Primary" : "Additional")</span>
                                     </span>
                                 </div>
                                 @if (Model.CanManage)

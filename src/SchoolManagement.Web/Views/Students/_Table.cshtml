@@ -65,7 +65,15 @@ else
         <table class="table table--stack">
             <thead>
                 <tr>
-                    <th scope="col" class="col-num">#</th>
+                    @* One class: "#" is the official name list's number (and sorts by it); otherwise it counts the rows. *@
+                    @if (q.ClassId is not null)
+                    {
+                        <th scope="col" class="col-num" aria-sort="@(q.Sort == "no" ? (q.Dir == "desc" ? "descending" : "ascending") : "none")">@SortHelper.SortLink(Context.Request, "no", "#", q.Sort, q.Dir)</th>
+                    }
+                    else
+                    {
+                        <th scope="col" class="col-num">#</th>
+                    }
                     <th scope="col" aria-sort="@(q.Sort == "name" ? (q.Dir == "desc" ? "descending" : "ascending") : "none")">@SortHelper.SortLink(Context.Request, "name", "Student name", q.Sort, q.Dir)</th>
                     <th scope="col" class="col-rel" aria-sort="@(q.Sort == "rel" ? (q.Dir == "desc" ? "descending" : "ascending") : "none")">@SortHelper.SortLink(Context.Request, "rel", "REL", q.Sort, q.Dir)</th>
                     @if (Model.ShowSecondLanguage)
@@ -88,7 +96,8 @@ else
                     var highlight = StudentMarks.SafeColor(s.HighlightColor);
                     var nameColor = StudentMarks.SafeColor(s.NameColor);
                     <tr class="@(highlight is null ? null : "student-hl")" style="@(highlight is null ? null : $"--student-hl:{highlight}")">
-                        <td class="col-num">@(n++)</td>
+                        <td class="col-num">@(q.ClassId is not null ? (s.ListNumber?.ToString() ?? "—") : (n).ToString())</td>
+                        @{ n++; }
                         <td data-label="Student">
                             <div class="person">
                                 <span class="avatar avatar--@Ui.Tone(s.FullName)" aria-hidden="true">@Ui.Initials(s.FullName)</span>

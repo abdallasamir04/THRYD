@@ -64,6 +64,12 @@ public class Student : IAuditable
     /// <summary>The colour of the student's name in the official name list when it is not black ("#0000FF"); null otherwise.</summary>
     public string? NameColor { get; set; }
 
+    /// <summary>
+    /// The student's number in the official name list (its "N." column), counted within the class; null for a student the
+    /// list does not number. The Students page shows it as "#" and orders a class's list by it.
+    /// </summary>
+    public int? ListNumber { get; set; }
+
     /// <summary>REL as printed in the official name list ("M", "CH"); null when the list gives none.</summary>
     public string? Religion { get; set; }
 

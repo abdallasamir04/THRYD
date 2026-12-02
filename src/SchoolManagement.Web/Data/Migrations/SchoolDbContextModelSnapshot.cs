@@ -6152,6 +6152,9 @@ namespace SchoolManagement.Web.Data.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(7)");
 
+                    b.Property<int?>("ListNumber")
+                        .HasColumnType("int");
+
                     b.Property<string>("NameColor")
                         .HasMaxLength(7)
                         .IsUnicode(false)

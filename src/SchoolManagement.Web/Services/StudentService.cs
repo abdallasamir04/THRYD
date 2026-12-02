@@ -9,7 +9,10 @@ public sealed class StudentListQuery
 {
     public string? Search { get; set; }
     public int? ClassId { get; set; }
-    public string Sort { get; set; } = "name";
+    private string? _sort;
+
+    /// <summary>The sort key. When none is given, one class's list follows the official list numbers ("no"); otherwise names.</summary>
+    public string Sort { get => _sort ?? (ClassId is null ? "name" : "no"); set => _sort = value; }
     public string Dir { get; set; } = "asc";
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 25;
@@ -19,7 +22,7 @@ public sealed class StudentListQuery
 
 public sealed record StudentRow(int Id, string FullName, int ClassId, string ClassName, bool ClassActive, DateTime CreatedAt, DateTime UpdatedAt,
     string? NameMarker = null, string? HighlightColor = null, string? NameColor = null, string? Religion = null, string? SecondLanguage = null,
-    DateOnly? BirthDate = null, DateOnly? AdmissionApplicationDate = null, DismissalMethod? DismissalMethod = null, string? ParentContactNumber = null)
+    DateOnly? BirthDate = null, DateOnly? AdmissionApplicationDate = null, DismissalMethod? DismissalMethod = null, string? ParentContactNumber = null, int? ListNumber = null)
 {
     /// <summary>The parent's WhatsApp chat link, or null when the number is missing or its country is not certain.</summary>
     public string? ParentWhatsApp => WhatsApp.Link(ParentContactNumber);
@@ -283,6 +286,10 @@ public sealed class StudentService(SchoolDbContext db) : IStudentService
             "class" => desc
                 ? query.OrderByDescending(s => s.SchoolClass.SortOrder).ThenByDescending(s => s.SchoolClass.Name).ThenBy(s => s.FullName)
                 : query.OrderBy(s => s.SchoolClass.SortOrder).ThenBy(s => s.SchoolClass.Name).ThenBy(s => s.FullName),
+            // The official name list's numbers: numbered students first, by class, then number.
+            "no" => desc
+                ? query.OrderBy(s => s.ListNumber == null).ThenBy(s => s.SchoolClass.SortOrder).ThenBy(s => s.SchoolClass.Name).ThenByDescending(s => s.ListNumber).ThenBy(s => s.FullName)
+                : query.OrderBy(s => s.ListNumber == null).ThenBy(s => s.SchoolClass.SortOrder).ThenBy(s => s.SchoolClass.Name).ThenBy(s => s.ListNumber).ThenBy(s => s.FullName),
             "created" => desc
                 ? query.OrderByDescending(s => s.CreatedAt).ThenByDescending(s => s.Id)
                 : query.OrderBy(s => s.CreatedAt).ThenBy(s => s.Id),
@@ -302,7 +309,7 @@ public sealed class StudentService(SchoolDbContext db) : IStudentService
     private static IQueryable<StudentRow> Project(IQueryable<Student> query) =>
         query.Select(s => new StudentRow(s.Id, s.FullName, s.SchoolClassId, s.SchoolClass.Name, s.SchoolClass.IsActive, s.CreatedAt, s.UpdatedAt,
             s.NameMarker, s.HighlightColor, s.NameColor, s.Religion, s.SecondLanguage,
-            s.BirthDate, s.AdmissionApplicationDate, s.DismissalMethod, s.ParentContactNumber));
+            s.BirthDate, s.AdmissionApplicationDate, s.DismissalMethod, s.ParentContactNumber, s.ListNumber));
 
     private async Task<bool> TrySaveAsync(CancellationToken ct)
     {
