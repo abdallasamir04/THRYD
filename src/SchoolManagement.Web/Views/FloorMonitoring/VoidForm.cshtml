@@ -1,0 +1,48 @@
+@model SchoolManagement.Web.Services.FloorManagement.VoidFormModel
+@*
+    Cancel (void) a saved check or exit. The record is kept — marked cancelled with who, when and why — and no longer counted;
+    a cancelled check can be recorded again. The reason is required. Cancelling an exit returns to the lesson's exits.
+*@
+@{
+    var modal = Context.Request.IsAjax();
+    if (modal) { Layout = null; } else { ViewData["Title"] = "Cancel record"; ViewData["Nav"] = "FloorAudit"; }
+    var plural = Model.Kind == "check" ? "checks" : "exits";
+    var reopen = Model.Kind == "exit" && modal ? $"/floor-management/workflow/{Model.FloorId}/exits?classId={{ClassId}}&date={{Date}}&session={{Session}}" : null;
+    var back = SchoolManagement.Web.Controllers.FloorMonitoringController.FloorHref(Model.FloorId);
+}
+<div class="@(modal ? "modal__content" : "card form-page") fmw-modal">
+    <form action="/floor-management/workflow/@Model.FloorId/@plural/@Model.Id/cancel" method="post" data-ajax-form="@(modal ? "" : null)" data-loading autocomplete="off" style="display:contents">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="ClassId" value="@Model.ClassId" />
+        <input type="hidden" name="Date" value="@Model.Date" />
+        <input type="hidden" name="Session" value="@Model.Session" />
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon("alert-triangle", "icon--lg")</span>
+            <div>
+                <h2 class="modal__title">@Model.Title</h2>
+                <p class="modal__sub">@Model.Summary</p>
+            </div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body form-grid">
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+            @if (Model.CanVoid)
+            {
+                <p class="notice notice--warning field--full">@Ui.Icon("info")<span>The @Model.Kind is not deleted: it stays in the history, marked as cancelled with your name, the time and the reason, and is no longer counted.@(Model.Kind == "check" ? " The check can then be recorded again." : "")</span></p>
+                <div class="field field--full">
+                    <label class="label" for="Reason">Reason for cancelling <span class="req">*</span></label>
+                    <textarea class="textarea" id="Reason" name="Reason" rows="2" maxlength="@FloorLessonChange.ReasonMaxLength" required placeholder="e.g. Recorded for the wrong class">@Model.Reason</textarea>
+                    @Html.ValidationMessage("Reason", new { @class = "field-validation-error" })
+                </div>
+            }
+            else
+            {
+                <p class="notice notice--info field--full">@Ui.Icon("info")<span>@(Model.Problem ?? "This record cannot be cancelled.")</span></p>
+            }
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Keep it</button> } else { <a class="btn btn--secondary" href="@back">Back to the floor</a> }
+            @if (Model.CanVoid) { <button class="btn btn--danger" type="submit" data-reopen="@reopen">@Ui.Icon("x")Cancel this @Model.Kind</button> }
+        </div>
+    </form>
+</div>

@@ -1,0 +1,47 @@
+@model TimetableCenterViewModel
+@using SchoolManagement.Web.Services.Timetables
+@*
+    Academics → Timetables → Timetable Categories: every registered ITimetableSource as a card with its timetable count
+    (this week). A card opens that category on the main Timetables page — /timetables?category=… with the academic year,
+    dates and day carried over (and the department, for categories that filter by department), exactly as the category
+    cards of the main page used to. Back returns to the main page with the selection this page was opened from.
+*@
+@{
+    ViewData["Title"] = "Timetable Categories";
+    ViewData["Nav"] = "Timetables";
+    var m = Model;
+    var r = m.Request;
+    var back = m.Query("/timetables");
+    ViewData["BackButtonHref"] = back;
+    string[] tones = ["violet", "blue", "teal", "green", "amber", "rose", "indigo", "cyan"];
+}
+
+<div class="page-head">
+    <div class="page-head__text">
+        <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="@back">Timetables</a></li><li><span aria-current="page">Timetable Categories</span></li></ol>
+        <h1 class="page-title">Timetable Categories</h1>
+        <p class="page-sub">Explore and manage all school timetables in one place. Choose a category to browse, filter and download its timetables.</p>
+    </div>
+    <div class="page-head__actions">
+        <a class="btn btn--secondary" href="@back">@Ui.Icon("arrow-left")Back to Timetables</a>
+    </div>
+</div>
+
+<nav class="hub tt-cats" aria-label="Timetable categories">
+    @for (var i = 0; i < m.Sources.Count; i++)
+    {
+        var src = m.Sources[i];
+        var n = m.Counts.GetValueOrDefault(src.Key);
+        <a class="hub-card hub-card--@tones[i % tones.Length]" href="@m.Query("/timetables", ("category", src.Key), ("departmentId", src.Filters.HasFlag(TimetableFilters.Department) ? r.DepartmentId : null), ("subject", null), ("teacherId", null), ("classId", null))"
+           aria-current="@(src.Key == m.Source.Key ? "page" : null)">
+            <span class="hub-card__icon" aria-hidden="true">@Ui.Icon(src.Icon)</span>
+            <span class="hub-card__body">
+                <span class="hub-card__title">@src.Title</span>
+                <span class="hub-card__text">@src.Description</span>
+                <span class="hub-card__meta">@Ui.Plural(n, "timetable", "timetables")</span>
+            </span>
+            <span class="hub-card__go" aria-hidden="true">@Ui.Icon("arrow-right")</span>
+        </a>
+    }
+</nav>
+<p class="muted tt-cats__note">Counts are for the week of @SchoolWeek.Label(r.FirstWeek).</p>

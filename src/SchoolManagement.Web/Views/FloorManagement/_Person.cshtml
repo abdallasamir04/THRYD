@@ -1,27 +1,28 @@
 @model (SchoolManagement.Web.Services.FloorManagement.FloorPerson Person, bool CanManage, int FloorId, string FloorName)
 @*
-    One floor team member as a card: name (opens the profile), role badge, phone number(s) as WhatsApp chat links (Ui.Phone),
-    floor and grade range. Authorized administrators can edit the grade range or end the assignment (kept in the history).
+    One staff member under the responsibility they hold: name (opens the profile), phone number(s) as WhatsApp chat links
+    (Ui.Phone), and the area they cover — the floor and their classes or grade range. The responsibility itself is the panel's
+    heading. Authorized administrators can edit the grade range / classes or end the assignment (kept in the floor history).
 *@
 @using SchoolManagement.Web.Services.FloorManagement
 @{
     var p = Model.Person;
     var role = FloorManagementService.Label(p.Role);
-    var slug = p.Role.ToString().ToLowerInvariant();
     var phones = new[] { p.Phone, p.Phone2 }.Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
+    var area = p.Classes.Count > 0 ? p.Classes : p.Coverage is { Length: > 0 } cov ? [cov] : (IReadOnlyList<string>)[];
 }
-<article class="fm-card fm-card--@slug" aria-label="@p.Name, @role">
-    <header class="fm-card__head">
+<article class="fm-person" aria-label="@p.Name, @role, @Model.FloorName" data-role="@p.Role">
+    <div class="fm-person__head">
         <span class="avatar avatar--@Ui.Tone(p.Name)" aria-hidden="true">@Ui.Initials(p.Name)</span>
-        <div class="fm-card__who">
-            <a class="fm-card__name" href="@p.ProfileHref" dir="auto" title="Open the profile of @p.Name">@p.Name</a>
-            <span class="fm-role fm-role--@slug">@role</span>
+        <div class="fm-person__who">
+            <a class="fm-person__name" href="@p.ProfileHref" dir="auto" title="Open the profile of @p.Name">@p.Name</a>
+            <span class="fm-person__role">@role</span>
         </div>
-    </header>
-    <dl class="fm-card__facts">
+    </div>
+    <dl class="fm-person__facts">
         <div>
-            <dt>@Ui.Icon("phone", "icon--sm")@(phones.Count > 1 ? "Phones" : "Phone")</dt>
-            <dd class="fm-card__phones">
+            <dt title="@(phones.Count > 1 ? "Phones" : "Phone")">@Ui.Icon("phone", "icon--sm")<span class="visually-hidden">@(phones.Count > 1 ? "Phones" : "Phone")</span></dt>
+            <dd class="fm-person__phones">
                 @foreach (var phone in phones)
                 {
                     @Ui.Phone(phone, "fm-phone", who: p.Name)
@@ -29,18 +30,24 @@
                 @if (phones.Count == 0) { <span class="faint">No phone</span> }
             </dd>
         </div>
-        <div><dt>@Ui.Icon("school", "icon--sm")Floor</dt><dd>@Model.FloorName</dd></div>
-        <div><dt>@Ui.Icon("graduation-cap", "icon--sm")Grade range</dt><dd class="@(p.Scope.Length == 0 ? "faint" : "")">@(p.Scope.Length == 0 ? "Not set" : p.Scope)</dd></div>
+        <div>
+            <dt title="Floor and area covered">@Ui.Icon("graduation-cap", "icon--sm")<span class="visually-hidden">Area</span></dt>
+            <dd class="fm-area">
+                <span class="fm-area__floor">@Model.FloorName</span>
+                @foreach (var a in area) { <span class="fm-chip" dir="auto">@a</span> }
+                @if (area.Count == 0) { <span class="faint">Grade range not set</span> }
+            </dd>
+        </div>
     </dl>
     @if (Model.CanManage)
     {
-        <footer class="fm-card__actions">
-            <a class="btn btn--secondary btn--sm" href="/floor-management/assignments/@p.AssignmentId/edit" data-modal title="Edit the grade range">@Ui.Icon("pencil", "icon--sm")Edit</a>
+        <footer class="fm-person__actions">
+            <a class="btn btn--ghost btn--sm" href="/floor-management/assignments/@p.AssignmentId/edit" data-modal title="Edit the grade range / classes of @p.Name">@Ui.Icon("pencil", "icon--sm")Edit</a>
             <form action="/floor-management/assignments/@p.AssignmentId/end" method="post" data-ajax-form
                   data-confirm="End @p.Name's role as @role on the @Model.FloorName? It stays in the floor history." data-confirm-title="End assignment?" data-confirm-button="End">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="floor" value="@Model.FloorId" />
-                <button class="btn btn--secondary btn--sm fm-card__end" type="submit" aria-label="End the assignment of @p.Name">@Ui.Icon("x-circle", "icon--sm")End</button>
+                <button class="btn btn--ghost btn--sm fm-person__end" type="submit" aria-label="End the assignment of @p.Name">@Ui.Icon("x-circle", "icon--sm")End</button>
             </form>
         </footer>
     }

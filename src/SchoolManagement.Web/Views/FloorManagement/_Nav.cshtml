@@ -1,12 +1,13 @@
 @model string
-@* Floor Management sections: the floors and teams, reports, Social Worker tickets, and the floor inspections / student movements. *@
+@* Floor Management sections: the floors and teams, the Floor Monitoring Workflow, reports, Social Worker tickets, and student movements.
+   (Inspections is no longer a tab here; its pages under /floor-audit and their records are unchanged.) *@
 @{
     var items = new (string Key, string Href, string Icon, string Label)[]
     {
         ("floors", "/floor-management", "school", "Floors"),
+        ("workflow", "/floor-management/workflow", "activity", "Floor Monitoring Workflow"),
         ("reports", "/floor-management/reports", "flag", "Reports & escalations"),
         ("tickets", "/floor-management/tickets", "clipboard-check", "Social Worker tickets"),
-        ("inspections", "/floor-audit", "list-checks", "Inspections"),
         ("movements", "/floor-audit/movements", "swap", "Student movements"),
     };
 }

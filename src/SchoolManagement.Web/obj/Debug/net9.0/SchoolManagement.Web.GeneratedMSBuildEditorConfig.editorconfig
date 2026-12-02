@@ -672,6 +672,38 @@ build_metadata.AdditionalFiles.CssScope =
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRmxvb3JNYW5hZ2VtZW50XF9QZXJzb24uY3NodG1s
 build_metadata.AdditionalFiles.CssScope = 
 
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/FloorManagement/_Responsibility.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRmxvb3JNYW5hZ2VtZW50XF9SZXNwb25zaWJpbGl0eS5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/FloorMonitoring/CheckForm.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRmxvb3JNb25pdG9yaW5nXENoZWNrRm9ybS5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/FloorMonitoring/ExitForm.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRmxvb3JNb25pdG9yaW5nXEV4aXRGb3JtLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/FloorMonitoring/Floor.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRmxvb3JNb25pdG9yaW5nXEZsb29yLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/FloorMonitoring/History.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRmxvb3JNb25pdG9yaW5nXEhpc3RvcnkuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/FloorMonitoring/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRmxvb3JNb25pdG9yaW5nXEluZGV4LmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/FloorMonitoring/VoidForm.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRmxvb3JNb25pdG9yaW5nXFZvaWRGb3JtLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/FloorMonitoring/_Board.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRmxvb3JNb25pdG9yaW5nXF9Cb2FyZC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
 [E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/Home/Index.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSG9tZVxJbmRleC5jc2h0bWw=
 build_metadata.AdditionalFiles.CssScope = 
@@ -1214,6 +1246,10 @@ build_metadata.AdditionalFiles.CssScope =
 
 [E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/Teachers/_Table.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcVGVhY2hlcnNcX1RhYmxlLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/Timetables/Categories.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcVGltZXRhYmxlc1xDYXRlZ29yaWVzLmNzaHRtbA==
 build_metadata.AdditionalFiles.CssScope = 
 
 [E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/Timetables/Create.cshtml]

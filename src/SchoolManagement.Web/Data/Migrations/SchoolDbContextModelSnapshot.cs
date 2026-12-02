@@ -2691,6 +2691,374 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.ToTable("FloorInspectionResponses", (string)null);
                 });
 
+            modelBuilder.Entity("SchoolManagement.Web.Entities.FloorLessonChange", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Action")
+                        .HasColumnType("int");
+
+                    b.Property<string>("After")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Before")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("By")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("CheckId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ExitId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("SessionId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ByStaffId");
+
+                    b.HasIndex("CheckId");
+
+                    b.HasIndex("ExitId");
+
+                    b.HasIndex("SessionId", "At");
+
+                    b.ToTable("FloorLessonChanges", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_FloorLessonChanges_Action", "[Action] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_FloorLessonChanges_OneRecord", "([CheckId] IS NULL AND [ExitId] IS NOT NULL) OR ([CheckId] IS NOT NULL AND [ExitId] IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.FloorLessonCheck", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AssistanceDetails")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int?>("AttendanceTaken")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CheckNumber")
+                        .HasColumnType("int");
+
+                    b.Property<bool?>("ClassroomClean")
+                        .HasColumnType("bit");
+
+                    b.Property<bool?>("ClassroomReady")
+                        .HasColumnType("bit");
+
+                    b.Property<bool?>("ClassroomStable")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("CleanlinessIssue")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("EditCount")
+                        .HasColumnType("int");
+
+                    b.Property<bool?>("EverythingInOrder")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("IssueCount")
+                        .HasColumnType("int");
+
+                    b.Property<bool?>("LessonProgressing")
+                        .HasColumnType("bit");
+
+                    b.Property<bool?>("MaterialsReady")
+                        .HasColumnType("bit");
+
+                    b.Property<bool?>("NeedsAssistance")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("ProblemDetails")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<bool?>("ProblemsOccurred")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ProgressNotes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("ReadinessIssue")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<TimeOnly>("ScheduledTime")
+                        .HasColumnType("time");
+
+                    b.Property<int>("SessionId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("SubmittedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("SubmittedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TeacherArrival")
+                        .HasColumnType("int");
+
+                    b.Property<TimeOnly?>("TeacherArrivedAt")
+                        .HasColumnType("time");
+
+                    b.Property<bool?>("TeacherPresent")
+                        .HasColumnType("bit");
+
+                    b.Property<bool?>("TeachingProperly")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("UpdatedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("VoidReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("VoidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("VoidedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("VoidedByStaffId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubmittedByStaffId");
+
+                    b.HasIndex("UpdatedByStaffId");
+
+                    b.HasIndex("VoidedByStaffId");
+
+                    b.HasIndex("SessionId", "CheckNumber")
+                        .IsUnique()
+                        .HasFilter("[VoidedAt] IS NULL");
+
+                    b.ToTable("FloorLessonChecks", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_FloorLessonChecks_LateHasTime", "[TeacherArrivedAt] IS NULL OR [TeacherArrival] = 2");
+
+                            t.HasCheckConstraint("CK_FloorLessonChecks_Number", "[CheckNumber] BETWEEN 1 AND 3");
+
+                            t.HasCheckConstraint("CK_FloorLessonChecks_VoidHasReason", "[VoidedAt] IS NULL OR [VoidReason] IS NOT NULL");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.FloorLessonExit", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Destination")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DestinationName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("EditCount")
+                        .HasColumnType("int");
+
+                    b.Property<TimeOnly>("ExitTime")
+                        .HasColumnType("time");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("RecordedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("RecordedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SessionId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StudentCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("UpdatedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("VoidReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("VoidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("VoidedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("VoidedByStaffId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordedByStaffId");
+
+                    b.HasIndex("UpdatedByStaffId");
+
+                    b.HasIndex("VoidedByStaffId");
+
+                    b.HasIndex("SessionId", "ExitTime");
+
+                    b.ToTable("FloorLessonExits", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_FloorLessonExits_Count", "[StudentCount] BETWEEN 1 AND 60");
+
+                            t.HasCheckConstraint("CK_FloorLessonExits_VoidHasReason", "[VoidedAt] IS NULL OR [VoidReason] IS NOT NULL");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.FloorLessonSession", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ClassName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<TimeOnly?>("End")
+                        .HasColumnType("time");
+
+                    b.Property<int>("FloorId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FloorName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("PeriodNumber")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SchoolClassId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SessionLabel")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<TimeOnly>("Start")
+                        .HasColumnType("time");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("SupervisorName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("SupervisorStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TeacherName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("TimeSlotId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TimetableAssignmentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SupervisorStaffId");
+
+                    b.HasIndex("TimeSlotId");
+
+                    b.HasIndex("FloorId", "Date");
+
+                    b.HasIndex("SchoolClassId", "Date", "PeriodNumber")
+                        .IsUnique();
+
+                    b.ToTable("FloorLessonSessions", (string)null);
+                });
+
             modelBuilder.Entity("SchoolManagement.Web.Entities.FloorReport", b =>
                 {
                     b.Property<int>("Id")
@@ -7709,6 +8077,136 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.Navigation("Item");
                 });
 
+            modelBuilder.Entity("SchoolManagement.Web.Entities.FloorLessonChange", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.StaffMember", "ByStaff")
+                        .WithMany()
+                        .HasForeignKey("ByStaffId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolManagement.Web.Entities.FloorLessonCheck", "Check")
+                        .WithMany()
+                        .HasForeignKey("CheckId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolManagement.Web.Entities.FloorLessonExit", "Exit")
+                        .WithMany()
+                        .HasForeignKey("ExitId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolManagement.Web.Entities.FloorLessonSession", "Session")
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ByStaff");
+
+                    b.Navigation("Check");
+
+                    b.Navigation("Exit");
+
+                    b.Navigation("Session");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.FloorLessonCheck", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.FloorLessonSession", "Session")
+                        .WithMany("Checks")
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.StaffMember", "SubmittedByStaff")
+                        .WithMany()
+                        .HasForeignKey("SubmittedByStaffId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolManagement.Web.Entities.StaffMember", "UpdatedByStaff")
+                        .WithMany()
+                        .HasForeignKey("UpdatedByStaffId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolManagement.Web.Entities.StaffMember", "VoidedByStaff")
+                        .WithMany()
+                        .HasForeignKey("VoidedByStaffId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Session");
+
+                    b.Navigation("SubmittedByStaff");
+
+                    b.Navigation("UpdatedByStaff");
+
+                    b.Navigation("VoidedByStaff");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.FloorLessonExit", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.StaffMember", "RecordedByStaff")
+                        .WithMany()
+                        .HasForeignKey("RecordedByStaffId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolManagement.Web.Entities.FloorLessonSession", "Session")
+                        .WithMany("Exits")
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.StaffMember", "UpdatedByStaff")
+                        .WithMany()
+                        .HasForeignKey("UpdatedByStaffId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolManagement.Web.Entities.StaffMember", "VoidedByStaff")
+                        .WithMany()
+                        .HasForeignKey("VoidedByStaffId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("RecordedByStaff");
+
+                    b.Navigation("Session");
+
+                    b.Navigation("UpdatedByStaff");
+
+                    b.Navigation("VoidedByStaff");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.FloorLessonSession", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.SchoolFloor", "Floor")
+                        .WithMany()
+                        .HasForeignKey("FloorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.SchoolClass", "SchoolClass")
+                        .WithMany()
+                        .HasForeignKey("SchoolClassId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.StaffMember", "Supervisor")
+                        .WithMany()
+                        .HasForeignKey("SupervisorStaffId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolManagement.Web.Entities.TimeSlot", "TimeSlot")
+                        .WithMany()
+                        .HasForeignKey("TimeSlotId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Floor");
+
+                    b.Navigation("SchoolClass");
+
+                    b.Navigation("Supervisor");
+
+                    b.Navigation("TimeSlot");
+                });
+
             modelBuilder.Entity("SchoolManagement.Web.Entities.FloorReport", b =>
                 {
                     b.HasOne("SchoolManagement.Web.Entities.StaffMember", "CreatedByStaff")
@@ -9053,6 +9551,13 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.Navigation("Attachments");
 
                     b.Navigation("Responses");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.FloorLessonSession", b =>
+                {
+                    b.Navigation("Checks");
+
+                    b.Navigation("Exits");
                 });
 
             modelBuilder.Entity("SchoolManagement.Web.Entities.FloorReport", b =>

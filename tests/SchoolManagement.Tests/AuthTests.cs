@@ -273,7 +273,7 @@ public class AuthTests(DbFixture fx)
         var (staffId, cred) = await AccountAsync();
         var (otherId, otherName) = await fx.NewTeacherAsync();
         var client = await SignedInAsync(cred.Email, cred.Password);
-        foreach (var page in new[] { "/settings", "/staff", "/staff/accounts", "/ptc", "/students/hub", "/classes", "/timetables", "/import-export", "/duties", "/management/tasks" })
+        foreach (var page in new[] { "/settings", "/staff", "/staff/accounts", "/ptc", "/students/hub", "/classes", "/timetables", "/timetables/categories", "/import-export", "/duties", "/management/tasks" })
             Assert.True((await client.GetAsync(page)).StatusCode == HttpStatusCode.Forbidden, page);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/ptc/my")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/me")).StatusCode);
@@ -297,7 +297,7 @@ public class AuthTests(DbFixture fx)
         Assert.Null(admin.StaffMemberId);                                                         // no restricted employee identity
 
         var client = await SignedInAsync("superadmin@royalkings.com", password);
-        foreach (var page in new[] { "/", "/settings", "/staff", "/staff/accounts", "/ptc", "/students/hub", "/classes", "/timetables", "/duties", "/tasks", "/import-export" })
+        foreach (var page in new[] { "/", "/settings", "/staff", "/staff/accounts", "/ptc", "/students/hub", "/classes", "/timetables", "/timetables/categories", "/duties", "/tasks", "/import-export" })
         {
             var r = await client.GetAsync(page);
             Assert.True(r.StatusCode == HttpStatusCode.OK, $"{page}: {r.StatusCode}");

@@ -41,7 +41,12 @@ builder.Services.AddDbContext<SchoolDbContext>((sp, options) =>
 
 builder.Services.AddMemoryCache();
 // One school time reference (Egyptian local time, Africa/Cairo, DST from the OS time zone database) for every module.
-builder.Services.AddSingleton(TimeProvider.System);
+// Test-only: a simulated clock for demonstrations on an isolated database (Demo:ClockFile, Development only). Never set in
+// production configuration: without it the system clock is used.
+if (builder.Environment.IsDevelopment() && builder.Configuration[FileDemoClock.ConfigKey] is { Length: > 0 } demoClockFile)
+    builder.Services.AddSingleton<TimeProvider>(new FileDemoClock(demoClockFile));
+else
+    builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ISchoolTimeService>(sp => SchoolTimeService.FromConfiguration(
     sp.GetRequiredService<IConfiguration>(), sp.GetRequiredService<TimeProvider>(),
     message => sp.GetRequiredService<ILogger<SchoolTimeService>>().LogError("{Message}", message)));
@@ -119,6 +124,7 @@ builder.Services.AddScoped<SchoolManagement.Web.Services.OrgStructure.IOfficialS
 builder.Services.AddScoped<SchoolManagement.Web.Services.TeachingRoster.IStaffRosterQuery, SchoolManagement.Web.Services.TeachingRoster.StaffRosterQuery>();
 // Floor Management: floors' teams, reports / escalations, Social Worker tickets.
 builder.Services.AddScoped<SchoolManagement.Web.Services.FloorManagement.IFloorManagementService, SchoolManagement.Web.Services.FloorManagement.FloorManagementService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.FloorManagement.IFloorMonitoringService, SchoolManagement.Web.Services.FloorManagement.FloorMonitoringService>();
 builder.Services.AddScoped<SchoolManagement.Web.Services.FloorManagement.IFloorManagementSeeder, SchoolManagement.Web.Services.FloorManagement.FloorManagementSeeder>();
 builder.Services.AddScoped<IDutyService, DutyService>();
 builder.Services.AddScoped<IDutyBoardService, DutyBoardService>();
@@ -220,6 +226,7 @@ builder.Services.AddAntiforgery(options => options.HeaderName = "RequestVerifica
 builder.Services.AddSingleton<IExcelExportService, ExcelExportService>();
 // Branded PDF downloads of tables and timetables (one shared generator for every page).
 builder.Services.AddScoped<SchoolManagement.Web.Services.Pdf.IPdfExportService, SchoolManagement.Web.Services.Pdf.PdfExportService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.Pdf.ISchoolCalendarPdf, SchoolManagement.Web.Services.Pdf.SchoolCalendarPdf>();
 if (testDataCommand is not null) TestDataCommand.Register(builder.Services);
 
 builder.Services.AddControllersWithViews(options =>

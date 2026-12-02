@@ -1,0 +1,237 @@
+@model SchoolManagement.Web.Services.FloorManagement.CheckFormModel
+@*
+    One check of one class's lesson (a dialog on the workflow; a page without JavaScript). Only the questions of this check;
+    follow-up fields appear only when they apply ([data-show-when], also set on the server so the form is right before any
+    script runs). A completed check is shown as saved, with Edit / Cancel check for those who may correct it and its audit
+    trail (recorded, edited, cancelled: earlier values are kept). Editing (EditId) shows the same questions with the saved answers
+    and an optional reason. The Super Admin can record a missed check late.
+*@
+@using SchoolManagement.Web.Services.FloorManagement
+@{
+    var modal = Context.Request.IsAjax();
+    var name = LessonChecks.Name(Model.Check);
+    var editing = Model.EditId is not null;
+    var heading = (editing ? "Edit " : "") + $"{name} · {Model.ClassName}";
+    if (modal) { Layout = null; } else { ViewData["Title"] = heading; ViewData["Nav"] = "FloorAudit"; }
+    var back = SchoolManagement.Web.Controllers.FloorMonitoringController.FloorHref(Model.FloorId);
+    var completed = Model.State == CheckState.Completed && !editing;
+    var editable = editing ? !Model.ReadOnly : !completed && !Model.ReadOnly;
+    var action = editing ? $"/floor-management/workflow/{Model.FloorId}/checks/{Model.EditId}/edit" : $"/floor-management/workflow/{Model.FloorId}/check";
+    var local = SchoolTime.Current;
+    var c = System.Globalization.CultureInfo.InvariantCulture;
+
+    string Yes(bool? v, string yes = "Yes", string no = "No") => v is null ? "—" : v.Value ? yes : no;
+    string Arrival(TeacherArrival? a) => a switch { TeacherArrival.OnTime => "Yes, on time", TeacherArrival.Late => "No, late", TeacherArrival.Absent => "Teacher absent", _ => "—" };
+    string Attendance(LessonAttendanceTaken? a) => a switch { LessonAttendanceTaken.Completed => "Completed", LessonAttendanceTaken.NotCompleted => "Not completed", LessonAttendanceTaken.NotApplicable => "Not applicable", _ => "—" };
+    string? Delay()
+    {
+        if (Model.TeacherArrival != TeacherArrival.Late || Model.Start is not { } st) return null;
+        return TimeOnly.TryParse(Model.TeacherArrivedAt, c, out var at) && at > st ? $"{(int)(at - st).TotalMinutes} min late" : null;
+    }
+
+    // One Yes/No (or two-choice) question as a segmented choice.
+    void Choice(string field, string question, bool? value, string yes = "Yes", string no = "No", bool noFirst = false)
+    {
+        <fieldset class="field fmw-q">
+            <legend class="label">@question <span class="req">*</span></legend>
+            <div class="seg-toggle fmw-choice">
+                @if (noFirst)
+                {
+                    <label><input type="radio" name="@field" value="false" checked="@(value == false)" required /><span>@no</span></label>
+                    <label><input type="radio" name="@field" value="true" checked="@(value == true)" /><span>@yes</span></label>
+                }
+                else
+                {
+                    <label><input type="radio" name="@field" value="true" checked="@(value == true)" required /><span>@yes</span></label>
+                    <label><input type="radio" name="@field" value="false" checked="@(value == false)" /><span>@no</span></label>
+                }
+            </div>
+            @Html.ValidationMessage(field, new { @class = "field-validation-error" })
+        </fieldset>
+    }
+
+    // A follow-up text, shown only when its question has the given answer.
+    void FollowUp(string field, string label, string? value, string when, bool shown, string? placeholder = null)
+    {
+        <div class="field fmw-followup" data-show-when="@when" hidden="@(!shown)">
+            <label class="label" for="@field">@label <span class="req">*</span></label>
+            <textarea class="textarea" id="@field" name="@field" rows="2" maxlength="1000" placeholder="@placeholder">@value</textarea>
+            @Html.ValidationMessage(field, new { @class = "field-validation-error" })
+        </div>
+    }
+
+    void Answer(string question, string answer, string? detail = null, bool issue = false)
+    {
+        <div class="fmw-answer@(issue ? " is-issue" : "")">
+            <dt>@question</dt>
+            <dd>@answer@if (detail is { Length: > 0 }) { <span class="fmw-answer__detail" dir="auto">@detail</span> }</dd>
+        </div>
+    }
+}
+<div class="@(modal ? "modal__content" : "card form-page") fmw-modal">
+    <form action="@action" method="post" data-ajax-form="@(modal ? "" : null)" data-loading autocomplete="off" style="display:contents" data-fmw-form>
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="ClassId" value="@Model.ClassId" />
+        <input type="hidden" name="Date" value="@Model.Date" />
+        <input type="hidden" name="Session" value="@Model.Session" />
+        <input type="hidden" name="Check" value="@Model.Check" />
+        @if (editing) { <input type="hidden" name="EditId" value="@Model.EditId" /> }
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon(completed ? "check-circle" : "clipboard-check", "icon--lg")</span>
+            <div>
+                <h2 class="modal__title">@heading</h2>
+                <p class="modal__sub">
+                    @LessonChecks.Purpose(Model.Check) · @Model.Subject@(Model.Teacher is { } t ? $" · {t}" : "")
+                    · @(Model.Due is { } due ? $"due {FloorAuditLabels.Time(due)} (lesson {ScheduleRules.TimesAmPm(Model.Start, Model.End)})" : "")
+                </p>
+            </div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body form-grid">
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+            @if (completed)
+            {
+                <p class="notice notice--success fmw-saved">@Ui.Icon("check-circle")<span><strong>Completed</strong>@(Model.SubmittedBy is { } by ? $" by {by}" : "")@(Model.SubmittedAt is { } at ? $" at {SchoolTime.Current.ToLocal(at).ToString("h:mm tt", c)} on {SchoolTime.Current.ToLocal(at).ToString("d MMM yyyy", c)}" : "").
+                    @(Model.Issues > 0 ? $" {Ui.Plural(Model.Issues, "answer points", "answers point")} to a problem." : " No problems recorded.")
+                    @if (Model.Edits > 0) { <text> Edited @(Model.Edits == 1 ? "once" : $"{Model.Edits} times"), last by @(Model.UpdatedBy ?? "—")@(Model.UpdatedAt is { } ua ? $" at {local.ToLocal(ua).ToString("h:mm tt", c)}" : "").</text> }</span></p>
+                <dl class="fmw-answers">
+                    @switch (Model.Check)
+                    {
+                        case 1:
+                            Answer("Did the teacher arrive on time?", Arrival(Model.TeacherArrival), Model.TeacherArrival == TeacherArrival.Late ? $"Arrived at {Model.TeacherArrivedAt}{(Delay() is { } d ? $" ({d})" : "")}" : null, Model.TeacherArrival is TeacherArrival.Late or TeacherArrival.Absent);
+                            Answer("Belongings and lesson materials there?", Yes(Model.MaterialsReady), null, Model.MaterialsReady == false);
+                            Answer("Student attendance recorded?", Attendance(Model.AttendanceTaken), null, Model.AttendanceTaken == LessonAttendanceTaken.NotCompleted);
+                            Answer("Classroom ready and operating properly?", Yes(Model.ClassroomReady), Model.ReadinessIssue, Model.ClassroomReady == false);
+                            Answer("Needs immediate assistance?", Yes(Model.NeedsAssistance), Model.AssistanceDetails, Model.NeedsAssistance == true);
+                            break;
+                        case 2:
+                            Answer("Classroom stable and operating normally?", Yes(Model.ClassroomStable), null, Model.ClassroomStable == false);
+                            Answer("Teacher conducting the lesson properly?", Yes(Model.TeachingProperly), null, Model.TeachingProperly == false);
+                            Answer("Assistance", Yes(Model.NeedsAssistance, "Assistance required", "No assistance required"), Model.AssistanceDetails, Model.NeedsAssistance == true);
+                            Answer("Lesson progressing properly?", Yes(Model.LessonProgressing), Model.ProgressNotes, Model.LessonProgressing == false);
+                            break;
+                        default:
+                            Answer("Classroom clean and organized?", Yes(Model.ClassroomClean), Model.CleanlinessIssue, Model.ClassroomClean == false);
+                            Answer("Everything in order?", Yes(Model.EverythingInOrder), null, Model.EverythingInOrder == false);
+                            Answer("Problems or incidents during the lesson", Yes(Model.ProblemsOccurred, "Problems occurred", "No problems"), Model.ProblemDetails, Model.ProblemsOccurred == true);
+                            Answer("Teacher still present and conducting the lesson?", Yes(Model.TeacherPresent), null, Model.TeacherPresent == false);
+                            break;
+                    }
+                    @{ Answer("Notes", Model.Notes is { Length: > 0 } ? Model.Notes : "—"); }
+                </dl>
+                @if (Model.CanChange && Model.SavedId is { } sid)
+                {
+                    <div class="fmw-change-actions field--full">
+                        <a class="btn btn--secondary btn--sm" href="/floor-management/workflow/@Model.FloorId/checks/@sid/edit" data-modal>@Ui.Icon("pencil", "icon--sm")Edit check</a>
+                        <a class="btn btn--secondary btn--sm fmw-danger" href="/floor-management/workflow/@Model.FloorId/checks/@sid/cancel" data-modal>@Ui.Icon("x", "icon--sm")Cancel check</a>
+                        <span class="hint">Corrections keep the original answers in the history below.</span>
+                    </div>
+                }
+            }
+            else if (Model.ReadOnly)
+            {
+                <p class="notice notice--info">@Ui.Icon("info")<span>@(Model.ReadOnlyReason ?? "This check cannot be recorded now.")</span></p>
+            }
+            else
+            {
+                @if (editing)
+                {
+                    <p class="notice notice--info">@Ui.Icon("pencil")<span>Editing the saved check recorded by @(Model.SubmittedBy ?? "—")@(Model.SubmittedAt is { } sat ? $" at {local.ToLocal(sat).ToString("h:mm tt", c)}" : ""). The current answers are kept in its history.</span></p>
+                }
+                else if (Model.LateEntry)
+                {
+                    <p class="notice notice--warning">@Ui.Icon("alert-triangle")<span>Late entry: this check was not recorded during the lesson@(Model.Date == SchoolWeek.Iso(SchoolTime.Current.Today) ? ", which has ended" : " (an earlier day)"). It is saved with the actual time it is entered.</span></p>
+                }
+                else if (Model.State == CheckState.Overdue)
+                {
+                    <p class="notice notice--warning">@Ui.Icon("alert-triangle")<span>This check is overdue (due @(Model.Due is { } d ? FloorAuditLabels.Time(d) : "")). Recording it now keeps the actual time it was submitted.</span></p>
+                }
+                @switch (Model.Check)
+                {
+                    case 1:
+                        <fieldset class="field fmw-q">
+                            <legend class="label">Did the teacher arrive on time? <span class="req">*</span></legend>
+                            <div class="seg-toggle fmw-choice">
+                                <label><input type="radio" name="TeacherArrival" value="OnTime" checked="@(Model.TeacherArrival == TeacherArrival.OnTime)" required /><span>Yes, on time</span></label>
+                                <label><input type="radio" name="TeacherArrival" value="Late" checked="@(Model.TeacherArrival == TeacherArrival.Late)" /><span>No, late</span></label>
+                                <label><input type="radio" name="TeacherArrival" value="Absent" checked="@(Model.TeacherArrival == TeacherArrival.Absent)" /><span>Teacher absent</span></label>
+                            </div>
+                            @Html.ValidationMessage("TeacherArrival", new { @class = "field-validation-error" })
+                        </fieldset>
+                        <div class="field fmw-followup" data-show-when="TeacherArrival=Late" hidden="@(Model.TeacherArrival != TeacherArrival.Late)">
+                            <label class="label" for="TeacherArrivedAt">Actual arrival time <span class="req">*</span></label>
+                            <input class="input fmw-time" type="time" id="TeacherArrivedAt" name="TeacherArrivedAt" value="@Model.TeacherArrivedAt"
+                                   data-fmw-delay-from="@Model.Start?.ToString("HH:mm", c)" />
+                            <span class="hint" data-fmw-delay>@(Delay() ?? $"The lesson started at {(Model.Start is { } st ? FloorAuditLabels.Time(st) : "—")}.")</span>
+                            @Html.ValidationMessage("TeacherArrivedAt", new { @class = "field-validation-error" })
+                        </div>
+                        Choice("MaterialsReady", "Did the teacher bring or receive the required belongings and materials?", Model.MaterialsReady);
+                        <fieldset class="field fmw-q">
+                            <legend class="label">Has the teacher recorded student attendance? <span class="req">*</span></legend>
+                            <div class="seg-toggle fmw-choice">
+                                <label><input type="radio" name="AttendanceTaken" value="Completed" checked="@(Model.AttendanceTaken == LessonAttendanceTaken.Completed)" required /><span>Completed</span></label>
+                                <label><input type="radio" name="AttendanceTaken" value="NotCompleted" checked="@(Model.AttendanceTaken == LessonAttendanceTaken.NotCompleted)" /><span>Not completed</span></label>
+                                <label><input type="radio" name="AttendanceTaken" value="NotApplicable" checked="@(Model.AttendanceTaken == LessonAttendanceTaken.NotApplicable)" /><span>Not applicable</span></label>
+                            </div>
+                            @Html.ValidationMessage("AttendanceTaken", new { @class = "field-validation-error" })
+                        </fieldset>
+                        Choice("ClassroomReady", "Is the classroom ready and operating properly?", Model.ClassroomReady);
+                        FollowUp("ReadinessIssue", "What is not ready?", Model.ReadinessIssue, "ClassroomReady=false", Model.ClassroomReady == false);
+                        Choice("NeedsAssistance", "Does the classroom need immediate assistance?", Model.NeedsAssistance);
+                        FollowUp("AssistanceDetails", "What assistance is needed?", Model.AssistanceDetails, "NeedsAssistance=true", Model.NeedsAssistance == true);
+                        break;
+                    case 2:
+                        Choice("ClassroomStable", "Is the classroom stable and operating normally?", Model.ClassroomStable);
+                        Choice("TeachingProperly", "Is the teacher conducting the lesson properly?", Model.TeachingProperly);
+                        Choice("NeedsAssistance", "Does this classroom need assistance?", Model.NeedsAssistance, "Assistance required", "No assistance required", noFirst: true);
+                        FollowUp("AssistanceDetails", "Describe the problem and the assistance needed", Model.AssistanceDetails, "NeedsAssistance=true", Model.NeedsAssistance == true);
+                        Choice("LessonProgressing", "Is the lesson progressing properly?", Model.LessonProgressing);
+                        FollowUp("ProgressNotes", "What is wrong with the lesson's progress?", Model.ProgressNotes, "LessonProgressing=false", Model.LessonProgressing == false);
+                        break;
+                    default:
+                        Choice("ClassroomClean", "Is the classroom clean and organized?", Model.ClassroomClean);
+                        FollowUp("CleanlinessIssue", "Describe the cleanliness issue", Model.CleanlinessIssue, "ClassroomClean=false", Model.ClassroomClean == false);
+                        Choice("EverythingInOrder", "Is everything in order?", Model.EverythingInOrder);
+                        Choice("ProblemsOccurred", "Did any problems or incidents occur during the lesson?", Model.ProblemsOccurred, "Problems occurred", "No problems", noFirst: true);
+                        FollowUp("ProblemDetails", "Describe the problem or incident", Model.ProblemDetails, "ProblemsOccurred=true", Model.ProblemsOccurred == true);
+                        Choice("TeacherPresent", "Is the teacher still present and conducting the lesson?", Model.TeacherPresent);
+                        break;
+                }
+                <div class="field field--full">
+                    <label class="label" for="Notes">Notes <span class="hint-inline">(optional)</span></label>
+                    <textarea class="textarea" id="Notes" name="Notes" rows="2" maxlength="1000" placeholder="Any other observation">@Model.Notes</textarea>
+                    @Html.ValidationMessage("Notes", new { @class = "field-validation-error" })
+                </div>
+                @if (editing)
+                {
+                    <div class="field field--full">
+                        <label class="label" for="ChangeReason">Reason for the change <span class="hint-inline">(optional, kept in the history)</span></label>
+                        <input class="input" id="ChangeReason" name="ChangeReason" value="@Model.ChangeReason" maxlength="@FloorLessonChange.ReasonMaxLength" />
+                        @Html.ValidationMessage("ChangeReason", new { @class = "field-validation-error" })
+                    </div>
+                }
+            }
+            @if (Model.History.Count > 0)
+            {
+                <section class="fmw-history-log field--full" aria-label="History of this check">
+                    <h3 class="fmw-subhead">History</h3>
+                    <ol class="fmw-log">
+                        @foreach (var h in Model.History)
+                        {
+                            <li class="fmw-log__item fmw-log__item--@h.What.Split(' ')[0].ToLowerInvariant()">
+                                <span class="fmw-log__what">@h.What</span>
+                                <span class="fmw-log__meta">@(h.By ?? "—") · @local.ToLocal(h.At).ToString("d MMM, h:mm tt", c)</span>
+                                @if (h.Reason is { Length: > 0 }) { <span class="fmw-log__reason" dir="auto">Reason: @h.Reason</span> }
+                                @if (h.Details is { Length: > 0 }) { <span class="fmw-log__details" dir="auto">@h.Details</span> }
+                            </li>
+                        }
+                    </ol>
+                </section>
+            }
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>@(editable ? "Cancel" : "Close")</button> } else { <a class="btn btn--secondary" href="@back">Back to the floor</a> }
+            @if (editable) { <button class="btn btn--primary" type="submit">@Ui.Icon("check")@(editing ? "Save changes" : $"Save {name}")</button> }
+        </div>
+    </form>
+</div>

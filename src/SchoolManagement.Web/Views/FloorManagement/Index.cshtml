@@ -1,9 +1,10 @@
 ﻿@model FloorDashboardViewModel
 @*
-    Floor Management: each floor with a management team (grade range set) as its own full-width section, in floor order
-    (Ground → 1st → 2nd), showing its organization: Stage Coordinator → Floor Supervisor → Matrons + Floating Matron, and the
-    Floor Social Worker as a separate support role. Live counts of open reports and tickets. Administrators add and edit
-    floors and assign the team (checked again on the server).
+    Floor Management: Floor → responsibility → assigned staff. Each floor with a management team (grade range set) is its own
+    full-width section, in floor order (Ground → 1st → 2nd), with one panel per responsibility (Stage Coordinator, Floor
+    Supervisor, Matrons, Floating Matron, and the Floor Social Worker as a support role), each holding only its own staff.
+    Live counts of open reports and tickets; vacant responsibilities are named in the floor's header. Administrators add and
+    edit floors and assign the team (checked again on the server).
 *@
 @{
     ViewData["Title"] = "Floor Management";
@@ -18,11 +19,12 @@
         <p class="page-sub">Each floor's team — Stage Coordinator, Floor Supervisor, Matrons and Floating Matron — with the Floor Social Worker, reports, escalations and student tickets.</p>
     </div>
     <div class="page-head__actions">
+        <a class="btn btn--primary" href="/floor-management/workflow">@Ui.Icon("activity")Floor Monitoring Workflow</a>
         <a class="btn btn--secondary" href="/floor-management/reports/new" data-modal>@Ui.Icon("flag")New report</a>
         <a class="btn btn--secondary" href="/floor-management/tickets/new" data-modal>@Ui.Icon("clipboard-check")Open ticket</a>
         @if (Model.User.CanAddFloor)
         {
-            <a class="btn btn--primary" href="/floor-management/floors/new" data-modal>@Ui.Icon("plus")Add Floor</a>
+            <a class="btn btn--secondary" href="/floor-management/floors/new" data-modal>@Ui.Icon("plus")Add Floor</a>
         }
     </div>
 </div>
@@ -58,6 +60,7 @@ else
     @foreach (var f in Model.Floors)
     {
         var manage = Model.User.CanManageTeam(f.Id);
+        var vacant = Enum.GetValues<FloorRole>().Where(r => f.Of(r).Count == 0).Select(SchoolManagement.Web.Services.FloorManagement.FloorManagementService.Label).ToList();
         <section class="card fm-section@(f.IsActive ? "" : " is-inactive")" id="floor-@f.Id" aria-labelledby="floor-@f.Id-title">
             <header class="fm-section__head">
                 <span class="fm-section__icon" aria-hidden="true">@Ui.Icon("school")</span>
@@ -65,7 +68,8 @@ else
                     <h2 class="fm-section__name" id="floor-@f.Id-title">@f.Name @if (!f.IsActive) { <span class="badge badge--neutral">Inactive</span> }</h2>
                     <p class="fm-section__meta">
                         <span class="fm-range">@Ui.Icon("graduation-cap", "icon--sm")@f.GradeRange</span>
-                        <span>@Ui.Plural(f.Team.Count, "team member", "team members")</span>
+                        <span>@Ui.Plural(f.Team.Count, "staff member assigned", "staff members assigned")</span>
+                        @if (vacant.Count > 0) { <span class="fm-vacant" title="Responsibilities with nobody assigned">@Ui.Icon("alert-triangle", "icon--sm")Vacant: @string.Join(", ", vacant)</span> }
                         <a href="/floor-management/reports">@Ui.Plural(f.OpenReports, "open report", "open reports")</a>
                         <a href="/floor-management/tickets">@Ui.Plural(f.OpenTickets, "open ticket", "open tickets")</a>
                     </p>

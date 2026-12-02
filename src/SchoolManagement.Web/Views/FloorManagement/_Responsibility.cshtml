@@ -1,0 +1,113 @@
+@model (SchoolManagement.Web.Services.FloorManagement.FloorTeamCard Floor, FloorRole Role, bool CanManage, SchoolManagement.Web.Services.FloorManagement.ConsultantRef? Consultant)
+@*
+    One responsibility on one floor: its level, whom it reports to, what it does, the staff currently assigned to it (and only
+    them), and its own action — assign, replace (single-holder roles; the previous holder is kept in the floor history) or
+    assign another. A role the source names with an unconfirmed person is shown as pending, never filled in.
+*@
+@using SchoolManagement.Web.Services.FloorManagement
+@{
+    var f = Model.Floor;
+    var role = Model.Role;
+    var manage = Model.CanManage;
+    var people = f.Of(role);
+    var slug = role.ToString().ToLowerInvariant();
+    var label = FloorManagementService.Label(role);
+    var sc = f.Lead(FloorRole.StageCoordinator);
+    var fs = f.Lead(FloorRole.FloorSupervisor);
+    var single = role is FloorRole.StageCoordinator or FloorRole.FloorSupervisor or FloorRole.FloatingMatron;
+    var pending = people.Count == 0 ? f.PendingFor(role) : null;
+
+    var (title, level, icon, duty) = role switch
+    {
+        FloorRole.StageCoordinator => ("Stage Coordinator", "Level 1 · Leadership", "crown", "Oversees the whole floor and supervises the Floor Supervisor."),
+        FloorRole.FloorSupervisor => ("Floor Supervisor", "Level 2 · Supervision", "shield-check", "Runs the daily matron operations, receives the team's reports and escalates them."),
+        FloorRole.Matron => ("Matrons", "Level 3 · Matron team", "users", "Each Matron covers the classes listed on their card."),
+        FloorRole.FloatingMatron => ("Floating Matron", "Level 3 · Matron team", "swap", "Covers the whole floor and supports the Matrons."),
+        _ => ("Floor Social Worker", "Support role", "clipboard-check", "Discipline, behaviour, conduct and student support tickets."),
+    };
+    (string To, string? Name) reports = role switch
+    {
+        FloorRole.StageCoordinator => ("School Consultant", Model.Consultant?.Name),
+        FloorRole.FloorSupervisor => ("Stage Coordinator", sc?.Name),
+        FloorRole.Matron or FloorRole.FloatingMatron => ("Floor Supervisor", fs?.Name),
+        _ => ("Discipline / Behaviour workflow", null),
+    };
+    var assignHref = $"/floor-management/floors/{f.Id}/assign?role={role}";
+    var action = people.Count == 0 && pending is null ? $"Assign {label}" : single ? $"Replace {label}" : $"Assign another {label}";
+}
+<section class="fm-resp fm-resp--@slug" aria-labelledby="fm-@f.Id-@slug">
+    <header class="fm-resp__head">
+        <span class="fm-resp__icon" aria-hidden="true">@Ui.Icon(icon)</span>
+        <div class="fm-resp__titles">
+            <p class="fm-resp__level">@level</p>
+            <h3 class="fm-resp__title" id="fm-@f.Id-@slug">@title</h3>
+        </div>
+        <span class="fm-resp__count@(people.Count == 0 ? " is-vacant" : "")" title="@Ui.Plural(people.Count, "person", "people") assigned">@(people.Count == 0 ? "Vacant" : people.Count.ToString())</span>
+    </header>
+    <p class="fm-resp__line">
+        @if (role == FloorRole.SocialWorker)
+        {
+            @Ui.Icon("info", "icon--sm")<span>Outside the reporting line · works with the <strong>@reports.To</strong></span>
+        }
+        else
+        {
+            @Ui.Icon("arrow-up", "icon--sm")<span>Reports to the <strong>@reports.To</strong>@if (reports.Name is not null) { <span class="fm-resp__boss" dir="auto"> · @reports.Name</span> }</span>
+        }
+    </p>
+    <p class="fm-resp__duty">@duty</p>
+
+    @if (people.Count > 0)
+    {
+        <ul class="fm-people" role="list" aria-label="@title on the @f.Name">
+            @foreach (var p in people)
+            {
+                <li><partial name="~/Views/FloorManagement/_Person.cshtml" model="(p, manage, f.Id, f.Name)" /></li>
+            }
+        </ul>
+    }
+    else if (pending is not null)
+    {
+        <article class="fm-person fm-person--pending" aria-label="@pending.Name, @label, identity needs confirmation">
+            <div class="fm-person__head">
+                <span class="avatar avatar--@Ui.Tone(pending.Name)" aria-hidden="true">@Ui.Initials(pending.Name)</span>
+                <div class="fm-person__who">
+                    <span class="fm-person__name" dir="auto">@pending.Name</span>
+                    <span class="fm-person__flag">@Ui.Icon("alert-triangle", "icon--sm")Identity needs confirmation</span>
+                </div>
+            </div>
+            <dl class="fm-person__facts">
+                <div><dt>@Ui.Icon("phone", "icon--sm")<span class="visually-hidden">Phone</span></dt><dd>@Ui.Phone(pending.Phone, "fm-phone", who: pending.Name)</dd></div>
+                <div><dt>@Ui.Icon("graduation-cap", "icon--sm")<span class="visually-hidden">Area</span></dt><dd class="fm-area"><span class="fm-area__floor">@f.Name</span><span class="fm-chip">@(pending.Coverage ?? f.GradeRange)</span></dd></div>
+            </dl>
+            <p class="fm-person__note">@pending.Reason Not assigned until an administrator confirms who this is.</p>
+        </article>
+    }
+    else
+    {
+        <p class="fm-resp__empty">
+            @if (role == FloorRole.SocialWorker)
+            {
+                <text>Not assigned. The floor charts do not name a Social Worker, so nobody is assigned until an administrator chooses one.</text>
+            }
+            else
+            {
+                <text>No @label assigned.</text>
+            }
+        </p>
+    }
+
+    @if (role == FloorRole.FloatingMatron && people.Count > 0)
+    {
+        <p class="fm-resp__route">
+            @Ui.Icon("alert-triangle", "icon--sm")<span><strong>Escalation route:</strong> an issue about the Floor Supervisor may go directly to the Stage Coordinator@(sc is null ? "" : $" ({sc.Name})").</span>
+        </p>
+    }
+
+    @if (manage)
+    {
+        <footer class="fm-resp__foot">
+            <a class="btn btn--secondary btn--sm" href="@assignHref" data-modal
+               title="@(single && people.Count > 0 ? $"The current {label} is replaced and kept in the floor history." : $"Assign a staff member as {label} on the {f.Name}.")">@Ui.Icon(single && people.Count > 0 ? "swap" : "user-plus", "icon--sm")@action</a>
+        </footer>
+    }
+</section>

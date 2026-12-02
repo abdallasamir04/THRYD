@@ -26,14 +26,35 @@ public class TimetablesController(ITimetableCenter center, IBelongingsService ca
         var (request, years, year, note) = await RequestAsync(category, yearId, from, to, day, departmentId, subject, teacherId, classId, ct);
         var source = center.Source(request.Category) ?? center.Sources[0];
         request = request with { Category = source.Key };
+        return View(new TimetableCenterViewModel
+        {
+            Sources = center.Sources, Source = source, Request = request,
+            Items = await center.ItemsAsync(source, request, ct),
+            Options = await center.OptionsAsync(request, ct),
+            Years = years, Year = year, RangeNote = note,
+            From = Iso(from) ?? SchoolWeek.Iso(request.FirstWeek), To = Iso(to) ?? SchoolWeek.Iso(SchoolWeek.LastSchoolDay(request.Weeks[^1])),
+        });
+    }
+
+    /// <summary>
+    /// Timetable Categories: every category with its timetable count. Each card opens that category on the main page
+    /// (<c>/timetables?category=…</c>), keeping the academic year, dates and day (and the department where it applies);
+    /// Back returns to the main page with the selection it came from.
+    /// </summary>
+    [HttpGet("categories")]
+    public async Task<IActionResult> Categories(string? category, int? yearId, string? from, string? to, string? day,
+        int? departmentId, string? subject, int? teacherId, int? classId, CancellationToken ct)
+    {
+        var (request, years, year, _) = await RequestAsync(category, yearId, from, to, day, departmentId, subject, teacherId, classId, ct);
+        var source = center.Source(request.Category) ?? center.Sources[0];
+        request = request with { Category = source.Key };
         var counts = new Dictionary<string, int>();
         foreach (var s in center.Sources) counts[s.Key] = (await s.ItemsAsync(new TimetableScope(request.FirstWeek), ct)).Count;
         return View(new TimetableCenterViewModel
         {
             Sources = center.Sources, Source = source, Counts = counts, Request = request,
-            Items = await center.ItemsAsync(source, request, ct),
-            Options = await center.OptionsAsync(request, ct),
-            Years = years, Year = year, RangeNote = note,
+            Items = [], Options = new TimetableFilterOptions([], [], [], []),
+            Years = years, Year = year,
             From = Iso(from) ?? SchoolWeek.Iso(request.FirstWeek), To = Iso(to) ?? SchoolWeek.Iso(SchoolWeek.LastSchoolDay(request.Weeks[^1])),
         });
     }

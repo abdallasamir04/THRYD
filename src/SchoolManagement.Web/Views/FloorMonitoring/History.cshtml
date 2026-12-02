@@ -1,0 +1,120 @@
+@model SchoolManagement.Web.Services.FloorManagement.FloorMonitoringHistory
+@*
+    A floor's monitoring history by date and session: every monitored lesson as it was recorded (class, period, times,
+    subject, teacher, the floor's supervisor then), its checks with who submitted them and when, and its exits (cancelled
+    ones counted apart); then every edit and cancellation of the day with who, when, why and what changed. Each lesson opens
+    the workflow at that date and session. Nothing here changes a record.
+*@
+@using SchoolManagement.Web.Controllers
+@using SchoolManagement.Web.Services.FloorManagement
+@{
+    var f = Model.Floor;
+    ViewData["Title"] = "Monitoring History";
+    ViewData["Nav"] = "FloorAudit";
+    var c = System.Globalization.CultureInfo.InvariantCulture;
+}
+@section Head {
+    <link rel="stylesheet" href="~/css/floor-monitoring.css" asp-append-version="true" />
+}
+
+<div class="page-head">
+    <div class="page-head__text">
+        <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/floor-management">Floor Management</a></li><li><a href="@FloorMonitoringController.Href">Floor Monitoring Workflow</a></li><li><a href="@FloorMonitoringController.FloorHref(f.Id)">@f.Name</a></li><li><span aria-current="page">History</span></li></ol>
+        <h1 class="page-title">@f.Name <span class="fmw-title-sub">Monitoring history</span></h1>
+        <p class="page-sub">Every monitored lesson as it was recorded — checks with who submitted them and when, and student exits — by date and session.</p>
+    </div>
+    <div class="page-head__actions">
+        <a class="btn btn--secondary" href="@FloorMonitoringController.FloorHref(f.Id)">@Ui.Icon("arrow-left")Back to the floor workflow</a>
+    </div>
+</div>
+
+<form class="fmw-datebar" method="get" action="@FloorMonitoringController.Href/@f.Id/history" aria-label="Dates">
+    <label class="label" for="fmw-from">From</label>
+    <input class="input" type="date" id="fmw-from" name="from" value="@SchoolWeek.Iso(Model.From)" />
+    <label class="label" for="fmw-to">To</label>
+    <input class="input" type="date" id="fmw-to" name="to" value="@SchoolWeek.Iso(Model.To)" />
+    <button class="btn btn--secondary btn--sm" type="submit">@Ui.Icon("filter", "icon--sm")Show</button>
+</form>
+
+@if (Model.Lessons.Count == 0)
+{
+    <section class="card"><div class="empty"><span class="empty__icon">@Ui.Icon("clock")</span><p class="empty__title">No monitoring records</p>
+        <p class="empty__text">No check or exit was recorded on the @f.Name between @Model.From.ToString("d MMM", c) and @Model.To.ToString("d MMM yyyy", c).</p></div></section>
+}
+else
+{
+    @foreach (var day in Model.Lessons.GroupBy(l => l.Date))
+    {
+        <section class="card fmw-history" aria-labelledby="fmw-day-@SchoolWeek.Iso(day.Key)">
+            <div class="card__head"><h2 class="card__title" id="fmw-day-@SchoolWeek.Iso(day.Key)">@Ui.Icon("calendar")@day.Key.ToString("dddd d MMMM yyyy", c)</h2>
+                <span class="badge badge--neutral">@Ui.Plural(day.Count(), "monitored lesson", "monitored lessons")</span></div>
+            <div class="table-wrap">
+                <table class="table table--stack">
+                    <thead><tr><th scope="col">Session</th><th scope="col">Class</th><th scope="col">Lesson</th>
+                        @for (var n = 1; n <= LessonChecks.Count; n++) { <th scope="col">@LessonChecks.Name(n)</th> }
+                        <th scope="col">Student exits</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var l in day)
+                        {
+                            <tr>
+                                <td data-label="Session"><strong>@l.SessionLabel</strong><br /><span class="muted num">@ScheduleRules.TimesAmPm(l.Start, l.End)</span></td>
+                                <td data-label="Class"><strong>@l.ClassName</strong></td>
+                                <td data-label="Lesson"><span dir="auto">@l.Subject</span><br /><span class="muted" dir="auto">@(l.Teacher ?? "—")</span>
+                                    @if (l.Supervisor is { } sup) { <br /><span class="faint">Floor Supervisor then: @sup</span> }</td>
+                                @for (var n = 1; n <= LessonChecks.Count; n++)
+                                {
+                                    var ch = l.Checks.FirstOrDefault(x => x.Number == n);
+                                    <td data-label="@LessonChecks.Name(n)">
+                                        @if (ch is null) { <span class="faint">Not recorded</span> }
+                                        else
+                                        {
+                                            <span class="badge @(ch.Issues > 0 ? "badge--warning" : "badge--success")">@(ch.Issues > 0 ? Ui.Plural(ch.Issues, "issue", "issues") : "Completed")</span>@if (ch.Edits > 0) { <span class="fmw-edited"> edited</span> }<br />
+                                            <span class="muted">@(ch.By ?? "—") · @SchoolTime.Current.ToLocal(ch.SubmittedAt).ToString("h:mm tt", c)</span>
+                                        }
+                                    </td>
+                                }
+                                <td data-label="Student exits">
+                                    @if (l.CancelledChecks > 0 || l.CancelledExits > 0)
+                                    {
+                                        <span class="fmw-voided__note">Cancelled: @(l.CancelledChecks > 0 ? Ui.Plural(l.CancelledChecks, "check", "checks") : "")@(l.CancelledChecks > 0 && l.CancelledExits > 0 ? ", " : "")@(l.CancelledExits > 0 ? Ui.Plural(l.CancelledExits, "exit", "exits") : "")</span><br />
+                                    }
+                                    @if (l.Exits.Events == 0) { <span class="faint">None</span> }
+                                    else
+                                    {
+                                        <strong>@Ui.Plural(l.Exits.Students, "student", "students")</strong><span class="muted"> · @Ui.Plural(l.Exits.Events, "record", "records")</span><br />
+                                        <span class="muted" dir="auto">@string.Join(" · ", l.Exits.Breakdown.Select(b => $"{b.Destination} {b.Students}"))</span>
+                                    }
+                                </td>
+                                <td><a class="btn btn--secondary btn--sm" href="@FloorMonitoringController.FloorHref(f.Id, l.Date, l.Period)">Open @(Ui.Icon("arrow-right", "icon--sm"))</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @{ var changes = Model.Changes.Where(x => x.Date == day.Key).ToList(); }
+            @if (changes.Count > 0)
+            {
+                <h3 class="fmw-subhead fmw-history__changes">Edits and cancellations</h3>
+                <div class="table-wrap">
+                    <table class="table table--stack table--compact">
+                        <thead><tr><th scope="col">When</th><th scope="col">Lesson</th><th scope="col">Record</th><th scope="col">Action</th><th scope="col">By</th><th scope="col">Reason</th><th scope="col">What changed</th></tr></thead>
+                        <tbody>
+                            @foreach (var x in changes)
+                            {
+                                <tr>
+                                    <td data-label="When" class="num">@SchoolTime.Current.ToLocal(x.At).ToString("d MMM, h:mm tt", c)</td>
+                                    <td data-label="Lesson">Session @x.Period · @x.ClassName</td>
+                                    <td data-label="Record">@x.Record</td>
+                                    <td data-label="Action"><span class="badge @(x.Action == FloorLessonChangeAction.Cancelled ? "badge--error" : "badge--neutral")">@(x.Action == FloorLessonChangeAction.Cancelled ? "Cancelled" : "Edited")</span></td>
+                                    <td data-label="By">@(x.By ?? "—")</td>
+                                    <td data-label="Reason" dir="auto">@(x.Reason ?? "—")</td>
+                                    <td data-label="What changed" dir="auto">@(x.Details is { Length: > 0 } d ? d : "—")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+}

@@ -48,6 +48,7 @@
         <a class="btn @(cal.YearId is null ? "btn--primary" : "btn--secondary")" href="/school-calendar/years/new" data-modal>@Ui.Icon("plus")Add year</a>
         @if (cal.YearId is not null)
         {
+            <a class="btn btn--secondary" href="/school-calendar/pdf?year=@cal.YearId" download title="The whole @cal.YearName calendar as an A4 PDF">@Ui.Icon("file-pdf")Download PDF</a>
             <a class="btn btn--primary" href="/school-calendar/events/new?year=@cal.YearId" data-modal>@Ui.Icon("plus")Add event</a>
         }
     </div>

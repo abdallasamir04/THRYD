@@ -1,0 +1,56 @@
+@model SchoolManagement.Web.Services.FloorManagement.FloorWorkflowPage
+@*
+    One floor's monitoring workflow: the floor's details, then ONE session (the current one by default) with every class of
+    the floor under it — its lesson, three checks and student exits. The board reloads itself every 30 seconds (as a
+    partial) while no dialog is open; without a chosen session it follows the clock, so the next session replaces the
+    previous one by itself. Viewing another session or date never changes its records.
+*@
+@using SchoolManagement.Web.Controllers
+@{
+    var f = Model.Floor;
+    ViewData["Title"] = "Floor Monitoring";
+    ViewData["Nav"] = "FloorAudit";
+    var live = Model.Live ? FloorMonitoringController.FloorHref(f.Id) : FloorMonitoringController.FloorHref(f.Id, Model.IsToday ? null : Model.Date, Model.Session?.Number);
+}
+@section Head {
+    <link rel="stylesheet" href="~/css/floor-monitoring.css" asp-append-version="true" />
+}
+
+<div class="page-head">
+    <div class="page-head__text">
+        <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/floor-management">Floor Management</a></li><li><a href="@FloorMonitoringController.Href">Floor Monitoring Workflow</a></li><li><span aria-current="page">@f.Name</span></li></ol>
+        <h1 class="page-title">@f.Name <span class="fmw-title-sub">Floor Monitoring</span></h1>
+        <ul class="fmw-facts" aria-label="Floor information">
+            <li class="fmw-facts__lead">@Ui.Icon("shield-check", "icon--sm")<span>Floor Supervisor: @if (f.Supervisor is { } s) { <a href="@s.ProfileHref" dir="auto">@s.Name</a> } else { <span class="fmw-unassigned">Not Assigned</span> }</span></li>
+            <li>@Ui.Icon("crown", "icon--sm")<span>Stage Coordinator: @if (f.Coordinator is { } m) { <a href="@m.ProfileHref" dir="auto">@m.Name</a> } else { <span class="fmw-unassigned">Not Assigned</span> }</span></li>
+            @if (f.GradeRange is { Length: > 0 } g) { <li>@Ui.Icon("graduation-cap", "icon--sm")<span>@g</span></li> }
+            <li>@Ui.Icon("users", "icon--sm")<span>@Ui.Plural(f.ClassNames.Count, "classroom", "classrooms")@(f.ClassNames.Count > 0 ? $": {f.ClassNames[0]} – {f.ClassNames[^1]}" : "")</span></li>
+            @if (Model.IsToday)
+            {
+                <li>@Ui.Icon("check-circle", "icon--sm")<span>Today: @f.ChecksDone of @f.ChecksDue due checks done · @Ui.Plural(f.ExitStudents, "student exit", "student exits")</span></li>
+            }
+        </ul>
+    </div>
+    <div class="page-head__actions">
+        <a class="btn btn--secondary" href="/floor-management">@Ui.Icon("arrow-left")Back to Floor Management</a>
+        <a class="btn btn--secondary" href="@FloorMonitoringController.Href">@Ui.Icon("school")All floors</a>
+        <a class="btn btn--secondary" href="@FloorMonitoringController.Href/@f.Id/history?to=@SchoolWeek.Iso(Model.Date)">@Ui.Icon("clock")Monitoring history</a>
+    </div>
+</div>
+
+<form class="fmw-datebar" method="get" action="@FloorMonitoringController.Href/@f.Id" aria-label="Date">
+    <label class="label" for="fmw-date">Date</label>
+    <input class="input" type="date" id="fmw-date" name="date" value="@SchoolWeek.Iso(Model.Date)" data-autosubmit />
+    <noscript><button class="btn btn--secondary btn--sm" type="submit">Show</button></noscript>
+    @if (!Model.IsToday) { <a class="btn btn--secondary btn--sm" href="@FloorMonitoringController.FloorHref(f.Id)">@Ui.Icon("clock", "icon--sm")Back to today, current session</a> }
+    <span class="fmw-datebar__hint">@Model.Date.ToString("dddd d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture) · school time (Cairo)</span>
+</form>
+
+<div id="fmw-board" class="fmw-board" data-ajax-list data-fa-live="@live" aria-live="polite">
+    <partial name="_Board" model="Model" />
+</div>
+
+@section Scripts {
+    <script src="~/js/floor-audit.js" asp-append-version="true"></script>
+    <script src="~/js/floor-monitoring.js" asp-append-version="true"></script>
+}

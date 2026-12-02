@@ -97,6 +97,9 @@ public sealed class PdfExportService(ISettingsService settings, IWebHostEnvironm
         return document.GeneratePdf();
     }
 
+    /// <summary>The QuestPDF licence and the bundled fonts (Manrope, Noto Sans Arabic), for other renderers such as <see cref="SchoolCalendarPdf"/>.</summary>
+    internal static void EnsureConfigured() => _ = Setup.Value;
+
     private static bool Configure()
     {
         QuestPDF.Settings.License = LicenseType.Community;

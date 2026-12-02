@@ -1,0 +1,88 @@
+@model SchoolManagement.Web.Controllers.FloorMonitoringIndexModel
+@*
+    Floor Monitoring Workflow — choose a floor. One card per active floor (from the database): its Floor Supervisor (who runs
+    the floor's monitoring) and, separately, its Stage Coordinator, from the Floor Management assignments; its classrooms (the
+    floor's grade range over the class list) and today's monitoring figures. "Open Floor Workflow" opens that floor's session-by-session workflow.
+*@
+@using SchoolManagement.Web.Services.FloorManagement
+@{
+    ViewData["Title"] = "Floor Monitoring";
+    ViewData["Nav"] = "FloorAudit";
+}
+@section Head {
+    <link rel="stylesheet" href="~/css/floor-monitoring.css" asp-append-version="true" />
+}
+
+<div class="page-head">
+    <div class="page-head__text">
+        <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/floor-management">Floor Management</a></li><li><span aria-current="page">Floor Monitoring Workflow</span></li></ol>
+        <h1 class="page-title">Floor Monitoring Workflow</h1>
+        <p class="page-sub">Choose a floor to follow its classes one timetable session at a time: three checks for every lesson and the students who leave the classroom.</p>
+    </div>
+    <div class="page-head__actions">
+        <a class="btn btn--secondary" href="/floor-management">@Ui.Icon("arrow-left")Back to Floor Management</a>
+    </div>
+</div>
+
+<partial name="~/Views/FloorManagement/_Nav.cshtml" model='"workflow"' />
+
+@if (Model.Floors.Count == 0)
+{
+    <section class="card"><div class="empty"><span class="empty__icon">@Ui.Icon("school")</span><p class="empty__title">No floors to show</p>
+        <p class="empty__text">You are not assigned to a floor in Floor Management.</p></div></section>
+}
+else
+{
+    <ul class="fmw-floors" role="list" aria-label="Floors">
+        @foreach (var f in Model.Floors)
+        {
+            <li>
+                <article class="fmw-floor@(f.HasClasses ? "" : " is-unset")" aria-labelledby="fmw-floor-@f.Id">
+                    <header class="fmw-floor__head">
+                        <span class="fmw-floor__icon" aria-hidden="true">@Ui.Icon("school")</span>
+                        <div class="fmw-floor__titles">
+                            <h2 class="fmw-floor__name" id="fmw-floor-@f.Id">@f.Name</h2>
+                            <p class="fmw-floor__range">@(f.GradeRange is { Length: > 0 } g ? g : "No grade range set")</p>
+                        </div>
+                    </header>
+                    <dl class="fmw-floor__team">
+                        <div class="fmw-floor__lead">
+                            <dt>@Ui.Icon("shield-check", "icon--sm")Floor Supervisor</dt>
+                            <dd>@if (f.Supervisor is { } s) { <a href="@s.ProfileHref" dir="auto">@s.Name</a><span class="fmw-floor__role">Responsible for monitoring</span> } else { <span class="fmw-unassigned">Not Assigned</span> }</dd>
+                        </div>
+                        <div>
+                            <dt>@Ui.Icon("crown", "icon--sm")Stage Coordinator</dt>
+                            <dd>@if (f.Coordinator is { } m) { <a href="@m.ProfileHref" dir="auto">@m.Name</a> } else { <span class="fmw-unassigned">Not Assigned</span> }</dd>
+                        </div>
+                        <div>
+                            <dt>@Ui.Icon("users", "icon--sm")Classes</dt>
+                            <dd>
+                                @if (f.HasClasses)
+                                {
+                                    <span class="fmw-floor__classes">@foreach (var c in f.ClassNames) { <span class="fm-chip">@c</span> }</span>
+                                }
+                                else { <span class="faint">None (no grade range set for this floor)</span> }
+                                @if (f.RangeProblem is { } rp) { <span class="hint">@rp</span> }
+                            </dd>
+                        </div>
+                    </dl>
+                    <ul class="fmw-floor__stats" aria-label="Today on the @f.Name">
+                        <li><span class="fmw-floor__stat">@f.LessonsToday</span><span class="fmw-floor__statlabel">Lessons today</span></li>
+                        <li><span class="fmw-floor__stat">@f.ChecksDone<span class="fmw-floor__of"> / @f.ChecksDue</span></span><span class="fmw-floor__statlabel">Checks done / due</span></li>
+                        <li><span class="fmw-floor__stat">@f.ExitStudents</span><span class="fmw-floor__statlabel">@(f.ExitEvents == 1 ? "Student exits (1 record)" : $"Student exits ({f.ExitEvents} records)")</span></li>
+                    </ul>
+                    <footer class="fmw-floor__foot">
+                        @if (f.HasClasses)
+                        {
+                            <a class="btn btn--primary" href="@SchoolManagement.Web.Controllers.FloorMonitoringController.FloorHref(f.Id)">Open Floor Workflow @(Ui.Icon("arrow-right", "icon--sm"))</a>
+                        }
+                        else
+                        {
+                            <p class="fmw-floor__note">@Ui.Icon("info", "icon--sm")<span>This floor has no grade range in Floor Management, so it has no classrooms to monitor.</span></p>
+                        }
+                    </footer>
+                </article>
+            </li>
+        }
+    </ul>
+}

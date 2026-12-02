@@ -1241,3 +1241,4 @@ tr.student-hl .avatar { box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08); }
 .account-menu__panel a, .account-menu__panel button { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 8px; color: var(--color-text); text-decoration: none; background: none; border: 0; font: inherit; cursor: pointer; text-align: left; width: 100%; }
 .account-menu__panel a:hover, .account-menu__panel button:hover { background: var(--color-surface-soft); }
 .account-menu__panel form { margin: 0; }
+.demo-banner { margin: 0 0 14px; }

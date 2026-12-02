@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using SchoolManagement.Web.Common;
 using SchoolManagement.Web.Entities;
 using SchoolManagement.Web.Services;
+using SchoolManagement.Web.Services.Pdf;
 using SchoolManagement.Web.ViewModels;
 
 namespace SchoolManagement.Web.Controllers;
@@ -24,6 +25,22 @@ public class AcademicCalendarController(IBelongingsService calendar, ISchoolCale
         var page = await schoolCalendar.PageAsync(year, ct);
         var profile = await settings.GetProfileAsync(ct);
         return View(new SchoolCalendarIndexModel(page, await calendar.YearsAsync(ct), profile.SchoolName));
+    }
+
+    /// <summary>
+    /// Download PDF: the selected academic year's whole School Calendar (every month, every event line) as an A4 portrait
+    /// PDF in the dark theme. Reads the calendar only; nothing is changed.
+    /// </summary>
+    [HttpGet("pdf")]
+    public async Task<IActionResult> Pdf(int? year, [FromServices] ISchoolCalendarPdf pdf, CancellationToken ct)
+    {
+        var file = await pdf.RenderAsync(year, ct);
+        if (file is null)
+        {
+            Toast(year is null ? "Add an academic year to download its School Calendar." : "This academic year no longer exists.", "warning");
+            return LocalRedirect(Href);
+        }
+        return File(file.Bytes, "application/pdf", file.FileName);
     }
 
     // ------------------------------------------------------------------ academic years and quarters

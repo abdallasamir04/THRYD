@@ -2,6 +2,7 @@ wwwroot\css\app.css
 wwwroot\css\belongings.css
 wwwroot\css\floor-audit.css
 wwwroot\css\floor-management.css
+wwwroot\css\floor-monitoring.css
 wwwroot\css\operations.css
 wwwroot\css\org-structure.css
 wwwroot\css\ptc-portal.css
@@ -28,6 +29,7 @@ wwwroot\js\belongings.js
 wwwroot\js\dashboard-chart.js
 wwwroot\js\duties.js
 wwwroot\js\floor-audit.js
+wwwroot\js\floor-monitoring.js
 wwwroot\js\incidents.js
 wwwroot\js\operations.js
 wwwroot\js\org-structure.js
@@ -108,3 +110,5 @@ E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\ptc.css
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\js\ptc-portal.js
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\js\ptc.js
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\js\ptc-live.js
+E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\floor-monitoring.css
+E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\js\floor-monitoring.js

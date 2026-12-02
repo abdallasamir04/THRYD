@@ -1,0 +1,215 @@
+@model SchoolManagement.Web.Services.FloorManagement.FloorWorkflowPage
+@*
+    The live part of a floor's workflow: ONE session's header (shown once), then every class of the floor in its own row —
+    its lesson in that session, its First / Second / Third Check and its student exits. Reloaded as a partial (every 30 s
+    and after each save). A class without a lesson in the session says so: nothing is required of it.
+*@
+@using SchoolManagement.Web.Controllers
+@using SchoolManagement.Web.Services.FloorManagement
+@{
+    var f = Model.Floor;
+    var s = Model.Session;
+    var c = System.Globalization.CultureInfo.InvariantCulture;
+    var date = SchoolWeek.Iso(Model.Date);
+    DateOnly? dateParam = Model.IsToday ? null : Model.Date;
+    string Status(CheckState st) => st switch
+    {
+        CheckState.Completed => "done", CheckState.Due => "due", CheckState.Overdue => "overdue", CheckState.Missed => "missed",
+        CheckState.NotYetDue => "later", _ => "na",
+    };
+    string Minutes(int m) => m < 60 ? $"{m} min" : $"{m / 60} h {m % 60:00} min";
+}
+<div class="fmw-stack" data-updated="@Model.Now.ToString("HH:mm:ss", c)">
+    @if (!Model.IsSchoolDay)
+    {
+        <div class="notice">@Ui.Icon("info")<div class="notice__body"><strong>@(Model.Holiday is null ? "Not a school day." : $"School holiday: {Model.Holiday}.")</strong> There are no lessons to monitor on this date.</div></div>
+    }
+    else if (Model.Sessions.Count == 0)
+    {
+        <section class="card"><div class="empty"><span class="empty__icon">@Ui.Icon("calendar")</span><p class="empty__title">No lessons on this date</p>
+            <p class="empty__text">@(f.HasClasses ? $"The timetable has no lessons for the {f.Name}'s classes on {Model.Date.ToString("dddd d MMMM", c)}." : $"No classes are assigned to the {f.Name}'s Matrons in Floor Management.")</p></div></section>
+    }
+
+    @if (Model.DayEnded is { } day)
+    {
+        @* Every scheduled session of the date has ended: the school day is over. The page stays on this date (it never moves on to
+           the next day); the final session is reviewed below as ended, and earlier sessions through Previous session. *@
+        var missedText = day.ChecksMissed == 0 ? "No checks were missed." : $"{Ui.Plural(day.ChecksMissed, "check was", "checks were")} not recorded during the lesson.";
+        <section class="card fmw-day fmw-day--ended" aria-labelledby="fmw-day-title" data-day-state="ended">
+            <div class="fmw-day__head">
+                <span class="fmw-day__icon" aria-hidden="true">@Ui.Icon("moon")</span>
+                <div class="fmw-day__text">
+                    <p class="fmw-day__status">School day ended</p>
+                    <h2 class="fmw-day__title" id="fmw-day-title">School hours ended</h2>
+                    <p class="fmw-day__date">@Model.Date.ToString("dddd, d MMMM yyyy", c)</p>
+                    <p class="fmw-day__hours num">School hours: @ScheduleRules.TimesAmPm(day.Start, day.End)</p>
+                    <p class="fmw-day__message">@(day.IsToday ? "The school day has ended. All scheduled sessions for today are finished." : "This school day has ended. All its scheduled sessions are finished.")</p>
+                </div>
+            </div>
+            <ul class="fmw-day__figures" aria-label="The day's monitoring">
+                <li><span class="fmw-session__fig num">@day.Sessions</span><span>scheduled sessions</span></li>
+                <li><span class="fmw-session__fig num">@day.Classes</span><span>@(day.Classes == 1 ? "class" : "classes") with lessons · @Ui.Plural(day.Lessons, "lesson", "lessons")</span></li>
+                <li class="fmw-day__fig--done"><span class="fmw-session__fig num">@day.ChecksCompleted<span class="fmw-session__of"> / @day.ChecksRequired</span></span><span>checks completed</span></li>
+                <li class="@(day.ChecksMissed > 0 ? "fmw-day__fig--missed" : "")"><span class="fmw-session__fig num">@day.ChecksMissed</span><span>missed checks</span></li>
+                <li class="@(day.LessonsOutstanding > 0 ? "fmw-day__fig--missed" : "")"><span class="fmw-session__fig num">@day.LessonsOutstanding</span><span>@(day.LessonsOutstanding == 1 ? "lesson" : "lessons") with missed checks</span></li>
+                <li><span class="fmw-session__fig num">@day.ExitStudents</span><span>@(day.ExitStudents == 1 ? "student" : "students") left classrooms · @Ui.Plural(day.ExitEvents, "exit", "exits")</span></li>
+                @if (day.LessonsCancelled > 0) { <li><span class="fmw-session__fig num">@day.LessonsCancelled</span><span>cancelled @(day.LessonsCancelled == 1 ? "lesson" : "lessons")</span></li> }
+            </ul>
+            <p class="fmw-day__foot">@missedText Completed checks are kept exactly as saved; nothing is completed automatically.
+                Review each session below (Previous session) or open the <a href="@FloorMonitoringController.Href/@f.Id/history?from=@date&amp;to=@date">monitoring history</a>.</p>
+        </section>
+    }
+    else if (Model.IsToday && Model.IsSchoolDay && Model.DayStart is { } opens && Model.Now < opens)
+    {
+        <section class="card fmw-day fmw-day--before" aria-labelledby="fmw-day-title" data-day-state="before">
+            <div class="fmw-day__head">
+                <span class="fmw-day__icon" aria-hidden="true">@Ui.Icon("sun")</span>
+                <div class="fmw-day__text">
+                    <p class="fmw-day__status">Upcoming</p>
+                    <h2 class="fmw-day__title" id="fmw-day-title">School day not started</h2>
+                    <p class="fmw-day__date">@Model.Date.ToString("dddd, d MMMM yyyy", c)</p>
+                    <p class="fmw-day__hours num">School hours: @ScheduleRules.TimesAmPm(opens, Model.DayEnd)</p>
+                    <p class="fmw-day__message">The first session starts at @ScheduleRules.TimeAmPm(opens). Checks become due once lessons begin.</p>
+                </div>
+            </div>
+        </section>
+    }
+
+    @if (s is not null)
+    {
+        var timing = Model.Timing;
+        var isCurrent = Model.CurrentNumber == s.Number;
+        var word = timing switch
+        {
+            SessionTiming.Running => "Current session · active",
+            SessionTiming.Upcoming => isCurrent ? "Next session · upcoming" : "Upcoming session",
+            SessionTiming.Ended => isCurrent ? "Final session of the day · ended" : "Earlier session · ended",
+            _ => Model.Date < Model.Today ? $"Session on {Model.Date.ToString("ddd d MMM yyyy", c)}" : $"Planned session · {Model.Date.ToString("ddd d MMM yyyy", c)}",
+        };
+        var withLesson = Model.Rows.Where(r => r.HasLesson && r.CancelReason is null).ToList();
+        var cells = withLesson.SelectMany(r => r.Checks).ToList();
+        var done = cells.Count(x => x.State == CheckState.Completed);
+        var required = cells.Count(x => x.State is CheckState.Completed or CheckState.Due or CheckState.Overdue or CheckState.Missed);
+        var missed = cells.Count(x => x.State == CheckState.Missed);
+        var students = Model.Rows.Sum(r => r.Exits.Students);
+        var index = Model.Sessions.ToList().FindIndex(x => x.Number == s.Number) + 1;
+
+        <section class="card fmw-session fmw-session--@timing.ToString().ToLowerInvariant()" aria-labelledby="fmw-session-title">
+            <div class="fmw-session__main">
+                <div class="fmw-session__when">
+                    <p class="fmw-session__status">
+                        @if (timing == SessionTiming.Running) { <span class="fmw-pulse" aria-hidden="true"></span> }
+                        @word
+                    </p>
+                    <h2 class="fmw-session__title" id="fmw-session-title">@s.Label.ToUpperInvariant()</h2>
+                    <p class="fmw-session__times num">@(s.IsTimed ? ScheduleRules.TimesAmPm(s.Start, s.End) : "Time not set")</p>
+                    @if (!s.UniformTimes) { <p class="fmw-session__vary">@Ui.Icon("info", "icon--sm")Lesson times differ between classes in this session (breaks); each class shows its own time.</p> }
+                </div>
+                <ul class="fmw-session__figures" aria-label="Session figures">
+                    @if (timing == SessionTiming.Running && s.End is { } end)
+                    {
+                        <li><span class="fmw-session__fig num">@(Model.Now < end ? Minutes((int)Math.Ceiling((end - Model.Now).TotalMinutes)) : "Ended")</span><span>@(Model.Now < end ? "remaining" : $"at {ScheduleRules.TimeAmPm(end)} · last checks still open")</span></li>
+                    }
+                    else if (timing == SessionTiming.Upcoming && s.Start is { } st)
+                    {
+                        <li><span class="fmw-session__fig num">@Minutes((int)Math.Ceiling((st - Model.Now).TotalMinutes))</span><span>until it starts</span></li>
+                    }
+                    <li><span class="fmw-session__fig num">@withLesson.Count<span class="fmw-session__of"> / @Model.Rows.Count</span></span><span>classes with a lesson</span></li>
+                    <li><span class="fmw-session__fig num">@done<span class="fmw-session__of"> / @required</span></span><span>@(timing is SessionTiming.Ended or SessionTiming.OtherDay ? "checks completed" : "checks done / due so far")</span></li>
+                    @if (missed > 0) { <li class="fmw-day__fig--missed"><span class="fmw-session__fig num">@missed</span><span>missed @(missed == 1 ? "check" : "checks")</span></li> }
+                    <li><span class="fmw-session__fig num">@students</span><span>@(students == 1 ? "student left the classroom" : "students left the classroom")</span></li>
+                </ul>
+            </div>
+            <nav class="fmw-session__nav" aria-label="Sessions">
+                @if (Model.Previous is { } prev)
+                {
+                    <a class="btn btn--secondary btn--sm" href="@FloorMonitoringController.FloorHref(f.Id, dateParam, prev)">@Ui.Icon("chevron-left", "icon--sm")Previous session</a>
+                }
+                else { <span class="btn btn--secondary btn--sm is-disabled" aria-disabled="true">@Ui.Icon("chevron-left", "icon--sm")Previous session</span> }
+                @if (Model.IsToday)
+                {
+                    <a class="btn @(Model.Live ? "btn--primary" : "btn--secondary") btn--sm" href="@FloorMonitoringController.FloorHref(f.Id)" aria-current="@(Model.Live ? "true" : null)">@Ui.Icon("clock", "icon--sm")Current session</a>
+                }
+                @if (Model.Next is { } next)
+                {
+                    <a class="btn btn--secondary btn--sm" href="@FloorMonitoringController.FloorHref(f.Id, dateParam, next)">Next session@(Ui.Icon("chevron-right", "icon--sm"))</a>
+                }
+                else { <span class="btn btn--secondary btn--sm is-disabled" aria-disabled="true">Next session@(Ui.Icon("chevron-right", "icon--sm"))</span> }
+                <span class="fmw-session__pos">@(index > 0 ? $"{index} of {Model.Sessions.Count} sessions that day" : "")</span>
+                <span class="fmw-session__mode">
+                    @if (Model.Live && Model.DayEnded is not null) { @Ui.Icon("eye", "icon--sm")<span>School hours are over: this page stays on today's records.</span> }
+                    else if (Model.Live) { @Ui.Icon("refresh", "icon--sm")<span>Follows the clock: the next session replaces this one by itself.</span> }
+                    else if (Model.IsToday) { @Ui.Icon("eye", "icon--sm")<span>Reviewing a chosen session. <a href="@FloorMonitoringController.FloorHref(f.Id)">Return to the current session</a>.</span> }
+                    else { @Ui.Icon("eye", "icon--sm")<span>Reviewing @Model.Date.ToString("d MMM yyyy", c): records are shown as saved.</span> }
+                </span>
+            </nav>
+        </section>
+
+        <section class="card fmw-classes" aria-label="@f.Name classes in @s.Label">
+            <div class="fmw-grid-head" aria-hidden="true">
+                <span>Classroom &amp; lesson</span>
+                @for (var n = 1; n <= LessonChecks.Count; n++) { <span>@LessonChecks.Name(n) <span class="fmw-grid-head__off">+@LessonChecks.Offset(n) min</span></span> }
+                <span>Student exits</span>
+            </div>
+            <ol class="fmw-rows" role="list">
+                @foreach (var r in Model.Rows)
+                {
+                    var q = $"classId={r.ClassId}&date={date}&session={s.Number}";
+                    <li class="fmw-row@(r.HasLesson ? "" : " fmw-row--nolesson")@(r.CancelReason is not null ? " fmw-row--cancelled" : "")" data-class="@r.ClassName">
+                        <div class="fmw-row__class">
+                            <span class="fmw-row__name">@r.ClassName</span>
+                            @if (r.HasLesson)
+                            {
+                                <span class="fmw-row__subject" dir="auto">@r.Subject</span>
+                                <span class="fmw-row__teacher" dir="auto">@Ui.Icon("user", "icon--sm")@(r.Teacher ?? "Teacher not set")@if (r.Substitute is { } sub) { <span class="fmw-row__sub"> · substitute: @sub</span> }</span>
+                                @if (!s.UniformTimes && r.Start is not null) { <span class="fmw-row__time num">@ScheduleRules.TimesAmPm(r.Start, r.End)</span> }
+                                @if (r.CancelReason is { } why) { <span class="badge badge--neutral">Cancelled@(why.Length > 0 ? $": {why}" : "")</span> }
+                                @if (r.MonitoredOn is { } other) { <span class="badge badge--neutral">Monitored on the @other</span> }
+                            }
+                        </div>
+                        @if (!r.HasLesson)
+                        {
+                            <p class="fmw-row__none">No lesson in @s.Label: nothing to check.</p>
+                        }
+                        else
+                        {
+                            @foreach (var x in r.Checks)
+                            {
+                                var label = LessonChecks.Label(x.State) + (x.State == CheckState.Completed && x.Issues > 0 ? $" · {Ui.Plural(x.Issues, "issue", "issues")}" : "") + (x.Edited ? " · edited" : "");
+                                var title = x.State == CheckState.Completed
+                                    ? $"{LessonChecks.Name(x.Number)} completed{(x.By is null ? "" : $" by {x.By}")}{(x.SubmittedAt is { } at ? $" at {SchoolTime.Current.ToLocal(at):h:mm tt}" : "")}"
+                                    : x.Reason ?? $"{LessonChecks.Name(x.Number)} · {LessonChecks.Purpose(x.Number)}";
+                                var cls = $"fmw-check fmw-check--{Status(x.State)}{(x.State == CheckState.Completed && x.Issues > 0 ? " has-issues" : "")}";
+                                if (x.CanOpen)
+                                {
+                                    <a class="@cls" href="@FloorMonitoringController.Href/@f.Id/check?@q&amp;check=@x.Number" data-modal title="@title" aria-label="@LessonChecks.Name(x.Number) of @r.ClassName: @label">
+                                        <span class="fmw-check__name">@LessonChecks.Short(x.Number)</span>
+                                        <span class="fmw-check__state">@if (x.State == CheckState.Completed) { @Ui.Icon("check", "icon--sm") }@label</span>
+                                        @if (x.Due is { } due) { <span class="fmw-check__time num">@FloorAuditLabels.Time(due)</span> }
+                                    </a>
+                                }
+                                else
+                                {
+                                    <span class="@cls" title="@title" aria-label="@LessonChecks.Name(x.Number) of @r.ClassName: @label">
+                                        <span class="fmw-check__name">@LessonChecks.Short(x.Number)</span>
+                                        <span class="fmw-check__state">@label</span>
+                                        @if (x.Due is { } due && x.State != CheckState.NotApplicable) { <span class="fmw-check__time num">@FloorAuditLabels.Time(due)</span> }
+                                    </span>
+                                }
+                            }
+                            <a class="fmw-exits@(r.Exits.Events > 0 ? " has-exits" : "")" href="@FloorMonitoringController.Href/@f.Id/exits?@q" data-modal
+                               title="@(r.ExitNote ?? "Record students leaving the classroom during this lesson")" aria-label="Student exits of @r.ClassName">
+                                <span class="fmw-exits__count num">@(r.Exits.Events == 0 ? "No exits" : Ui.Plural(r.Exits.Students, "student", "students"))</span>
+                                @if (r.Exits.Events > 0)
+                                {
+                                    <span class="fmw-exits__where">@string.Join(" · ", r.Exits.Breakdown.Select(b => $"{b.Destination} {b.Students}"))</span>
+                                }
+                                <span class="fmw-exits__action">@(r.CanRecordExit ? "Record exit" : "View")@(Ui.Icon("chevron-right", "icon--sm"))</span>
+                            </a>
+                        }
+                    </li>
+                }
+            </ol>
+        </section>
+    }
+</div>

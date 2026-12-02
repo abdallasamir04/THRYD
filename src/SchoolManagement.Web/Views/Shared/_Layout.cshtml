@@ -255,6 +255,11 @@
             </header>
 
             <main class="workspace" id="content" tabindex="-1">
+                @if (Context.RequestServices.GetService<TimeProvider>() is SchoolManagement.Web.Common.FileDemoClock)
+                {
+                    @* Test-only (Demo:ClockFile): marks every page of a demonstration on an isolated database. *@
+                    <p class="notice notice--warning demo-banner" role="status">@Ui.Icon("alert-triangle")<span><strong>Demo environment</strong> · simulated school clock · @(Context.RequestServices.GetRequiredService<IConfiguration>()[SchoolManagement.Web.Common.FileDemoClock.LabelKey] ?? "isolated test database") · not real school data</span></p>
+                }
                 @RenderBody()
             </main>
 

@@ -2,7 +2,8 @@
 @using SchoolManagement.Web.Services.Timetables
 @*
     Academics → Timetables: every timetable of the school in one place. Categories come from the registered
-    ITimetableSource types; the filters shown depend on the category. Download one timetable, the ticked ones,
+    ITimetableSource types and are chosen on their own page (Timetable Categories → Categories.cshtml, which opens
+    /timetables?category=…); the filters shown here depend on the category. Download one timetable, the ticked ones,
     a whole category, a department's schedules or the entire school (several PDFs → one ZIP with folders).
     Create Table (a dialog) gives a class without a timetable its own empty one.
 *@
@@ -12,7 +13,6 @@
     var m = Model;
     var r = m.Request;
     var s = m.Source;
-    string[] tones = ["violet", "blue", "teal", "green", "amber", "rose", "indigo", "cyan"];
     var docs = m.Items.Count * r.Weeks.Count;
     var weekly = r.Weeks.Count > 1 ? $" × {r.Weeks.Count} weeks" : "";
 }
@@ -28,24 +28,9 @@
         <a class="btn btn--secondary" href="/timetables/upload">@Ui.Icon("upload")Upload Timetable</a>
         <a class="btn btn--primary" href="@m.Query("/timetables/download-all", ("category", "all"), ("departmentId", null), ("subject", null), ("teacherId", null), ("classId", null))"
            data-preparing="Preparing every timetable of the school as one ZIP — the download starts when it is ready.">@Ui.Icon("download")Download entire school (ZIP)</a>
+        <a class="btn btn--secondary" href="@m.Query("/timetables/categories")">@Ui.Icon("grid")Timetable Categories</a>
     </div>
 </div>
-
-<nav class="hub hub--compact tt-cats" aria-label="Timetable categories">
-    @for (var i = 0; i < m.Sources.Count; i++)
-    {
-        var src = m.Sources[i];
-        var n = m.Counts.GetValueOrDefault(src.Key);
-        <a class="hub-card hub-card--@tones[i % tones.Length]" href="@m.Query("/timetables", ("category", src.Key), ("departmentId", src.Filters.HasFlag(TimetableFilters.Department) ? r.DepartmentId : null), ("subject", null), ("teacherId", null), ("classId", null))"
-           aria-current="@(src.Key == s.Key ? "page" : null)">
-            <span class="hub-card__icon" aria-hidden="true">@Ui.Icon(src.Icon)</span>
-            <span class="hub-card__body">
-                <span class="hub-card__title">@src.Title</span>
-                <span class="hub-card__meta">@Ui.Plural(n, "timetable", "timetables")</span>
-            </span>
-        </a>
-    }
-</nav>
 
 <form class="card tt-filters" method="get" action="/timetables" aria-label="Choose timetables">
     <input type="hidden" name="category" value="@s.Key" />

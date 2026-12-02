@@ -101,6 +101,7 @@ public partial class SchoolDbContext(DbContextOptions<SchoolDbContext> options) 
         ConfigureOrgStructure(b);
         ConfigureTeachingRoster(b);
         ConfigureFloorManagement(b);
+        ConfigureFloorMonitoring(b);
         ConfigurePtc(b);
         ConfigurePtcFeedback(b);
 

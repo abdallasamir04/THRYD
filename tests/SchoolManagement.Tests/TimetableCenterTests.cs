@@ -60,14 +60,19 @@ public class TimetableCenterTests(DbFixture fx)
 
     private static string Squash(string s) => Regex.Replace(s, @"\s+", "");
 
+    /// <summary>Drops the academic year from links (it depends on the calendar of the test database).</summary>
+    private static string NoYear(string html) => Regex.Replace(html, @"yearId=\d+&", "");
+
     [Fact]
     public async Task Every_existing_timetable_type_is_listed_with_category_dependent_filters()
     {
         var client = fx.Factory.CreateClient();
-        var page = await client.GetStringAsync("/timetables");
+        var page = await client.GetStringAsync("/timetables/categories");
         foreach (var title in new[] { "Class Timetables", "Teacher Timetables", "Subject Timetables", "Department Timetables", "School-wide Timetable", "P.E. Timetable", "Duty Rotas", "Bell Schedule" })
             Assert.Contains($"<span class=\"hub-card__title\">{title}</span>", page);
         Assert.Contains("href=\"/timetables\" aria-current=\"page\"", page[..page.IndexOf("</aside>", StringComparison.Ordinal)]);
+        var main = await client.GetStringAsync("/timetables");
+        Assert.Contains("href=\"/timetables\" aria-current=\"page\"", main[..main.IndexOf("</aside>", StringComparison.Ordinal)]);
 
         // Filters follow the category.
         var teacher = await client.GetStringAsync("/timetables?category=teacher");
@@ -79,6 +84,46 @@ public class TimetableCenterTests(DbFixture fx)
         var bells = await client.GetStringAsync("/timetables?category=bells");
         Assert.DoesNotContain("name=\"departmentId\"", bells);
         Assert.DoesNotContain("name=\"day\"", bells);
+    }
+
+    [Fact]
+    public async Task Categories_have_their_own_page_and_the_main_page_starts_with_the_filters()
+    {
+        var client = fx.Factory.CreateClient();
+
+        // Main page: no category cards; the toolbar ends with Timetable Categories, then the filters, then the results.
+        var main = NoYear(WebUtility.HtmlDecode(await client.GetStringAsync("/timetables?category=class&from=2026-11-29&to=2026-11-29")));
+        Assert.DoesNotContain("hub-card", main);
+        var toolbar = main.IndexOf("<div class=\"page-head__actions\">", StringComparison.Ordinal);
+        var button = main.IndexOf(">Timetable Categories</a>", StringComparison.Ordinal);
+        var filters = main.IndexOf("<form class=\"card tt-filters\"", StringComparison.Ordinal);
+        var results = main.IndexOf("id=\"tt-list-title\"", StringComparison.Ordinal);
+        Assert.True(toolbar > 0 && toolbar < button && button < filters && filters < results);
+        Assert.True(main.IndexOf("Download entire school (ZIP)", StringComparison.Ordinal) < button);
+        Assert.DoesNotContain("<nav", main[main.IndexOf("</header>", StringComparison.Ordinal)..filters]);
+        Assert.Contains("href=\"/timetables/categories?category=class&from=2026-11-29&to=2026-11-29\"", main);
+
+        // Categories page: all eight cards, each opening its category with the dates kept; Back returns to the selection.
+        var page = NoYear(WebUtility.HtmlDecode(await client.GetStringAsync("/timetables/categories?category=class&from=2026-11-29&to=2026-11-29")));
+        Assert.Contains("<h1 class=\"page-title\">Timetable Categories</h1>", page);
+        Assert.Contains("href=\"/timetables?category=class&from=2026-11-29&to=2026-11-29\">", page); // Back to Timetables
+        Assert.Contains("data-back-fixed", page);
+        var cards = Regex.Matches(page, "<a class=\"hub-card hub-card--\\w+\" href=\"(?<href>[^\"]+)\"");
+        Assert.Equal(
+            new[] { "class", "teacher", "subject", "department", "school", "pe", "duty", "bells" }.Select(k => $"/timetables?category={k}&from=2026-11-29&to=2026-11-29").Order(),
+            cards.Select(c => c.Groups["href"].Value).Order());
+        var nav = page[page.IndexOf("<nav class=\"hub tt-cats\"", StringComparison.Ordinal)..];
+        Assert.Single(Regex.Matches(nav[..nav.IndexOf("</nav>", StringComparison.Ordinal)], "aria-current=\"page\"")); // the open category
+
+        // Every card opens its category on the main page.
+        foreach (Match c in cards)
+        {
+            var response = await client.GetAsync(c.Groups["href"].Value);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var opened = await response.Content.ReadAsStringAsync();
+            var key = Regex.Match(c.Groups["href"].Value, "category=([^&]+)").Groups[1].Value;
+            Assert.Contains($"<input type=\"hidden\" name=\"category\" value=\"{key}\" />", opened);
+        }
     }
 
     [Fact]

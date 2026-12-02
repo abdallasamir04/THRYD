@@ -23,12 +23,17 @@ public sealed class CreateTableViewModel
     public static string TimetableHref(int classId) => $"/timetable/classes/{classId}";
 }
 
-/// <summary>Academics → Timetables: the categories, the current selection and its timetables.</summary>
+/// <summary>
+/// Academics → Timetables: the categories, the current selection and its timetables. Also the model of the Timetable
+/// Categories page (<c>/timetables/categories</c>), which fills <see cref="Counts"/> and leaves the items empty.
+/// </summary>
 public sealed class TimetableCenterViewModel
 {
     public required IReadOnlyList<ITimetableSource> Sources { get; init; }
     public required ITimetableSource Source { get; init; }
-    public required IReadOnlyDictionary<string, int> Counts { get; init; }
+
+    /// <summary>Timetables per category key (the Timetable Categories page only).</summary>
+    public IReadOnlyDictionary<string, int> Counts { get; init; } = new Dictionary<string, int>();
     public required TimetableRequest Request { get; init; }
     public required IReadOnlyList<TimetableItem> Items { get; init; }
     public required TimetableFilterOptions Options { get; init; }

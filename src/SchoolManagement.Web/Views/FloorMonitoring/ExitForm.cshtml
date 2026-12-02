@@ -1,0 +1,167 @@
+@model SchoolManagement.Web.Services.FloorManagement.ExitFormModel
+@*
+    Student exits of one class's lesson: every exit recorded so far (each its own record), the totals and the destination
+    breakdown, and — during the lesson's day, once it has started — a form to add another: how many students, where (Doctor /
+    Clinic, Toilet, or another destination typed in; destinations typed before are suggested), when, notes. Separate from
+    attendance: nobody is marked absent. Each saved exit can be edited or cancelled by those allowed (kept, struck through, not
+    counted, with who / when / why); EditId shows the form for one saved exit. The audit trail is listed below.
+*@
+@using SchoolManagement.Web.Services.FloorManagement
+@{
+    var modal = Context.Request.IsAjax();
+    var editing = Model.EditId is not null;
+    var heading = (editing ? "Edit exit · " : "Student exits · ") + Model.ClassName;
+    var action = editing ? $"/floor-management/workflow/{Model.FloorId}/exits/{Model.EditId}/edit" : $"/floor-management/workflow/{Model.FloorId}/exits";
+    var local = SchoolTime.Current;
+    if (modal) { Layout = null; } else { ViewData["Title"] = heading; ViewData["Nav"] = "FloorAudit"; }
+    var back = SchoolManagement.Web.Controllers.FloorMonitoringController.FloorHref(Model.FloorId);
+    var reopen = $"/floor-management/workflow/{Model.FloorId}/exits?classId={{ClassId}}&date={{Date}}&session={{Session}}";
+    var c = System.Globalization.CultureInfo.InvariantCulture;
+}
+<div class="@(modal ? "modal__content" : "card form-page") fmw-modal" data-modal-wide>
+    <form action="@action" method="post" data-ajax-form="@(modal ? "" : null)" data-loading autocomplete="off" style="display:contents" data-fmw-form>
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="ClassId" value="@Model.ClassId" />
+        <input type="hidden" name="Date" value="@Model.Date" />
+        <input type="hidden" name="Session" value="@Model.Session" />
+        @if (editing) { <input type="hidden" name="EditId" value="@Model.EditId" /> }
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon("swap", "icon--lg")</span>
+            <div>
+                <h2 class="modal__title">@heading</h2>
+                <p class="modal__sub">@Model.Subject · Session @Model.Session · lesson @ScheduleRules.TimesAmPm(Model.Start, Model.End). Students who leave are not marked absent.</p>
+            </div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body form-grid">
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+
+            <section class="field--full fmw-exitlog" aria-label="Exits recorded in this lesson">
+                <ul class="fmw-exitlog__totals" aria-label="Totals">
+                    <li><span class="num">@Model.Summary.Events</span> @(Model.Summary.Events == 1 ? "exit recorded" : "exits recorded")</li>
+                    <li><span class="num">@Model.Summary.Students</span> @(Model.Summary.Students == 1 ? "student left" : "students left")</li>
+                    @foreach (var (dest, n) in Model.Summary.Breakdown)
+                    {
+                        <li class="fmw-exitlog__dest"><span dir="auto">@dest</span> <span class="num">@n</span></li>
+                    }
+                </ul>
+                @if (Model.Exits.Count == 0)
+                {
+                    <p class="muted fmw-exitlog__empty">No students have left the classroom in this lesson.</p>
+                }
+                else
+                {
+                    <div class="table-wrap">
+                        <table class="table table--compact table--stack fmw-exittable">
+                            <thead><tr><th scope="col">Time</th><th scope="col">Students</th><th scope="col">Destination</th><th scope="col">Notes</th><th scope="col">Recorded by</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+                            <tbody>
+                                @foreach (var e in Model.Exits)
+                                {
+                                    <tr class="@(e.Voided ? "fmw-voided" : "")@(e.Id == Model.EditId ? " is-editing" : "")">
+                                        <td class="num" data-label="Time">@FloorAuditLabels.Time(e.Time)</td>
+                                        <td class="num" data-label="Students">@e.Students</td>
+                                        <td dir="auto" data-label="Destination">@e.DestinationName</td>
+                                        <td dir="auto" data-label="Notes">@(e.Notes ?? "—")
+                                            @if (e.Voided) { <span class="fmw-voided__note">Cancelled by @(e.VoidedBy ?? "—")@(e.VoidedAt is { } va ? $" at {local.ToLocal(va).ToString("h:mm tt", c)}" : "")@(e.VoidReason is { } vr ? $": {vr}" : "")</span> }
+                                            else if (e.Edits > 0) { <span class="fmw-edited">Edited@(e.UpdatedBy is { } ub ? $" by {ub}" : "")</span> }
+                                        </td>
+                                        <td data-label="Recorded by">@(e.By ?? "—")</td>
+                                        <td class="fmw-row-actions col-actions">
+                                            @if (e.CanChange && e.Id != Model.EditId)
+                                            {
+                                                <a class="icon-btn icon-btn--primary" href="/floor-management/workflow/@Model.FloorId/exits/@e.Id/edit" data-modal title="Edit this exit" aria-label="Edit the exit at @FloorAuditLabels.Time(e.Time)">@Ui.Icon("pencil", "icon--sm")</a>
+                                                <a class="icon-btn icon-btn--danger fmw-danger" href="/floor-management/workflow/@Model.FloorId/exits/@e.Id/cancel" data-modal title="Cancel this exit" aria-label="Cancel the exit at @FloorAuditLabels.Time(e.Time)">@Ui.Icon("x", "icon--sm")</a>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+
+            @if (Model.CanAdd)
+            {
+                <h3 class="fmw-subhead field--full">@(editing ? "Edit this exit" : "Add an exit")</h3>
+                <div class="field">
+                    <label class="label" for="StudentCount">Number of students <span class="req">*</span></label>
+                    <input class="input" type="number" id="StudentCount" name="StudentCount" min="1" max="@FloorLessonExit.MaxStudents" step="1" value="@(Model.StudentCount ?? 1)" required inputmode="numeric" />
+                    @Html.ValidationMessage("StudentCount", new { @class = "field-validation-error" })
+                </div>
+                <div class="field">
+                    <label class="label" for="ExitTime">Exit time <span class="req">*</span></label>
+                    <input class="input" type="time" id="ExitTime" name="ExitTime" value="@Model.ExitTime" required />
+                    <span class="hint">During the lesson, @ScheduleRules.TimesAmPm(Model.Start, Model.End).</span>
+                    @Html.ValidationMessage("ExitTime", new { @class = "field-validation-error" })
+                </div>
+                <fieldset class="field field--full fmw-q">
+                    <legend class="label">Destination <span class="req">*</span></legend>
+                    <div class="seg-toggle fmw-choice">
+                        <label><input type="radio" name="Destination" value="Clinic" checked="@(Model.Destination == LessonExitDestination.Clinic)" required /><span>Doctor / Clinic</span></label>
+                        <label><input type="radio" name="Destination" value="Toilet" checked="@(Model.Destination == LessonExitDestination.Toilet)" /><span>Toilet</span></label>
+                        <label><input type="radio" name="Destination" value="Other" checked="@(Model.Destination == LessonExitDestination.Other)" /><span>Other</span></label>
+                    </div>
+                    @Html.ValidationMessage("Destination", new { @class = "field-validation-error" })
+                </fieldset>
+                <div class="field field--full fmw-followup" data-show-when="Destination=Other" hidden="@(Model.Destination != LessonExitDestination.Other)">
+                    <label class="label" for="CustomDestination">Where did they go? <span class="req">*</span></label>
+                    <input class="input" id="CustomDestination" name="CustomDestination" value="@Model.CustomDestination" maxlength="@FloorLessonExit.DestinationMaxLength"
+                           list="fmw-destinations" placeholder="e.g. Library, Administration, Bus" />
+                    <datalist id="fmw-destinations">@foreach (var d in Model.Suggestions) { <option value="@d"></option> }</datalist>
+                    @if (Model.Suggestions.Count > 0) { <span class="hint">Destinations used before are suggested as you type.</span> }
+                    @Html.ValidationMessage("CustomDestination", new { @class = "field-validation-error" })
+                </div>
+                <div class="field field--full">
+                    <label class="label" for="ExitNotes">Notes <span class="hint-inline">(optional)</span></label>
+                    <textarea class="textarea" id="ExitNotes" name="Notes" rows="2" maxlength="@FloorLessonExit.NotesMaxLength">@Model.Notes</textarea>
+                    @Html.ValidationMessage("Notes", new { @class = "field-validation-error" })
+                </div>
+                @if (editing)
+                {
+                    <div class="field field--full">
+                        <label class="label" for="ChangeReason">Reason for the change <span class="hint-inline">(optional, kept in the history)</span></label>
+                        <input class="input" id="ChangeReason" name="ChangeReason" value="@Model.ChangeReason" maxlength="@FloorLessonChange.ReasonMaxLength" />
+                        @Html.ValidationMessage("ChangeReason", new { @class = "field-validation-error" })
+                    </div>
+                }
+            }
+            else if (Model.CannotAddReason is { } why)
+            {
+                <p class="notice notice--info field--full">@Ui.Icon("info")<span>@why</span></p>
+            }
+            @if (Model.History.Count > 0)
+            {
+                <section class="fmw-history-log field--full" aria-label="History of these exits">
+                    <h3 class="fmw-subhead">Edits and cancellations</h3>
+                    <ol class="fmw-log">
+                        @foreach (var h in Model.History)
+                        {
+                            <li class="fmw-log__item fmw-log__item--@h.What.Split(' ')[0].ToLowerInvariant()">
+                                <span class="fmw-log__what">@h.What</span>
+                                <span class="fmw-log__meta">@(h.By ?? "—") · @local.ToLocal(h.At).ToString("d MMM, h:mm tt", c)</span>
+                                @if (h.Reason is { Length: > 0 }) { <span class="fmw-log__reason" dir="auto">Reason: @h.Reason</span> }
+                                @if (h.Details is { Length: > 0 }) { <span class="fmw-log__details" dir="auto">@h.Details</span> }
+                            </li>
+                        }
+                    </ol>
+                </section>
+            }
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>@(Model.CanAdd ? "Cancel" : "Close")</button> } else { <a class="btn btn--secondary" href="@back">Back to the floor</a> }
+            @if (Model.CanAdd)
+            {
+                @if (editing)
+                {
+                    <button class="btn btn--primary" type="submit" data-reopen="@(modal ? reopen : null)">@Ui.Icon("check")Save changes</button>
+                }
+                else
+                {
+                    @if (modal) { <button class="btn btn--secondary" type="submit" data-reopen="@reopen">@Ui.Icon("plus")Save &amp; add another</button> }
+                    <button class="btn btn--primary" type="submit">@Ui.Icon("check")Save exit</button>
+                }
+            }
+        </div>
+    </form>
+</div>
