@@ -84,8 +84,18 @@ public class BelongingsRecord : IAuditable
     public ICollection<AcademicMaterialRecord> Materials { get; set; } = new List<AcademicMaterialRecord>();
 }
 
+/// <summary>Homework of one student for one lesson. Nothing recorded (null) means Delivered on time, the default.</summary>
+public enum HomeworkStatus
+{
+    OnTime = 1,         // delivered on time (the default; stored as null)
+    Late = 2,           // handed in late: the actual hand-in time is kept
+    NotDelivered = 3,
+}
+
 /// <summary>
-/// Book and Copy Book of one student in one lesson (independent statuses; null = not checked yet).
+/// Book, Copy Book and Homework of one student in one lesson, recorded by exception: every student is compliant by default
+/// (Book and Copy Book Available, Homework delivered on time), and a row exists only once a teacher records something for
+/// the student. The three statuses are independent; null = the default.
 /// Lesson-based rows (<see cref="TimetableAssignmentId"/> set) are one per student, date and lesson, and keep a
 /// snapshot of the lesson as it was (period, times, teacher), so later timetable edits never rewrite history.
 /// Rows recorded before lesson-based checks have no lesson: one per student, date and subject.
@@ -104,6 +114,13 @@ public class AcademicMaterialRecord
     public string Subject { get; set; } = "";
     public ItemStatus? Book { get; set; }
     public ItemStatus? CopyBook { get; set; }
+
+    /// <summary>Null = delivered on time (the default). Only Late and Not delivered are stored.</summary>
+    public HomeworkStatus? Homework { get; set; }
+    /// <summary>When a Late homework was actually handed in (school-local wall time, Africa/Cairo). Only for Late.</summary>
+    public DateTime? HomeworkSubmittedAt { get; set; }
+    /// <summary>Optional note on a Late or Not delivered homework.</summary>
+    public string? HomeworkNote { get; set; }
 
     /// <summary>The timetable lesson the check belongs to (null for day-based rows recorded before lesson-based checks).</summary>
     public int? TimetableAssignmentId { get; set; }

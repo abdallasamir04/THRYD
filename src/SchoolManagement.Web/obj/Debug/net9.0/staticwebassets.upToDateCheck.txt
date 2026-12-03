@@ -1,3 +1,4 @@
+wwwroot\css\academic-belongings.css
 wwwroot\css\app.css
 wwwroot\css\belongings.css
 wwwroot\css\floor-audit.css
@@ -94,7 +95,7 @@ E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\fonts\OFL-NotoSansArabi
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\lib\jquery-validation\dist\jquery.validate.min.js
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\js\incidents.js
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\lib\jquery\dist\jquery.min.js
-E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\lib\jquery\dist\jquery.slim.min.map
+E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\js\school-clock.js
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\js\timetables.js
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\js\org-structure.js
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\floor-audit.css
@@ -102,7 +103,7 @@ E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\lib\jquery-validation\d
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\lib\jquery\dist\jquery.slim.min.js
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\js\tasks.js
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\belongings.css
-E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\js\school-clock.js
+E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\lib\jquery\dist\jquery.slim.min.map
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\student-profile.css
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\lib\jquery\dist\jquery.slim.js
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\ptc-portal.css
@@ -112,3 +113,4 @@ E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\js\ptc.js
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\js\ptc-live.js
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\floor-monitoring.css
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\js\floor-monitoring.js
+E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\academic-belongings.css

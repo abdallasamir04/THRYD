@@ -392,6 +392,12 @@ public sealed class SchoolCalendarService(SchoolDbContext db) : ISchoolCalendarS
                 .Select(x => x.Name).FirstOrDefaultAsync(ct);
             if (overlap is not null) return ServiceResult.Fail("CalendarStartDate", $"These school calendar dates overlap {overlap}.");
         }
+        // Saved Belongings records belong to the quarter by these dates (or its 8 weeks without them): they must stay inside.
+        var range = QuarterCalendar.RecordRange(start, end, q.StartDate, q.EndDate);
+        var (from, to) = range ?? (DateOnly.MaxValue, DateOnly.MinValue); // no dates at all: every record is outside
+        var outside = await db.BelongingsRecords.CountAsync(r => r.AcademicQuarterId == quarterId && (r.Date < from || r.Date > to), ct);
+        if (outside > 0)
+            return ServiceResult.Fail("CalendarStartDate", $"{outside} saved Belongings record(s) of this quarter fall outside these dates. Keep the dates around them.");
         (q.CalendarStartDate, q.CalendarEndDate) = (start, end);
         await db.SaveChangesAsync(ct);
         return result;

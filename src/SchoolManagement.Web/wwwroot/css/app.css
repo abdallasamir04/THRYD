@@ -366,6 +366,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px; }
 .page-head__text { display: flex; flex-direction: column; gap: 6px; min-width: 0; max-width: 760px; }
 .page-head__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+/* Actions on their own line under the title and description (e.g. the Students hub's downloads), at every width. */
+.page-head__actions--below { flex-basis: 100%; }
 /* Related header actions kept side by side (e.g. School Leadership: All Tasks + Add Task). */
 .page-head__group { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .eyebrow { color: var(--color-primary-ink); font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }

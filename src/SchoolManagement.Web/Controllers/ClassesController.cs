@@ -219,12 +219,25 @@ public class ClassesController(IClassService classes, IClassTeamService teams, I
     }
 
     /// <summary>
-    /// Classes page → Download Students: one A4 portrait page per class (active and inactive), with its information and
-    /// the numbered list of its enrolled students. Read-only.
+    /// The Student Register both downloads print: every class (Classes pages' order) with the Students list's rows for it —
+    /// the list's own query, fields and order (<see cref="IStudentService.ListAllAsync"/>). Read-only.
+    /// </summary>
+    private static async Task<Services.Pdf.StudentRegister> LoadRegisterAsync(IClassRosterService roster, IStudentService students,
+        ISettingsService settings, CancellationToken ct) =>
+        Services.Pdf.StudentRegisters.From(await roster.LoadAsync(ct),
+            await students.ListAllAsync(Services.Pdf.StudentRegisters.Query(), ct), await settings.GetProfileAsync(ct));
+
+    /// <summary>
+    /// Download Students PDF (Classes page, Students list, Students hub): the Student Register, one A4 landscape page per class
+    /// (active and inactive), each the Students list of that class with its columns and indicators. Read-only.
     /// </summary>
     [HttpGet("/classes/students-report")]
-    public async Task<IActionResult> StudentsReport([FromServices] IClassRosterService roster, [FromServices] ISettingsService settings, CancellationToken ct) =>
-        await PdfFile(Services.Pdf.ClassRosterReports.Students(await roster.LoadAsync(ct), (await settings.GetProfileAsync(ct)).SchoolName), ct);
+    public async Task<IActionResult> StudentsReport([FromServices] IClassRosterService roster, [FromServices] IStudentService students,
+        [FromServices] ISettingsService settings, [FromServices] Services.Pdf.IPdfExportService pdf, CancellationToken ct)
+    {
+        var register = await LoadRegisterAsync(roster, students, settings, ct);
+        return File(await pdf.RenderStudentRegisterAsync(register, ct), "application/pdf", Services.Pdf.StudentRegisters.FileName(register, "pdf"));
+    }
 
     private const string XlsxType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -239,15 +252,23 @@ public class ClassesController(IClassService classes, IClassTeamService teams, I
             Services.Pdf.PdfFileName.From(["Classes Summary", data.YearName]).Replace(".pdf", ".xlsx"));
     }
 
-    /// <summary>Classes page → Download Students Excel: a Class Index and one worksheet per class with its students. Read-only.</summary>
+    /// <summary>Download Students Excel: the Student Register (the PDF's data and design), one worksheet per class. Read-only.</summary>
     [HttpGet("/classes/students-excel")]
-    public async Task<IActionResult> StudentsExcel([FromServices] IClassRosterService roster, [FromServices] ISettingsService settings,
-        [FromServices] Services.Excel.IExcelExportService excel, CancellationToken ct)
+    public async Task<IActionResult> StudentsExcel([FromServices] IClassRosterService roster, [FromServices] IStudentService students,
+        [FromServices] ISettingsService settings, [FromServices] Services.Excel.IExcelExportService excel, [FromServices] IWebHostEnvironment env,
+        CancellationToken ct)
     {
-        var data = await roster.LoadAsync(ct);
-        var profile = await settings.GetProfileAsync(ct);
-        return File(excel.ClassesStudents(data, profile.SchoolName, profile.AcademicYear), XlsxType,
-            Services.Pdf.PdfFileName.From(["Classes and Students Report", data.YearName]).Replace(".pdf", ".xlsx"));
+        var register = await LoadRegisterAsync(roster, students, settings, ct);
+        byte[]? logo = null;
+        var file = env.WebRootFileProvider.GetFileInfo("img/logo-light.png");
+        if (file.Exists)
+        {
+            await using var stream = file.CreateReadStream();
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms, ct);
+            logo = ms.ToArray();
+        }
+        return File(excel.ClassesStudents(register, logo), XlsxType, Services.Pdf.StudentRegisters.FileName(register, "xlsx"));
     }
 
     /// <summary>

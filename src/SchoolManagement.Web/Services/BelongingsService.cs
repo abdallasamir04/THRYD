@@ -76,6 +76,19 @@ public static class QuarterCalendar
 
     public static IReadOnlyList<WeekInfo> Weeks(AcademicQuarter q) => q.StartDate is { } s && q.EndDate is { } e ? Weeks(s, e) : [];
 
+    /// <summary>
+    /// The dates whose Belongings records belong to a quarter: its School Calendar dates (the school's approved quarters,
+    /// back to back through the year) when they are set, otherwise its 8 school weeks. The 8 weeks still number the weeks;
+    /// they decide membership only for a quarter without School Calendar dates. School days and holidays are checked apart.
+    /// </summary>
+    public static (DateOnly Start, DateOnly End)? RecordRange(DateOnly? calendarStart, DateOnly? calendarEnd, DateOnly? start, DateOnly? end) =>
+        calendarStart is { } cs && calendarEnd is { } ce ? (cs, ce) : start is { } s && end is { } e ? (s, e) : null;
+
+    /// <summary>The quarters whose <see cref="RecordRange"/> holds the date, as a query.</summary>
+    public static IQueryable<AcademicQuarter> Holding(this IQueryable<AcademicQuarter> quarters, DateOnly date) =>
+        quarters.Where(x => (x.CalendarStartDate != null && x.CalendarEndDate != null && x.CalendarStartDate <= date && x.CalendarEndDate >= date)
+                            || ((x.CalendarStartDate == null || x.CalendarEndDate == null) && x.StartDate <= date && x.EndDate >= date));
+
     public static IEnumerable<KeyValuePair<string, string>> Validate(DateOnly? start, DateOnly? end)
     {
         if (start is null || end is null) { yield return new("StartDate", "Enter both the start and the end date."); yield break; }
@@ -218,9 +231,13 @@ public sealed class BelongingsService(SchoolDbContext db, ITimetableService time
         if (before is not null || after is not null)
             return ServiceResult.Fail("StartDate", $"Quarter {q.Number} must come {(before is not null ? "after" : "before")} {(before ?? after)!.Name} of the same year.");
 
-        // Saved records must stay inside the quarter.
-        var outside = await db.BelongingsRecords.CountAsync(r => r.AcademicQuarterId == id && (r.Date < start || r.Date > end), ct);
-        if (outside > 0) return ServiceResult.Fail("StartDate", $"{outside} saved record(s) of this quarter fall outside these dates. Keep the dates around them.");
+        // Saved records must stay inside the quarter: these 8 weeks hold them only while the quarter has no School
+        // Calendar dates (QuarterCalendar.RecordRange); otherwise the School Calendar dates do, and they are not changed here.
+        if (q.CalendarStartDate is null || q.CalendarEndDate is null)
+        {
+            var outside = await db.BelongingsRecords.CountAsync(r => r.AcademicQuarterId == id && (r.Date < start || r.Date > end), ct);
+            if (outside > 0) return ServiceResult.Fail("StartDate", $"{outside} saved record(s) of this quarter fall outside these dates. Keep the dates around them.");
+        }
 
         (q.Name, q.StartDate, q.EndDate) = (clean, start, end);
         await db.SaveChangesAsync(ct);

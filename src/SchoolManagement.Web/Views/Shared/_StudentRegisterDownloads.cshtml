@@ -1,0 +1,8 @@
+@*
+    Download Students PDF / Download Students Excel: the Student Register (one page / worksheet per class, every student).
+    The same two buttons on the Classes page, the Students list and the Students hub; all use the same endpoints (ClassesController).
+*@
+<a class="btn btn--secondary btn--download dl-pdf" href="/classes/students-report" download
+   title="Every class and its students as a PDF: one page per class" aria-label="Download Students PDF">@Ui.Icon("file-pdf")<span><span class="dl-verb">Download </span>Students PDF</span></a>
+<a class="btn btn--secondary btn--download dl-xlsx" href="/classes/students-excel" download
+   title="Every class and its students as an Excel workbook (.xlsx): one worksheet per class" aria-label="Download Students Excel">@Ui.Icon("sheet")<span><span class="dl-verb">Download </span>Students Excel</span></a>

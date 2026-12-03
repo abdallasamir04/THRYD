@@ -1,0 +1,39 @@
+@model (string Column, IReadOnlyList<ExceptionStat> Groups)
+@*
+    Academic Belongings per class / subject / teacher / quarter / month / week: the student-lessons that took place, how many
+    were compliant (nothing recorded, the default) and the exceptions of each kind. Counts are added, never averaged.
+*@
+@if (Model.Groups.Count == 0)
+{
+    <div class="empty">@Ui.Icon("inbox")<p>No lessons took place in this period.</p></div>
+}
+else
+{
+    <div class="table-wrap">
+        <table class="table bl-group">
+            <thead>
+                <tr>
+                    <th scope="col">@Model.Column</th><th scope="col" class="num">Student-lessons</th><th scope="col">Compliant</th>
+                    <th scope="col" class="num">With exceptions</th><th scope="col" class="num">Book missing</th><th scope="col" class="num">Copy Book missing</th>
+                    <th scope="col" class="num">Homework late</th><th scope="col" class="num">Not delivered</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var g in Model.Groups)
+                {
+                    var pct = (int)Math.Round(g.CompliantPercent ?? 0);
+                    <tr>
+                        <th scope="row" dir="auto">@g.Label</th>
+                        <td class="num">@g.StudentLessons</td>
+                        <td class="nowrap"><span class="bl-meter" role="img" aria-label="@ExceptionStat.Text(g.CompliantPercent) compliant"><span style="width:@pct%"></span></span><span class="num bl-meter__text">@g.Compliant · @ExceptionStat.Text(g.CompliantPercent)</span></td>
+                        <td class="num">@if (g.WithExceptions > 0) { <strong>@g.WithExceptions</strong> } else { <span class="faint">0</span> }</td>
+                        <td class="num">@g.BookMissing</td>
+                        <td class="num">@g.CopyBookMissing</td>
+                        <td class="num">@g.HomeworkLate</td>
+                        <td class="num">@g.HomeworkNotDelivered</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

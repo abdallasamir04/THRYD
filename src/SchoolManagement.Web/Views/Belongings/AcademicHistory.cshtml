@@ -1,8 +1,9 @@
 @model AcademicHistoryViewModel
 @*
-    Academic Belongings · History & Reports: every class and every recorded lesson, filtered by period, scope, subject,
-    teacher, period and status; readiness by class / subject / teacher / quarter, trends, and every student-lesson record
-    with the lesson as it was recorded (later timetable edits never change it). Downloads use the same filters.
+    Academic Belongings · History & Reports, recorded by exception: every student-lesson that took place counts as compliant
+    unless a teacher recorded a missing Book or Copy Book, or a Late / Not delivered Homework. Compliance and exceptions by class /
+    subject / teacher / quarter / month / week, the students with exceptions, and every recorded row with the lesson as it was
+    recorded (later timetable edits never change it). Downloads use the same filters.
 *@
 @{
     var h = Model.History;
@@ -17,7 +18,7 @@
     <div class="page-head__text">
         <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/students/hub">Students</a></li><li><a href="/belongings">Belongings</a></li><li><a href="/belongings/academic">Academic Belongings</a></li><li><span aria-current="page">History &amp; Reports</span></li></ol>
         <h1 class="page-title">Academic Belongings <span class="faint">· History &amp; Reports</span></h1>
-        <p class="page-sub">Every class and every recorded lesson. Filter by period, scope, subject, teacher or status, open a lesson, or download the report.</p>
+        <p class="page-sub">Every student is compliant unless an exception was recorded. Filter by period, scope, subject, teacher or status, open a lesson, or download the report.</p>
     </div>
     <div class="page-head__actions">
         <a class="btn btn--secondary" href="/belongings/academic/history/excel@(qs)">@Ui.Icon("sheet")Download Excel</a>
@@ -29,32 +30,62 @@
 <partial name="_HistoryFilters" model="(Model.Options, Model.Query, true, h.Scope)" />
 
 <ul class="kpis bl-kpis" aria-label="Summary">
-    <li class="bl-kpi"><span class="bl-kpi__label">Lessons recorded</span><span class="bl-kpi__value num">@h.Lessons</span></li>
-    <li class="bl-kpi"><span class="bl-kpi__label">Student lesson checks</span><span class="bl-kpi__value num">@h.Checks</span></li>
-    <li class="bl-kpi bl-kpi--ok"><span class="bl-kpi__label">Complete</span><span class="bl-kpi__value num">@h.Complete</span></li>
-    <li class="bl-kpi bl-kpi--warn"><span class="bl-kpi__label">Incomplete</span><span class="bl-kpi__value num">@h.Incomplete</span></li>
-    <li class="bl-kpi bl-kpi--bad"><span class="bl-kpi__label">Missing Book</span><span class="bl-kpi__value num">@h.MissingBook</span></li>
-    <li class="bl-kpi bl-kpi--bad"><span class="bl-kpi__label">Missing Copy Book</span><span class="bl-kpi__value num">@h.MissingCopyBook</span></li>
-    <li class="bl-kpi bl-kpi--primary"><span class="bl-kpi__label">Readiness</span><span class="bl-kpi__value num">@ReadinessCounts.Text(h.Readiness.Percent)</span><span class="bl-kpi__note">Available ÷ checked, N/A excluded</span></li>
+    <li class="bl-kpi"><span class="bl-kpi__label">Lessons held</span><span class="bl-kpi__value num">@h.Lessons</span></li>
+    <li class="bl-kpi"><span class="bl-kpi__label">Student-lessons</span><span class="bl-kpi__value num">@h.Totals.StudentLessons</span></li>
+    <li class="bl-kpi bl-kpi--ok"><span class="bl-kpi__label">Compliant</span><span class="bl-kpi__value num">@h.Totals.Compliant</span><span class="bl-kpi__note">@ExceptionStat.Text(h.Totals.CompliantPercent) of student-lessons</span></li>
+    <li class="bl-kpi bl-kpi--warn"><span class="bl-kpi__label">With exceptions</span><span class="bl-kpi__value num">@h.Totals.WithExceptions</span><span class="bl-kpi__note">@Ui.Plural(h.StudentsWithExceptions, "student", "students")</span></li>
+    <li class="bl-kpi bl-kpi--bad"><span class="bl-kpi__label">Book missing</span><span class="bl-kpi__value num">@h.Totals.BookMissing</span></li>
+    <li class="bl-kpi bl-kpi--bad"><span class="bl-kpi__label">Copy Book missing</span><span class="bl-kpi__value num">@h.Totals.CopyBookMissing</span></li>
+    <li class="bl-kpi bl-kpi--warn"><span class="bl-kpi__label">Homework late</span><span class="bl-kpi__value num">@h.Totals.HomeworkLate</span></li>
+    <li class="bl-kpi bl-kpi--bad"><span class="bl-kpi__label">Homework not delivered</span><span class="bl-kpi__value num">@h.Totals.HomeworkNotDelivered</span></li>
 </ul>
+<p class="hint bl-rule">@Ui.Icon("info", "icon--sm")Student-lessons = every timetable lesson held (started, not cancelled) × the students in the class that day. Compliant = nothing recorded, or nothing missing or late. N/A is not an exception. The Book, Copy Book, Homework and status filters narrow the record list only.</p>
 
-<div class="bl-panels">
-    <section class="card" aria-labelledby="by-class"><div class="card__head"><h2 class="card__title" id="by-class">@Ui.Icon("door")Readiness by class</h2></div><partial name="_GroupTable" model='("Class", h.ByClass)' /></section>
-    <section class="card" aria-labelledby="by-subject"><div class="card__head"><h2 class="card__title" id="by-subject">@Ui.Icon("layers")Readiness by subject</h2></div><partial name="_GroupTable" model='("Subject", h.BySubject)' /></section>
-    <section class="card" aria-labelledby="by-teacher"><div class="card__head"><h2 class="card__title" id="by-teacher">@Ui.Icon("users")Readiness by teacher</h2></div><partial name="_GroupTable" model='("Teacher", h.ByTeacher)' /></section>
-    <section class="card" aria-labelledby="by-quarter"><div class="card__head"><h2 class="card__title" id="by-quarter">@Ui.Icon("calendar")Quarterly readiness</h2></div><partial name="_GroupTable" model='("Quarter", h.ByQuarter)' /></section>
+<section class="card" aria-labelledby="by-student">
+    <div class="card__head"><h2 class="card__title" id="by-student">@Ui.Icon("users")Students with exceptions</h2><span class="hint">@Ui.Plural(h.StudentsWithExceptions, "student", "students")</span></div>
+    @if (h.Students.Count == 0)
+    {
+        <div class="empty">@Ui.Icon("check-circle")<p>No exceptions in this period: every student was compliant.</p></div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table bl-group">
+                <thead><tr><th scope="col">Student</th><th scope="col">Class</th><th scope="col" class="num">Lessons with exceptions</th><th scope="col">Exceptions</th></tr></thead>
+                <tbody>
+                    @foreach (var x in h.Students.Take(50))
+                    {
+                        <tr>
+                            <th scope="row" dir="auto"><a href="/belongings/academic/history@(Model.Query.With(f => { f.StudentId = x.StudentId; f.ClassId = null; f.Grade = null; }).ToQuery())">@x.Name</a></th>
+                            <td>@x.ClassName</td>
+                            <td class="num"><strong>@x.Lessons</strong></td>
+                            <td>@x.Summary</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (h.Students.Count > 50) { <p class="hint">The 50 students with the most exceptions are shown; the downloads list every one.</p> }
+    }
+</section>
+
+<div class="bl-panels bl-panels--wide">
+    <section class="card" aria-labelledby="by-class"><div class="card__head"><h2 class="card__title" id="by-class">@Ui.Icon("door")By class</h2></div><partial name="_ExceptionTable" model='("Class", h.ByClass)' /></section>
+    <section class="card" aria-labelledby="by-subject"><div class="card__head"><h2 class="card__title" id="by-subject">@Ui.Icon("layers")By subject</h2></div><partial name="_ExceptionTable" model='("Subject", h.BySubject)' /></section>
+    <section class="card" aria-labelledby="by-teacher"><div class="card__head"><h2 class="card__title" id="by-teacher">@Ui.Icon("users")By teacher</h2></div><partial name="_ExceptionTable" model='("Teacher", h.ByTeacher)' /></section>
+    <section class="card" aria-labelledby="by-quarter"><div class="card__head"><h2 class="card__title" id="by-quarter">@Ui.Icon("calendar")By quarter</h2></div><partial name="_ExceptionTable" model='("Quarter", h.ByQuarter)' /></section>
 </div>
 
-<div class="bl-panels">
-    <section class="card" aria-labelledby="by-month"><div class="card__head"><h2 class="card__title" id="by-month">@Ui.Icon("calendar-days")Monthly trend</h2></div><partial name="_GroupTable" model='("Month", h.ByMonth)' /></section>
-    <partial name="_Trend" model='("Weekly trend", h.Trend)' />
+<div class="bl-panels bl-panels--wide">
+    <section class="card" aria-labelledby="by-month"><div class="card__head"><h2 class="card__title" id="by-month">@Ui.Icon("calendar-days")Monthly trend</h2></div><partial name="_ExceptionTable" model='("Month", h.ByMonth)' /></section>
+    <section class="card" aria-labelledby="by-week"><div class="card__head"><h2 class="card__title" id="by-week">@Ui.Icon("chart")Weekly trend</h2></div><partial name="_ExceptionTable" model='("School week", h.ByWeek)' /></section>
 </div>
 
 <section class="card" aria-labelledby="records">
-    <div class="card__head"><h2 class="card__title" id="records">@Ui.Icon("list")Student lesson records</h2><span class="hint">@Ui.Plural(h.Checks, "record", "records")</span></div>
+    <div class="card__head"><h2 class="card__title" id="records">@Ui.Icon("list")Recorded student-lessons</h2><span class="hint">@Ui.Plural(h.Rows.Count, "record", "records")</span></div>
     @if (h.Page.Items.Count == 0)
     {
-        <div class="empty">@Ui.Icon("inbox")<p>No Academic Belongings records match these filters.</p></div>
+        <div class="empty">@Ui.Icon("inbox")<p>No recorded exceptions match these filters. Students with nothing recorded are compliant.</p></div>
     }
     else
     {
@@ -63,7 +94,7 @@
                 <thead>
                     <tr>
                         <th scope="col">Date</th><th scope="col">Class</th><th scope="col">Period</th><th scope="col">Time</th><th scope="col">Subject</th><th scope="col">Teacher</th>
-                        <th scope="col">Student</th><th scope="col">Book</th><th scope="col">Copy Book</th><th scope="col">Notes</th><th scope="col">Recorded / modified</th><th scope="col"><span class="visually-hidden">Open</span></th>
+                        <th scope="col">Student</th><th scope="col">Book</th><th scope="col">Copy Book</th><th scope="col">Homework</th><th scope="col">Notes</th><th scope="col">Recorded / modified</th><th scope="col"><span class="visually-hidden">Open</span></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -77,9 +108,10 @@
                             <td dir="auto">@r.Subject</td>
                             <td dir="auto">@(r.TeacherName ?? "—")</td>
                             <td dir="auto"><strong>@r.StudentName</strong></td>
-                            <td><span class="bl-pill bl-pill--@BelongingsStatus.Slug(r.Book)">@BelongingsStatus.Label(r.Book)</span></td>
-                            <td><span class="bl-pill bl-pill--@BelongingsStatus.Slug(r.CopyBook)">@BelongingsStatus.Label(r.CopyBook)</span></td>
-                            <td class="bl-table__notes" dir="auto">@(r.Notes ?? "—")</td>
+                            <td><span class="bl-pill bl-pill--@AcademicExceptions.Slug(r.Book)">@AcademicExceptions.Label(r.Book)</span></td>
+                            <td><span class="bl-pill bl-pill--@AcademicExceptions.Slug(r.CopyBook)">@AcademicExceptions.Label(r.CopyBook)</span></td>
+                            <td class="nowrap"><span class="bl-pill bl-pill--@HomeworkStatuses.Slug(r.Homework)">@HomeworkStatuses.Short(r.Homework)</span>@if (r.HomeworkSubmittedAt is { } at) {<span class="faint num bl-table__sub">@HomeworkStatuses.HandedIn(at)</span>}</td>
+                            <td class="bl-table__notes" dir="auto">@(string.Join(" · ", new[] { r.HomeworkNote is null ? null : "Homework: " + r.HomeworkNote, r.Notes }.Where(x => x is not null)) is { Length: > 0 } n ? n : "—")</td>
                             <td class="bl-table__who"><span>@(r.RecordedBy ?? "—")</span><span class="faint">@Ui.DateTime(r.UpdatedAt)@(r.UpdatedBy is null ? "" : " · " + r.UpdatedBy)@(r.Corrections > 0 ? $" · {r.Corrections} change{(r.Corrections == 1 ? "" : "s")}" : "")</span></td>
                             <td><a class="btn btn--ghost btn--sm" href="/belongings/academic/records/@r.Id" data-modal>Open</a></td>
                         </tr>

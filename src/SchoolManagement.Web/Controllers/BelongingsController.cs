@@ -125,6 +125,25 @@ public class BelongingsController(IBelongingsDailyService daily, IBelongingsHist
     public async Task<IActionResult> AcademicMark(int sessionId, string? date, int studentId, string? item, ItemStatus status, CancellationToken ct) =>
         await AcademicJson(await daily.SetAcademicAsync(sessionId, Day(date), studentId, item ?? "", status, ct), sessionId, Day(date));
 
+    [HttpPost("academic/homework"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> AcademicHomework(int sessionId, string? date, int studentId, HomeworkStatus status, string? submittedAt, string? note, CancellationToken ct)
+    {
+        // The hand-in time comes from a date-and-time field on the school clock: "yyyy-MM-ddTHH:mm".
+        DateTime? at = null;
+        if (!string.IsNullOrWhiteSpace(submittedAt))
+        {
+            if (!DateTime.TryParseExact(submittedAt.Trim(), ["yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd HH:mm"],
+                    System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var parsed))
+                return AjaxFailure("Enter a valid hand-in date and time.", 422);
+            at = parsed;
+        }
+        return await AcademicJson(await daily.SetHomeworkAsync(sessionId, Day(date), studentId, status, at, note, ct), sessionId, Day(date));
+    }
+
+    [HttpPost("academic/clear"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> AcademicClear(int sessionId, string? date, int studentId, string? item, CancellationToken ct) =>
+        await AcademicJson(await daily.ClearAcademicAsync(sessionId, Day(date), studentId, item ?? "", ct), sessionId, Day(date));
+
     [HttpPost("academic/all"), ValidateAntiForgeryToken]
     public async Task<IActionResult> AcademicAll(int sessionId, string? date, int studentId, CancellationToken ct) =>
         await AcademicJson(await daily.AcademicAllAvailableAsync(sessionId, Day(date), studentId, ct), sessionId, Day(date));
@@ -140,7 +159,7 @@ public class BelongingsController(IBelongingsDailyService daily, IBelongingsHist
         {
             success = true, message = r.Message,
             row = r.Row is null ? null : await RenderAsync("_AcademicRow", new AcademicRowModel(r.Row, sessionId, date, true)),
-            counts = Counts(r.Counts),
+            counts = AcademicCountsJson(r.Counts),
         });
     }
 
@@ -194,6 +213,12 @@ public class BelongingsController(IBelongingsDailyService daily, IBelongingsHist
     {
         students = c.Students, complete = c.Complete, pending = c.Pending, percent = c.Percent,
         readiness = ReadinessCounts.Text(c.Readiness.Percent), state = DailyStates.Label(c.State),
+    };
+
+    private static object? AcademicCountsJson(AcademicCounts? c) => c is null ? null : new
+    {
+        students = c.Students, compliant = c.Compliant, exceptions = c.WithExceptions, compliantPercent = c.CompliantPercent,
+        bookMissing = c.BookMissing, copyBookMissing = c.CopyBookMissing, homeworkLate = c.HomeworkLate, homeworkNotDelivered = c.HomeworkNotDelivered,
     };
 
     private FileContentResult Workbook(byte[] bytes, string title, BelongingsScope scope) =>

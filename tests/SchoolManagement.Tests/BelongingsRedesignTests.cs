@@ -216,16 +216,18 @@ public sealed class BelongingsRedesignTests(DbFixture fx) : IAsyncLifetime
         Assert.True(now.CanRecord);
         Assert.Equal(3, now.Rows.Count);
         var card = (await svc.AcademicClassesAsync(Monday)).Single(c => c.Card.ClassId == t.ClassId);
-        Assert.Equal(("In Progress", t.English, 0), (card.State, card.Lesson!.Lesson.SessionId, card.Checked));
+        Assert.Equal(("In Progress", t.English, 0), (card.State, card.Lesson!.Lesson.SessionId, card.Exceptions));
+        // Recorded by exception: every student is compliant until something is recorded.
+        Assert.Equal((3, 3, 0), (now.Counts.Students, now.Counts.Compliant, now.Counts.WithExceptions));
 
-        // One click each; the student is checked when both items have a status.
+        // One click each, Available / Missing / N/A as before; only Missing is an exception.
         var r = await svc.SetAcademicAsync(t.English, Monday, t.Students[0], "Book", ItemStatus.Green);
         Assert.True(r.Saved, r.Message);
-        Assert.False(r.Row!.Complete);
+        Assert.False(r.Row!.HasException);
         r = await svc.SetAcademicAsync(t.English, Monday, t.Students[0], "CopyBook", ItemStatus.Red);
-        Assert.True(r.Row!.Complete);
-        Assert.Equal(1, r.Counts!.Complete);
-        Assert.Equal(1, (await svc.AcademicClassesAsync(Monday)).Single(c => c.Card.ClassId == t.ClassId).Checked);
+        Assert.True(r.Row!.HasException);
+        Assert.Equal((1, 2, 1), (r.Counts!.WithExceptions, r.Counts.Compliant, r.Counts.CopyBookMissing));
+        Assert.Equal(1, (await svc.AcademicClassesAsync(Monday)).Single(c => c.Card.ClassId == t.ClassId).Exceptions);
 
         // No duplicates; a changed value is a correction tied to the lesson.
         Assert.Equal("Already saved.", (await svc.SetAcademicAsync(t.English, Monday, t.Students[0], "Book", ItemStatus.Green)).Message);
@@ -254,16 +256,19 @@ public sealed class BelongingsRedesignTests(DbFixture fx) : IAsyncLifetime
         Assert.Single(detail.Students);
         Assert.Single(detail.Changes);
 
-        // History filters: class + day, subject, teacher, period, Copy Book status.
+        // History filters: class + day, subject, teacher, period, Book / Copy Book status. Two lessons held × 3 students; the two
+        // rows recorded hold no exception any more (the Copy Book was corrected to Available; N/A is not an exception).
         var history = History(db, CairoAt(Monday, 15, 0));
         var q = new BelongingsQuery { Period = "day", Date = Monday, ClassId = t.ClassId };
         var all = await history.AcademicAsync(q);
-        Assert.Equal((2, 2), (all.Checks, all.Lessons));
+        Assert.Equal((2, 6, 6, 0), (all.Lessons, all.Totals.StudentLessons, all.Totals.Compliant, all.Totals.WithExceptions));
+        Assert.Equal(2, all.Rows.Count);
         Assert.Single((await history.AcademicAsync(q.With(f => f.Subject = "English"))).Rows);
         Assert.Single((await history.AcademicAsync(q.With(f => f.TeacherId = t.TeacherB))).Rows);
         Assert.Single((await history.AcademicAsync(q.With(f => f.PeriodNumber = 1))).Rows);
-        Assert.Single((await history.AcademicAsync(q.With(f => f.CopyBook = "None"))).Rows); // the Math check has no Copy Book yet
-        Assert.Single((await history.AcademicAsync(q.With(f => f.Status = "incomplete"))).Rows);
+        Assert.Single((await history.AcademicAsync(q.With(f => f.Book = "NA"))).Rows); // the Math check
+        Assert.Equal(2, (await history.AcademicAsync(q.With(f => f.CopyBook = "Available"))).Rows.Count); // nothing recorded reads Available
+        Assert.Empty((await history.AcademicAsync(q.With(f => f.Status = "exceptions"))).Rows);
     }
 
     // ------------------------------------------------------------------ History & Reports

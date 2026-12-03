@@ -30,6 +30,7 @@ public class StudentsController(IStudentService students, IClassService classes,
             Large = true,
             Variant = "three",
             Nav = "Students",
+            StudentDownloads = true,
             Cards =
             [
                 new("/belongings", "inbox", "Belongings",

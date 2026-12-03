@@ -178,6 +178,16 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.Property<int>("DepartmentId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("Homework")
+                        .HasColumnType("int");
+
+                    b.Property<string>("HomeworkNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime?>("HomeworkSubmittedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<TimeOnly?>("LessonEnd")
                         .HasColumnType("time");
 
@@ -242,6 +252,12 @@ namespace SchoolManagement.Web.Data.Migrations
                             t.HasCheckConstraint("CK_AcademicMaterials_Book", "[Book] IS NULL OR [Book] BETWEEN 1 AND 3");
 
                             t.HasCheckConstraint("CK_AcademicMaterials_CopyBook", "[CopyBook] IS NULL OR [CopyBook] BETWEEN 1 AND 3");
+
+                            t.HasCheckConstraint("CK_AcademicMaterials_Homework", "[Homework] IS NULL OR [Homework] IN (2, 3)");
+
+                            t.HasCheckConstraint("CK_AcademicMaterials_HomeworkNote", "[HomeworkNote] IS NULL OR [Homework] IN (2, 3)");
+
+                            t.HasCheckConstraint("CK_AcademicMaterials_HomeworkSubmittedAt", "([Homework] = 2 AND [HomeworkSubmittedAt] IS NOT NULL) OR (([Homework] IS NULL OR [Homework] <> 2) AND [HomeworkSubmittedAt] IS NULL)");
                         });
                 });
 

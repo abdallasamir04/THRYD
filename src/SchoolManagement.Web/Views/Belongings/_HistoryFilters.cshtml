@@ -139,7 +139,7 @@
                 <label class="label" for="f-book">Book</label>
                 <select class="select" id="f-book" name="book">
                     <option value="">Any</option>
-                    @foreach (var (v, label) in new[] { ("Available", "Available"), ("Missing", "Missing"), ("NA", "N/A"), ("None", "Not checked") })
+                    @foreach (var (v, label) in new[] { ("Available", "Available"), ("Missing", "Missing"), ("NA", "N/A") })
                     {
                         <option value="@v" selected="@(v == q.Book)">@label</option>
                     }
@@ -149,18 +149,28 @@
                 <label class="label" for="f-copy">Copy Book</label>
                 <select class="select" id="f-copy" name="copyBook">
                     <option value="">Any</option>
-                    @foreach (var (v, label) in new[] { ("Available", "Available"), ("Missing", "Missing"), ("NA", "N/A"), ("None", "Not checked") })
+                    @foreach (var (v, label) in new[] { ("Available", "Available"), ("Missing", "Missing"), ("NA", "N/A") })
                     {
                         <option value="@v" selected="@(v == q.CopyBook)">@label</option>
                     }
                 </select>
             </div>
             <div class="field">
-                <label class="label" for="f-status">Check status</label>
+                <label class="label" for="f-hw">Homework</label>
+                <select class="select" id="f-hw" name="homework">
+                    <option value="">Any</option>
+                    @foreach (var (v, label) in new[] { ("OnTime", "Delivered on time"), ("Late", "Late"), ("NotDelivered", "Not delivered") })
+                    {
+                        <option value="@v" selected="@(v == q.Homework)">@label</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <label class="label" for="f-status">Record status</label>
                 <select class="select" id="f-status" name="status">
                     <option value="">Any</option>
-                    <option value="complete" selected="@(q.Status == "complete")">Complete (both checked)</option>
-                    <option value="incomplete" selected="@(q.Status == "incomplete")">Incomplete</option>
+                    <option value="exceptions" selected="@(q.Status == "exceptions")">With exceptions</option>
+                    <option value="compliant" selected="@(q.Status == "compliant")">No exception (cleared or N/A)</option>
                 </select>
             </div>
         }

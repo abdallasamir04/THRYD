@@ -106,48 +106,90 @@ public static class BelongingsReports
         FileNameParts = ["Personal Belongings Report", h.Scope.Audience, h.Scope.DatesLabel],
     };
 
+    private static PdfCell AcademicStatus(ItemStatus? s) => PdfCell.Status(AcademicExceptions.Label(s), s switch
+    {
+        ItemStatus.Red => PdfTone.Error, ItemStatus.NotApplicable => PdfTone.Muted, _ => PdfTone.Success,
+    });
+
+    private static PdfCell HomeworkCell(HomeworkStatus? s, DateTime? at) => PdfCell.Status(HomeworkStatuses.Describe(s, at), s switch
+    {
+        HomeworkStatus.Late => PdfTone.Warning, HomeworkStatus.NotDelivered => PdfTone.Error, _ => PdfTone.Success,
+    });
+
+    private static PdfTone ComplianceTone(double? percent) => percent switch
+    {
+        null => PdfTone.Muted, >= 90 => PdfTone.Success, >= 75 => PdfTone.Warning, _ => PdfTone.Error,
+    };
+
+    private static PdfTable Exceptions(string title, string column, IReadOnlyList<ExceptionStat> groups) => new()
+    {
+        Title = title,
+        Columns =
+        [
+            new(column, 2.2f), new("Student-lessons", 1.1f, PdfAlign.End), new("Compliant", 1, PdfAlign.End), new("Compliance", 1, PdfAlign.End),
+            new("With exceptions", 1.1f, PdfAlign.End), new("Book missing", 1, PdfAlign.End), new("Copy Book missing", 1.1f, PdfAlign.End),
+            new("Homework late", 1, PdfAlign.End), new("Not delivered", 1, PdfAlign.End),
+        ],
+        Rows = groups.Select(g => R(new PdfCell(g.Label, Strong: true), PdfCell.Num(g.StudentLessons), PdfCell.Num(g.Compliant),
+            new PdfCell(ExceptionStat.Text(g.CompliantPercent), Tone: ComplianceTone(g.CompliantPercent), Strong: true),
+            PdfCell.Num(g.WithExceptions), PdfCell.Num(g.BookMissing), PdfCell.Num(g.CopyBookMissing), PdfCell.Num(g.HomeworkLate), PdfCell.Num(g.HomeworkNotDelivered))).ToList(),
+        EmptyText = "No lessons took place in this period.",
+    };
+
+    private const string AcademicNote = "Recorded by exception: every student-lesson that took place (each timetable lesson held, started and not cancelled, times the students in the class that day) is compliant unless a teacher recorded a missing Book or Copy Book, or a Late or Not delivered Homework. N/A is not an exception. A student with several exceptions in one lesson counts once in \"With exceptions\".";
+
     public static PdfReport Academic(AcademicHistory h) => new()
     {
         Title = "Academic Belongings Report",
         Subtitle = $"{h.Scope.Audience} · {h.Scope.PeriodLabel}",
         ShowAcademicYear = false,
-        Meta = Meta(h.Scope, h.Checks.ToString(C)),
+        Meta = Meta(h.Scope, $"{h.Totals.StudentLessons.ToString(C)} student-lessons · {h.Rows.Count.ToString(C)} recorded"),
         Sections =
         [
             new PdfSummary
             {
                 Items =
                 [
-                    new("Lessons recorded", h.Lessons.ToString(C)),
-                    new("Student lesson checks", h.Checks.ToString(C)),
-                    new("Complete", h.Complete.ToString(C), PdfTone.Success),
-                    new("Incomplete", h.Incomplete.ToString(C), h.Incomplete > 0 ? PdfTone.Warning : PdfTone.Default),
-                    new("Missing Book", h.MissingBook.ToString(C), h.MissingBook > 0 ? PdfTone.Error : PdfTone.Default),
-                    new("Missing Copy Book", h.MissingCopyBook.ToString(C), h.MissingCopyBook > 0 ? PdfTone.Error : PdfTone.Default),
-                    new("Readiness", ReadinessCounts.Text(h.Readiness.Percent), ReadinessTone(h.Readiness.Percent)),
+                    new("Lessons held", h.Lessons.ToString(C)),
+                    new("Student-lessons", h.Totals.StudentLessons.ToString(C)),
+                    new("Compliant", $"{h.Totals.Compliant.ToString(C)} · {ExceptionStat.Text(h.Totals.CompliantPercent)}", ComplianceTone(h.Totals.CompliantPercent)),
+                    new("With exceptions", h.Totals.WithExceptions.ToString(C), h.Totals.WithExceptions > 0 ? PdfTone.Warning : PdfTone.Default),
+                    new("Students with exceptions", h.StudentsWithExceptions.ToString(C)),
+                    new("Book missing", h.Totals.BookMissing.ToString(C), h.Totals.BookMissing > 0 ? PdfTone.Error : PdfTone.Default),
+                    new("Copy Book missing", h.Totals.CopyBookMissing.ToString(C), h.Totals.CopyBookMissing > 0 ? PdfTone.Error : PdfTone.Default),
+                    new("Homework late", h.Totals.HomeworkLate.ToString(C), h.Totals.HomeworkLate > 0 ? PdfTone.Warning : PdfTone.Default),
+                    new("Homework not delivered", h.Totals.HomeworkNotDelivered.ToString(C), h.Totals.HomeworkNotDelivered > 0 ? PdfTone.Error : PdfTone.Default),
                 ],
             },
-            new PdfNotice { Text = ReadinessNote + " Rows marked \"Daily record\" were recorded per day and subject, before lesson-based checks.", Tone = PdfTone.Muted },
-            Groups("Readiness by class", "Class", h.ByClass),
-            Groups("Readiness by subject", "Subject", h.BySubject),
-            Groups("Readiness by teacher", "Teacher", h.ByTeacher),
-            Groups("Readiness by quarter", "Quarter", h.ByQuarter),
-            Groups("Monthly trend", "Month", h.ByMonth),
-            Trend(h.Trend),
+            new PdfNotice { Text = AcademicNote + " Rows marked \"Daily record\" were recorded per day and subject, before lesson-based checks.", Tone = PdfTone.Muted },
             new PdfTable
             {
-                Title = "Student lesson records",
+                Title = "Students with exceptions",
+                Columns = [new("Student", 2.2f), new("Class", 1), new("Lessons with exceptions", 1.3f, PdfAlign.End), new("Exceptions", 3.5f)],
+                Rows = h.Students.Select(x => R(new PdfCell(x.Name, Strong: true), x.ClassName, PdfCell.Num(x.Lessons), x.Summary)).ToList(),
+                EmptyText = "No exceptions in this period: every student was compliant.",
+            },
+            Exceptions("By class", "Class", h.ByClass),
+            Exceptions("By subject", "Subject", h.BySubject),
+            Exceptions("By teacher", "Teacher", h.ByTeacher),
+            Exceptions("By quarter", "Quarter", h.ByQuarter),
+            Exceptions("Monthly trend", "Month", h.ByMonth),
+            Exceptions("Weekly trend", "School week", h.ByWeek),
+            new PdfTable
+            {
+                Title = "Recorded student-lessons",
                 PageBreakBefore = h.Rows.Count > 0,
                 RowNumbers = true,
                 Columns =
                 [
-                    new("Date", 1.05f), new("Class", 0.7f), new("Period", 0.8f), new("Time", 1.05f), new("Subject", 1.1f), new("Teacher", 1.4f),
-                    new("Student", 1.7f), new("Book", 0.85f), new("Copy Book", 0.85f), new("Notes", 1.5f),
+                    new("Date", 1.05f), new("Class", 0.7f), new("Period", 0.8f), new("Time", 1.05f), new("Subject", 1.1f), new("Teacher", 1.3f),
+                    new("Student", 1.6f), new("Book", 0.8f), new("Copy Book", 0.8f), new("Homework", 1.4f), new("Notes", 1.4f),
                 ],
                 Rows = h.Rows.Select(x => R(
                     x.Date.ToString("ddd d MMM yyyy", C), x.ClassName, x.Period, x.Times, x.Subject, x.TeacherName,
-                    new PdfCell(x.StudentName, Strong: true), Status(x.Book), Status(x.CopyBook), x.Notes)).ToList(),
-                EmptyText = "No Academic Belongings records match these filters.",
+                    new PdfCell(x.StudentName, Strong: true), AcademicStatus(x.Book), AcademicStatus(x.CopyBook), HomeworkCell(x.Homework, x.HomeworkSubmittedAt),
+                    string.Join(" · ", new[] { x.HomeworkNote is null ? null : "Homework: " + x.HomeworkNote, x.Notes }.Where(n => n is not null)))).ToList(),
+                EmptyText = "No recorded exceptions match these filters. Students with nothing recorded are compliant.",
             },
         ],
         FileNameParts = ["Academic Belongings Report", h.Scope.Audience, h.Scope.DatesLabel],

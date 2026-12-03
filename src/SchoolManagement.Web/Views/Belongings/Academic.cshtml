@@ -11,6 +11,8 @@
     ViewData["Nav"] = "Belongings";
     var timesMissing = Model.Cards.Any(x => x.TimesMissing);
     var live = Model.Cards.Count(x => x.Lesson is not null);
+    // Today the page reloads once when the next lesson of any class starts (belongings.js), so the cards show it in progress.
+    var opensAt = Model.IsToday ? Model.Cards.Select(x => x.Card.Next?.Lesson.Start).OfType<TimeOnly>().Order().Select(t => t.ToString("HH:mm:ss", c)).FirstOrDefault() : null;
     string State(AcademicClassCard x) => x.State switch
     {
         "In Progress" => "ses-phase--live", "Finished" => "ses-phase--done", "Times not set" => "ses-phase--next", _ => "ses-phase--idle",
@@ -22,13 +24,13 @@
     <div class="page-head__text">
         <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/students/hub">Students</a></li><li><a href="/belongings">Belongings</a></li><li><span aria-current="page">Academic Belongings</span></li></ol>
         <h1 class="page-title">Academic Belongings</h1>
-        <p class="page-sub">Book and Copy Book for every student in the lesson in progress. The lesson, subject, teacher and times come from the class timetable.</p>
+        <p class="page-sub">Book, Copy Book and Homework in the lesson in progress, recorded by exception: every student is compliant unless a teacher marks a missing or late item. The lesson, subject, teacher and times come from the class timetable.</p>
     </div>
 </div>
 
 <partial name="_Tabs" model='("academic", false)' />
 
-<section class="bl-day" aria-label="School day">
+<section class="bl-day" aria-label="School day" @(opensAt is null ? "" : Html.Raw($"data-bl-opens-at=\"{opensAt}\" data-bl-date=\"{date}\""))>
     <div class="bl-day__date">
         <span class="bl-day__eyebrow">@(Model.IsToday ? "Today" : "Viewing")</span>
         <strong>@Model.Date.ToString("dddd d MMMM yyyy", c)</strong>
@@ -69,7 +71,8 @@
             {
                 var card = x.Card;
                 var lesson = x.Lesson?.Lesson;
-                var pct = card.Students == 0 ? 0 : (int)Math.Round(x.Checked * 100.0 / card.Students);
+                var compliant = Math.Max(0, card.Students - x.Exceptions);
+                var pct = card.Students == 0 ? 0 : (int)Math.Round(compliant * 100.0 / card.Students);
                 <a class="ses-card bl-card @(lesson is not null ? "is-live" : "")" href="/belongings/academic/classes/@card.ClassId@q" data-bl-card data-name="@card.Name.ToLowerInvariant() @card.Grade?.ToLowerInvariant()">
                     <span class="ses-card__head">
                         <strong class="ses-card__name">@card.Name</strong>
@@ -83,9 +86,9 @@
                             <span>@lesson.Period · <span class="num">@lesson.Times12</span></span>
                             <span dir="auto">@lesson.Teacher</span>
                         </span>
-                        <span class="ses-card__progress" title="Students with Book and Copy Book checked in this lesson">
-                            <span class="ses-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@pct" aria-label="@card.Name checks"><span style="width:@pct%"></span></span>
-                            <span class="num">@x.Checked / @card.Students</span>
+                        <span class="ses-card__progress" title="Students compliant in this lesson (everyone is, unless an exception is recorded)">
+                            <span class="ses-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@pct" aria-label="@card.Name compliant students"><span style="width:@pct%"></span></span>
+                            <span class="num">@(x.Exceptions == 0 ? "No exceptions" : Ui.Plural(x.Exceptions, "exception", "exceptions"))</span>
                         </span>
                     }
                     else if (card.Lessons.Count == 0)

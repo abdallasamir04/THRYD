@@ -1,0 +1,176 @@
+/* =====================================================================================================
+ * Academic Belongings · daily class page: one card per student (Views/Belongings/_AcademicRow.cshtml).
+ * Loaded only by AcademicClass.cshtml, after belongings.css; every rule here uses the ac-* classes, so no other page
+ * (Personal Belongings included) is affected.
+ *
+ * A card has the student (avatar, name, exception badges) and the three belongings groups (Book, Copy Book, Homework),
+ * each a title over a segmented control. Homework details, the Late / Not delivered form and old notes are compact strips
+ * below the controls, across their full width, placed only when present.
+ *
+ * The arrangement follows the width of the student list (container "bl-board", set in belongings.css):
+ *   ≥ 1060px  student | Book | Copy Book | Homework, one row; the student column is the same width on every card, so the
+ *             columns line up down the list, and the largest share goes to the name
+ *   ≥ 780px   the student across the top (name and badges on one line), then Book | Copy Book | Homework
+ *   ≥ 560px   the student across the top, then Book | Copy Book, then Homework
+ *   below (phones): everything stacked, full width
+ * Names wrap only between words, and only when they cannot fit. A layout is used only when its controls fit their labels.
+ *
+ * Widths (measured with the THRYD fonts): one line of name needs ≤ 264px for 95% of the 420 students and 326px for the
+ * longest. A control shows an icon only on its selected option; with the longest label selected, Book / Copy Book need
+ * 216px and Homework 247px (208px / 240px with the wide layout's 8px button padding). The minimum column widths below
+ * come from these numbers.
+ * ===================================================================================================== */
+
+/* ---------- The list and the card ---------- */
+.bl-list.ac-list { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 18px; }
+
+.ac-row {
+    display: grid; gap: 12px; align-items: start;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "who" "book" "copybook" "homework";
+    padding: 14px 16px; border: 1px solid var(--color-border-subtle); border-inline-start-width: 3px; border-radius: 14px;
+    background: var(--color-surface); transition: opacity 0.15s, border-color 0.15s, background-color 0.15s;
+}
+.ac-row--exception {
+    border-inline-start-color: var(--color-error);
+    background: color-mix(in srgb, var(--color-error-soft) 14%, var(--color-surface));
+}
+.ac-row.is-saving { opacity: 0.6; pointer-events: none; }
+
+/* ---------- The student ---------- */
+.ac-who { grid-area: who; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ac-who .avatar { flex: none; }
+/* Name and badges flow on one line where they fit, and wrap below the name otherwise. */
+.ac-who__text { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.ac-who__name {
+    color: var(--color-text-strong); font-weight: 700; font-size: 0.95rem; line-height: 1.35;
+    overflow-wrap: break-word; /* only a single word too long for the card is ever broken */
+}
+.ac-who__name:hover { color: var(--color-primary-ink); }
+.ac-who__ok { display: inline-flex; align-items: center; gap: 4px; font-size: 0.76rem; color: var(--color-text-muted); white-space: nowrap; }
+.ac-who__ok .icon { color: var(--color-success); }
+
+.ac-badges { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.ac-badge {
+    display: inline-flex; align-items: center; padding: 2px 9px; border-radius: var(--radius-pill);
+    font-size: 0.72rem; font-weight: 700; line-height: 1.4; white-space: nowrap;
+}
+.ac-badge--missing { background: var(--color-error-soft); color: var(--color-error-ink); }
+.ac-badge--late { background: var(--color-warning-soft); color: var(--color-warning-ink); }
+
+/* ---------- A belongings group: a title over its segmented control (the control is the container) ---------- */
+.ac-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ac-group--book { grid-area: book; }
+.ac-group--copybook { grid-area: copybook; }
+.ac-group--homework { grid-area: homework; }
+.ac-group__title { font-size: 0.74rem; font-weight: 800; letter-spacing: 0.02em; color: var(--color-text-muted); line-height: 1.4; }
+.ac-group.is-exception .ac-group__title { color: var(--color-error-ink); }
+.ac-group--homework.is-exception:has(.ac-seg__btn--late[aria-pressed="true"]) .ac-group__title { color: var(--color-warning-ink); }
+
+/* The segmented control: options share the width and never shrink below their label. */
+.ac-seg {
+    display: flex; gap: 3px; padding: 3px; border-radius: 10px;
+    background: color-mix(in srgb, var(--color-surface-soft) 70%, var(--color-surface)); border: 1px solid var(--color-border);
+}
+.ac-seg__btn {
+    flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    height: 36px; padding: 0 9px; border: 0; border-radius: 8px; white-space: nowrap;
+    background: transparent; color: var(--color-text-muted); font: inherit; font-size: 0.8rem; font-weight: 700;
+    cursor: pointer; transition: background-color 0.12s, color 0.12s, box-shadow 0.12s;
+}
+.ac-seg__btn .icon { flex: none; }
+.ac-seg__btn[aria-pressed="false"] .icon { display: none; } /* the icon marks the selected option only */
+.ac-seg__btn:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--color-surface-soft); color: var(--color-text-strong); }
+.ac-seg__btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.ac-seg__btn:disabled { cursor: not-allowed; opacity: 0.55; }
+.ac-seg__btn[aria-pressed="true"]:disabled { opacity: 0.85; }
+/* Selected: the default (nothing recorded) is soft; an exception is solid in its own colour. */
+.ac-seg__btn.is-default[aria-pressed="true"] {
+    background: var(--color-success-soft); color: var(--color-success-ink);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-success) 40%, transparent);
+}
+.ac-seg__btn--ok[aria-pressed="true"]:not(.is-default) { background: var(--color-success); color: #fff; }
+.ac-seg__btn--missing[aria-pressed="true"] { background: var(--color-error); color: #fff; }
+.ac-seg__btn--na[aria-pressed="true"] { background: var(--color-text-faint); color: #fff; }
+.ac-seg__btn--late[aria-pressed="true"] { background: var(--color-warning); color: #fff; }
+
+/* ---------- Strips below the controls, only when present ---------- */
+.ac-detail, .ac-panel, .ac-notes { grid-column: 1 / -1; }
+
+/* Homework details: status, hand-in time and note flow as one paragraph; Edit / Add note on the right. */
+.ac-detail {
+    display: flex; align-items: center; gap: 4px 12px; padding: 6px 6px 6px 12px; border-radius: 10px;
+    font-size: 0.8rem; line-height: 1.5;
+}
+.ac-detail--late { background: var(--color-warning-soft); color: var(--color-warning-ink); }
+.ac-detail--missing { background: var(--color-error-soft); color: var(--color-error-ink); }
+.ac-detail__text { flex: 1 1 auto; display: flex; align-items: flex-start; gap: 7px; min-width: 0; margin: 0; overflow-wrap: break-word; }
+.ac-detail__text .icon { flex: none; margin-top: 3px; }
+.ac-detail__sep { color: var(--color-text-faint); }
+.ac-detail__note { color: var(--color-text); font-weight: 500; }
+.ac-detail__edit { flex: none; }
+
+/* The Late / Not delivered form. */
+.ac-panel {
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: end;
+    padding: 12px; border-radius: 12px; background: var(--color-surface-soft); border: 1px solid var(--color-border);
+}
+.ac-panel .field { margin: 0; min-width: 0; }
+.ac-panel__actions { display: flex; gap: 6px; justify-content: flex-end; }
+.ac-panel [hidden] { display: none; }
+
+.ac-notes {
+    display: flex; align-items: flex-start; gap: 6px; margin: 0; padding: 7px 12px; border-radius: 10px;
+    background: var(--color-surface-soft); color: var(--color-text); font-size: 0.82rem; overflow-wrap: break-word;
+}
+.ac-notes .icon { flex: none; margin-top: 2px; color: var(--color-text-faint); }
+
+/* ---------- Tablets: the student across the top, Book | Copy Book, then Homework ---------- */
+@container bl-board (min-width: 560px) {
+    .ac-row {
+        grid-template-columns: minmax(216px, 1fr) minmax(216px, 1fr);
+        grid-template-areas: "who who" "book copybook" "homework homework";
+        column-gap: 14px;
+    }
+    .ac-panel { grid-template-columns: minmax(200px, 250px) minmax(0, 1fr) auto; }
+}
+
+/* ---------- Medium lists: the student across the top, the three groups in one row ---------- */
+@container bl-board (min-width: 780px) {
+    .ac-row {
+        grid-template-columns: minmax(216px, 1fr) minmax(216px, 1fr) minmax(248px, 1.15fr);
+        grid-template-areas: "who who who" "book copybook homework";
+    }
+}
+
+/* ---------- Wide lists: one row, the student on the left ---------- */
+@container bl-board (min-width: 1060px) {
+    .bl-list.ac-list { padding-inline: 12px; }
+    .ac-row {
+        grid-template-columns: minmax(280px, 1.75fr) minmax(208px, 1fr) minmax(208px, 1fr) minmax(240px, 1.15fr);
+        grid-template-areas: "who book copybook homework";
+        column-gap: 12px; padding: 14px 12px 14px 14px;
+    }
+    .ac-seg { gap: 2px; }
+    .ac-seg__btn { padding: 0 8px; }
+    /* The student sits level with the controls; the badges go under the name. */
+    .ac-who { align-self: center; }
+    .ac-who__text { flex-direction: column; align-items: flex-start; gap: 4px; }
+    /* Strips line up with the controls, not under the student. */
+    .ac-detail, .ac-panel, .ac-notes { grid-column: 2 / -1; }
+}
+
+/* ---------- Touch screens: roomier tap targets; phones: details wrap under their text ---------- */
+@media (max-width: 1024px) {
+    .ac-seg__btn { height: 40px; }
+}
+@container bl-board (max-width: 559px) {
+    .bl-list.ac-list { padding: 12px; }
+    .ac-row { padding: 14px; }
+    .ac-detail { flex-wrap: wrap; }
+    .ac-detail__edit { margin-inline-start: auto; }
+}
+@media (max-width: 480px) {
+    .bl-list.ac-list { padding: 10px 8px; }
+    .ac-row { padding: 12px; }
+}

@@ -31,6 +31,7 @@
     <dl class="bl-head__facts">
         <div><dt>Class</dt><dd>@Model.ClassName</dd></div>
         <div><dt>Academic year</dt><dd>@(Model.YearName ?? "Not set")</dd></div>
+        <div><dt>Quarter</dt><dd>@(Model.Quarter ?? "Outside every quarter")</dd></div>
         <div><dt>School date</dt><dd>@Model.Date.ToString("ddd d MMM yyyy", c)@(Model.IsToday ? " · Today" : "")</dd></div>
         <div><dt>Status</dt><dd><span class="bl-state @State(k.State)" data-bl-count="state">@DailyStates.Label(k.State)</span></dd></div>
     </dl>
@@ -53,7 +54,7 @@ else if (Model.Date > Model.Today)
 }
 else if (!Model.InQuarter)
 {
-    <div class="notice notice--warning">@Ui.Icon("alert-triangle")<div class="notice__body"><strong>This date is not inside a quarter.</strong>Every record belongs to a quarter. Set the quarter dates in <a href="/school-calendar">School Calendar</a> first.</div></div>
+    <div class="notice notice--warning">@Ui.Icon("alert-triangle")<div class="notice__body"><strong>@Model.Date.ToString("d MMMM yyyy", c) is not inside any quarter of the School Calendar.</strong>Every record belongs to a quarter, so nothing can be recorded for this date. If this date should be in a quarter, check the quarter dates in <a href="/school-calendar">School Calendar</a>.</div></div>
 }
 
 <section class="card bl-board" data-bl-board data-kind="personal" data-date="@date" data-mark-url="/belongings/personal" aria-label="Students of @Model.ClassName">

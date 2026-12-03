@@ -80,6 +80,78 @@ public static class BelongingsStatus
     };
 }
 
+/// <summary>How a Homework status reads. Nothing recorded (null) is Delivered on time, the default.</summary>
+public static class HomeworkStatuses
+{
+    public static readonly IReadOnlyList<HomeworkStatus> Choices = [HomeworkStatus.OnTime, HomeworkStatus.Late, HomeworkStatus.NotDelivered];
+
+    public static bool IsException(HomeworkStatus? s) => s is HomeworkStatus.Late or HomeworkStatus.NotDelivered;
+
+    public static string Label(HomeworkStatus? s) => s switch
+    {
+        HomeworkStatus.Late => "Late",
+        HomeworkStatus.NotDelivered => "Not delivered",
+        _ => "Delivered on time",
+    };
+
+    public static string Short(HomeworkStatus? s) => s switch { HomeworkStatus.Late => "Late", HomeworkStatus.NotDelivered => "Not delivered", _ => "On time" };
+
+    public static string Slug(HomeworkStatus? s) => s switch { HomeworkStatus.Late => "late", HomeworkStatus.NotDelivered => "missing", _ => "ok" };
+
+    /// <summary>"Late · handed in Thu 3 Dec 2026, 10:15 AM", as kept in corrections and reports.</summary>
+    public static string Describe(HomeworkStatus? s, DateTime? submittedAt) =>
+        s == HomeworkStatus.Late && submittedAt is { } at ? $"Late · handed in {HandedIn(at)}" : Label(s);
+
+    public static string HandedIn(DateTime at) => at.ToString("ddd d MMM yyyy, h:mm tt", CultureInfo.InvariantCulture);
+
+    /// <summary>Filter values: "OnTime", "Late", "NotDelivered".</summary>
+    public static bool Matches(HomeworkStatus? s, string? filter) => filter switch
+    {
+        "OnTime" => !IsException(s),
+        "Late" => s == HomeworkStatus.Late,
+        "NotDelivered" => s == HomeworkStatus.NotDelivered,
+        _ => true,
+    };
+}
+
+/// <summary>
+/// Academic Belongings are recorded by exception: every student is compliant unless a teacher records a missing Book or
+/// Copy Book, or a Late / Not delivered Homework. A Book or Copy Book with nothing recorded is Available; N/A is not an exception.
+/// </summary>
+public static class AcademicExceptions
+{
+    public static readonly IReadOnlyList<(string Key, string Label)> Items = [("Book", "Book"), ("CopyBook", "Copy Book"), ("Homework", "Homework")];
+
+    public static string ItemLabel(string key) => Items.FirstOrDefault(i => i.Key == key).Label ?? key;
+
+    /// <summary>A Book / Copy Book status as shown in Academic Belongings: nothing recorded reads Available (the default).</summary>
+    public static string Label(ItemStatus? s) => s is null ? "Available" : BelongingsStatus.Label(s);
+    public static string Slug(ItemStatus? s) => s is null ? "ok" : BelongingsStatus.Slug(s);
+
+    /// <summary>Filter values: "Available" (nothing recorded counts), "Missing", "NA".</summary>
+    public static bool Matches(ItemStatus? s, string? filter) => filter switch
+    {
+        "Available" => s is null or ItemStatus.Green,
+        "Missing" => s == ItemStatus.Red,
+        "NA" => s == ItemStatus.NotApplicable,
+        _ => true,
+    };
+
+    public static bool Any(ItemStatus? book, ItemStatus? copyBook, HomeworkStatus? homework) =>
+        book == ItemStatus.Red || copyBook == ItemStatus.Red || HomeworkStatuses.IsException(homework);
+
+    /// <summary>"Book missing", "Copy Book missing", "Homework late", "Homework not delivered".</summary>
+    public static IReadOnlyList<string> List(ItemStatus? book, ItemStatus? copyBook, HomeworkStatus? homework)
+    {
+        var list = new List<string>();
+        if (book == ItemStatus.Red) list.Add("Book missing");
+        if (copyBook == ItemStatus.Red) list.Add("Copy Book missing");
+        if (homework == HomeworkStatus.Late) list.Add("Homework late");
+        if (homework == HomeworkStatus.NotDelivered) list.Add("Homework not delivered");
+        return list;
+    }
+}
+
 /// <summary>Daily progress of a class: Not Started, In Progress or Completed (from the students' records).</summary>
 public enum DailyState { NotStarted, InProgress, Completed }
 
@@ -119,9 +191,12 @@ public sealed record DailyCounts(int Students, int Complete, int Started, Readin
 }
 
 public sealed record PersonalClassDay(
-    int ClassId, string ClassName, string? YearName, DateOnly Date, DateOnly Today, bool IsSchoolDay, string? Holiday, bool InQuarter,
+    int ClassId, string ClassName, string? YearName, DateOnly Date, DateOnly Today, bool IsSchoolDay, string? Holiday, string? Quarter,
     IReadOnlyList<PersonalStudentRow> Rows)
 {
+    /// <summary>The date is inside a quarter of the School Calendar (<see cref="Quarter"/> is its name).</summary>
+    public bool InQuarter => Quarter is not null;
+
     public DailyCounts Counts => new(Rows.Count, Rows.Count(r => r.Complete), Rows.Count(r => r.Started), Rows.Aggregate(ReadinessCounts.Zero, (a, r) => a + r.Readiness));
 
     public bool IsToday => Date == Today;
@@ -137,7 +212,8 @@ public sealed record PersonalMarkResult(bool Saved, string Message, PersonalStud
 
 // ====================================================================== Academic Belongings views
 
-public sealed record AcademicClassCard(ClassCard Card, ClassLesson? Lesson, int Checked, bool TimesMissing)
+/// <summary>A class on the Academic Belongings page; <see cref="Exceptions"/> = students with an exception in the lesson shown.</summary>
+public sealed record AcademicClassCard(ClassCard Card, ClassLesson? Lesson, int Exceptions, bool TimesMissing)
 {
     /// <summary>The lesson state shown on the card: In Progress, Upcoming (next), Finished (the day is over) or No Active Lesson.</summary>
     public string State => Lesson?.Phase switch
@@ -151,24 +227,38 @@ public sealed record AcademicClassCard(ClassCard Card, ClassLesson? Lesson, int 
     };
 }
 
+/// <summary>One student in one lesson. Nothing recorded = compliant: Book and Copy Book Available, Homework delivered on time.</summary>
 public sealed record AcademicStudentRow(
-    int StudentId, string Name, int? RowId, ItemStatus? Book, ItemStatus? CopyBook, string? Notes, int Corrections,
-    DateTime? UpdatedAt, string? UpdatedBy)
+    int StudentId, string Name, int? RowId, ItemStatus? Book, ItemStatus? CopyBook, HomeworkStatus? Homework, DateTime? HomeworkSubmittedAt,
+    string? HomeworkNote, string? Notes, int Corrections, DateTime? UpdatedAt, string? UpdatedBy)
 {
-    public bool Complete => Book is not null && CopyBook is not null;
-    public bool Started => Book is not null || CopyBook is not null;
-    public ReadinessCounts Readiness => ReadinessCounts.Of([Book, CopyBook]);
+    public bool HasException => AcademicExceptions.Any(Book, CopyBook, Homework);
+    public IReadOnlyList<string> Exceptions => AcademicExceptions.List(Book, CopyBook, Homework);
 }
 
-public sealed record AcademicClassDay(ClassDay Day, ClassLesson? Lesson, IReadOnlyList<AcademicStudentRow> Rows, bool InQuarter, IReadOnlyDictionary<int, int> CheckedByLesson)
+/// <summary>A lesson's students: compliant by default, with the exceptions recorded (a student counts once however many items).</summary>
+public sealed record AcademicCounts(int Students, int WithExceptions, int BookMissing, int CopyBookMissing, int HomeworkLate, int HomeworkNotDelivered)
 {
-    public DailyCounts Counts => new(Rows.Count, Rows.Count(r => r.Complete), Rows.Count(r => r.Started), Rows.Aggregate(ReadinessCounts.Zero, (a, r) => a + r.Readiness));
+    public int Compliant => Math.Max(0, Students - WithExceptions);
+    public int CompliantPercent => Students == 0 ? 0 : (int)Math.Round(100.0 * Compliant / Students);
+
+    public static AcademicCounts Of(IReadOnlyCollection<AcademicStudentRow> rows) => new(rows.Count, rows.Count(r => r.HasException),
+        rows.Count(r => r.Book == ItemStatus.Red), rows.Count(r => r.CopyBook == ItemStatus.Red),
+        rows.Count(r => r.Homework == HomeworkStatus.Late), rows.Count(r => r.Homework == HomeworkStatus.NotDelivered));
+}
+
+public sealed record AcademicClassDay(ClassDay Day, ClassLesson? Lesson, IReadOnlyList<AcademicStudentRow> Rows, string? Quarter, string? YearName, IReadOnlyDictionary<int, int> ExceptionsByLesson)
+{
+    /// <summary>The date is inside a quarter of the School Calendar (<see cref="Quarter"/> is its name).</summary>
+    public bool InQuarter => Quarter is not null;
+
+    public AcademicCounts Counts => AcademicCounts.Of(Rows);
 
     /// <summary>Only a lesson of the class's timetable that has started (or has no times), on a school day of a quarter, never upcoming or cancelled.</summary>
     public bool CanRecord => Lesson is { CanRecord: true } && Day.IsSchoolDay && InQuarter && Day.Date <= DateOnly.FromDateTime(Day.Now);
 }
 
-public sealed record AcademicMarkResult(bool Saved, string Message, AcademicStudentRow? Row, DailyCounts? Counts);
+public sealed record AcademicMarkResult(bool Saved, string Message, AcademicStudentRow? Row, AcademicCounts? Counts);
 
 public interface IBelongingsDailyService
 {
@@ -183,7 +273,15 @@ public interface IBelongingsDailyService
     Task<IReadOnlyList<AcademicClassCard>> AcademicClassesAsync(DateOnly date, CancellationToken ct = default);
     /// <summary>A class's lesson: the one in progress (found from the timetable and the school clock) unless <paramref name="sessionId"/> opens another of the day.</summary>
     Task<AcademicClassDay?> AcademicClassAsync(int classId, DateOnly date, int? sessionId, CancellationToken ct = default);
+    /// <summary>Book or Copy Book of one student in one lesson (Available, Missing or N/A). A changed saved value is kept as a correction.</summary>
     Task<AcademicMarkResult> SetAcademicAsync(int sessionId, DateOnly date, int studentId, string item, ItemStatus status, CancellationToken ct = default);
+    /// <summary>
+    /// Homework of one student in one lesson. On time restores the default; Late needs the actual hand-in time (school clock);
+    /// Not delivered takes no time. Both take an optional note.
+    /// </summary>
+    Task<AcademicMarkResult> SetHomeworkAsync(int sessionId, DateOnly date, int studentId, HomeworkStatus status, DateTime? submittedAt, string? note, CancellationToken ct = default);
+    /// <summary>Clears one item (Book, CopyBook or Homework) back to the default: Available / delivered on time. Kept as a correction.</summary>
+    Task<AcademicMarkResult> ClearAcademicAsync(int sessionId, DateOnly date, int studentId, string item, CancellationToken ct = default);
     Task<AcademicMarkResult> AcademicAllAvailableAsync(int sessionId, DateOnly date, int studentId, CancellationToken ct = default);
     Task<AcademicMarkResult> SaveAcademicNotesAsync(int sessionId, DateOnly date, int studentId, string? notes, CancellationToken ct = default);
 }
@@ -238,7 +336,7 @@ public sealed class BelongingsDailyService(SchoolDbContext db, ICurrentUser curr
         var roster = await Lessons.RosterAsync(db, [classId], date, ct);
         var rows = await PersonalRowsAsync(roster.Select(r => (r.Id, r.Name)).ToList(), date, ct);
         return new PersonalClassDay(cls.Id, cls.Name, quarter?.Year ?? await YearNameOnAsync(date, ct), date, _time.Today,
-            days.IsSchoolDay(date), days.HolidayOn(date)?.Name, quarter is not null, rows);
+            days.IsSchoolDay(date), days.HolidayOn(date)?.Name, quarter?.Name, rows);
     }
 
     private async Task<List<PersonalStudentRow>> PersonalRowsAsync(IReadOnlyList<(int Id, string Name)> students, DateOnly date, CancellationToken ct)
@@ -348,8 +446,8 @@ public sealed class BelongingsDailyService(SchoolDbContext db, ICurrentUser curr
     {
         var cards = (await sessions.ClassesAsync(date, ct)).Where(c => c.IsActive).ToList();
         var shown = cards.Select(c => c.Current).OfType<ClassLesson>().Select(l => l.Lesson.SessionId).ToList();
-        var done = await CompleteByLessonAsync(shown, date, ct);
-        return cards.Select(c => new AcademicClassCard(c, c.Current, c.Current is { } cur ? done.GetValueOrDefault(cur.Lesson.SessionId) : 0,
+        var exceptions = await ExceptionsByLessonAsync(shown, date, ct);
+        return cards.Select(c => new AcademicClassCard(c, c.Current, c.Current is { } cur ? exceptions.GetValueOrDefault(cur.Lesson.SessionId) : 0,
             c.Lessons.Any(l => l.Lesson.Start is null || l.Lesson.End is null))).ToList();
     }
 
@@ -359,21 +457,24 @@ public sealed class BelongingsDailyService(SchoolDbContext db, ICurrentUser curr
         if (day is null) return null;
         // An explicit lesson must be one of the class's lessons that day; otherwise nothing is opened (never a guess).
         var lesson = sessionId is null ? day.Current : day.Lessons.FirstOrDefault(l => l.Lesson.SessionId == sessionId);
-        var inQuarter = await QuarterOnAsync(date, ct) is not null;
+        var quarter = await QuarterOnAsync(date, ct);
         var rows = new List<AcademicStudentRow>();
         if (lesson is not null)
         {
             var roster = await Lessons.RosterAsync(db, [classId], date, ct);
             rows = await AcademicRowsAsync(lesson.Lesson.SessionId, roster.Select(r => (r.Id, r.Name)).ToList(), date, ct);
         }
-        var done = await CompleteByLessonAsync(day.Lessons.Select(l => l.Lesson.SessionId).ToList(), date, ct);
-        return new AcademicClassDay(day, lesson, rows, inQuarter, done);
+        var exceptions = await ExceptionsByLessonAsync(day.Lessons.Select(l => l.Lesson.SessionId).ToList(), date, ct);
+        return new AcademicClassDay(day, lesson, rows, quarter?.Name, quarter?.Year ?? await YearNameOnAsync(date, ct), exceptions);
     }
 
-    private async Task<Dictionary<int, int>> CompleteByLessonAsync(IReadOnlyCollection<int> sessionIds, DateOnly date, CancellationToken ct) =>
+    /// <summary>Students with at least one exception (Book or Copy Book missing, Homework late or not delivered) per lesson.</summary>
+    private async Task<Dictionary<int, int>> ExceptionsByLessonAsync(IReadOnlyCollection<int> sessionIds, DateOnly date, CancellationToken ct) =>
         sessionIds.Count == 0 ? [] : await db.AcademicMaterialRecords.AsNoTracking()
-            .Where(m => m.TimetableAssignmentId != null && sessionIds.Contains(m.TimetableAssignmentId.Value) && m.Record.Date == date && m.Book != null && m.CopyBook != null)
-            .GroupBy(m => m.TimetableAssignmentId!.Value).Select(g => new { g.Key, Count = g.Count() })
+            .Where(m => m.TimetableAssignmentId != null && sessionIds.Contains(m.TimetableAssignmentId.Value) && m.Record.Date == date
+                        && (m.Book == ItemStatus.Red || m.CopyBook == ItemStatus.Red || m.Homework == HomeworkStatus.Late || m.Homework == HomeworkStatus.NotDelivered))
+            .GroupBy(m => m.TimetableAssignmentId!.Value)
+            .Select(g => new { g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.Key, x => x.Count, ct);
 
     private async Task<List<AcademicStudentRow>> AcademicRowsAsync(int sessionId, IReadOnlyList<(int Id, string Name)> students, DateOnly date, CancellationToken ct)
@@ -383,14 +484,15 @@ public sealed class BelongingsDailyService(SchoolDbContext db, ICurrentUser curr
                 .Where(m => m.TimetableAssignmentId == sessionId && m.Record.Date == date && ids.Contains(m.Record.StudentId))
                 .Select(m => new
                 {
-                    m.Id, m.Record.StudentId, m.Book, m.CopyBook, m.Notes, m.UpdatedAt, By = m.UpdatedBy ?? m.RecordedBy,
+                    m.Id, m.Record.StudentId, m.Book, m.CopyBook, m.Homework, m.HomeworkSubmittedAt, m.HomeworkNote, m.Notes, m.UpdatedAt, By = m.UpdatedBy ?? m.RecordedBy,
                     Corrections = db.BelongingsChanges.Count(h => h.AcademicMaterialRecordId == m.Id),
                 }).ToListAsync(ct))
             .ToDictionary(r => r.StudentId);
         return students.Select(s =>
         {
             rows.TryGetValue(s.Id, out var r);
-            return new AcademicStudentRow(s.Id, s.Name, r?.Id, r?.Book, r?.CopyBook, r?.Notes, r?.Corrections ?? 0, r?.UpdatedAt, r?.By);
+            return new AcademicStudentRow(s.Id, s.Name, r?.Id, r?.Book, r?.CopyBook, r?.Homework, r?.HomeworkSubmittedAt, r?.HomeworkNote,
+                r?.Notes, r?.Corrections ?? 0, r?.UpdatedAt, r?.By);
         }).ToList();
     }
 
@@ -419,6 +521,56 @@ public sealed class BelongingsDailyService(SchoolDbContext db, ICurrentUser curr
             if (row.CopyBook is null) { row.CopyBook = ItemStatus.Green; n++; }
             return n == 0 ? null : n == 2 ? "Book and Copy Book Available" : "Marked Available";
         }, ct);
+
+    public Task<AcademicMarkResult> SetHomeworkAsync(int sessionId, DateOnly date, int studentId, HomeworkStatus status, DateTime? submittedAt, string? note,
+        CancellationToken ct = default)
+    {
+        static Task<AcademicMarkResult> Fail(string message) => Task.FromResult(new AcademicMarkResult(false, message, null, null));
+        if (!Enum.IsDefined(status)) return Fail("Choose Delivered on time, Late or Not delivered.");
+        if (status == HomeworkStatus.OnTime) return ClearAcademicAsync(sessionId, date, studentId, "Homework", ct);
+        var clean = note?.Trim() is { Length: > 0 } n ? n : null;
+        if (clean?.Length > AcademicMaterialRecord.NotesMaxLength) return Fail($"Use {AcademicMaterialRecord.NotesMaxLength} characters or fewer for the note.");
+        DateTime? at = null;
+        if (status == HomeworkStatus.Late)
+        {
+            // The actual hand-in time, on the school clock: on or after the lesson's date, never in the future.
+            if (submittedAt is not { } t) return Fail("Enter when the homework was actually handed in (date and time).");
+            at = new DateTime(t.Year, t.Month, t.Day, t.Hour, t.Minute, 0, DateTimeKind.Unspecified);
+            if (DateOnly.FromDateTime(at.Value) < date) return Fail($"The hand-in time cannot be before the lesson ({date.ToString("d MMM yyyy", C)}).");
+            if (at > _time.Now) return Fail("The hand-in time cannot be in the future.");
+        }
+        return AcademicWriteAsync(sessionId, date, studentId, (row, context) =>
+        {
+            if (row.Homework == status && row.HomeworkSubmittedAt == at && row.HomeworkNote == clean) return null;
+            if (row.Homework is not null && (row.Homework != status || row.HomeworkSubmittedAt != at))
+                Change(row.Record, row, "Homework", context, HomeworkStatuses.Describe(row.Homework, row.HomeworkSubmittedAt), HomeworkStatuses.Describe(status, at));
+            if (row.HomeworkNote is not null && row.HomeworkNote != clean) Change(row.Record, row, "Homework note", context, row.HomeworkNote, clean);
+            (row.Homework, row.HomeworkSubmittedAt, row.HomeworkNote) = (status, at, clean);
+            return $"Homework: {HomeworkStatuses.Describe(status, at)}";
+        }, ct);
+    }
+
+    public Task<AcademicMarkResult> ClearAcademicAsync(int sessionId, DateOnly date, int studentId, string item, CancellationToken ct = default)
+    {
+        if (item is not ("Book" or "CopyBook" or "Homework")) return Task.FromResult(new AcademicMarkResult(false, "Choose Book, Copy Book or Homework.", null, null));
+        var label = AcademicExceptions.ItemLabel(item);
+        return AcademicWriteAsync(sessionId, date, studentId, (row, context) =>
+        {
+            if (item == "Homework")
+            {
+                if (row.Homework is null) return null;
+                Change(row.Record, row, "Homework", context, HomeworkStatuses.Describe(row.Homework, row.HomeworkSubmittedAt), "Delivered on time (default)");
+                if (row.HomeworkNote is not null) Change(row.Record, row, "Homework note", context, row.HomeworkNote, null);
+                (row.Homework, row.HomeworkSubmittedAt, row.HomeworkNote) = (null, null, null);
+                return "Homework: back to Delivered on time";
+            }
+            var before = item == "Book" ? row.Book : row.CopyBook;
+            if (before is null) return null;
+            if (item == "Book") row.Book = null; else row.CopyBook = null;
+            Change(row.Record, row, label, context, BelongingsStatus.Label(before), "Available (default)");
+            return $"{label}: back to Available";
+        }, ct);
+    }
 
     public Task<AcademicMarkResult> SaveAcademicNotesAsync(int sessionId, DateOnly date, int studentId, string? notes, CancellationToken ct = default)
     {
@@ -450,7 +602,7 @@ public sealed class BelongingsDailyService(SchoolDbContext db, ICurrentUser curr
         var student = (await Lessons.RosterAsync(db, [lesson.ClassId], date, ct)).FirstOrDefault(s => s.Id == studentId);
         if (student is null) return Fail("This student is not in the class on this date. Refresh the page.");
         var quarter = await QuarterOnAsync(date, ct);
-        if (quarter is null) return Fail("This date is not inside a quarter of the School Calendar. Set the quarter dates first.");
+        if (quarter is null) return Fail(NoQuarter(date));
         var department = await db.TimetableAssignments.Where(t => t.Id == sessionId).Select(t => t.DepartmentId).FirstAsync(ct);
         var context = $"{lesson.Subject} · {lesson.Period}";
 
@@ -496,21 +648,27 @@ public sealed class BelongingsDailyService(SchoolDbContext db, ICurrentUser curr
     private async Task<AcademicStudentRow> AcademicRowAsync(int sessionId, StudentPick student, DateOnly date, CancellationToken ct) =>
         (await AcademicRowsAsync(sessionId, [(student.Id, student.Name)], date, ct))[0];
 
-    private async Task<DailyCounts> AcademicCountsAsync(int sessionId, int classId, DateOnly date, CancellationToken ct)
+    private async Task<AcademicCounts> AcademicCountsAsync(int sessionId, int classId, DateOnly date, CancellationToken ct)
     {
         var roster = await Lessons.RosterAsync(db, [classId], date, ct);
-        var rows = await AcademicRowsAsync(sessionId, roster.Select(r => (r.Id, r.Name)).ToList(), date, ct);
-        return new(rows.Count, rows.Count(r => r.Complete), rows.Count(r => r.Started), rows.Aggregate(ReadinessCounts.Zero, (a, r) => a + r.Readiness));
+        return AcademicCounts.Of(await AcademicRowsAsync(sessionId, roster.Select(r => (r.Id, r.Name)).ToList(), date, ct));
     }
 
     // ------------------------------------------------------------------ shared
 
-    private sealed record QuarterOn(int Id, string Year);
+    private sealed record QuarterOn(int Id, string Name, string Year);
 
-    /// <summary>The quarter (8 school weeks) holding the date: every record belongs to one.</summary>
+    /// <summary>
+    /// The quarter holding the date, found from the date alone (never chosen by hand): every record belongs to one. A quarter
+    /// holds the dates of its School Calendar (or its 8 school weeks while those are not set): <see cref="QuarterCalendar.RecordRange"/>.
+    /// </summary>
     private Task<QuarterOn?> QuarterOnAsync(DateOnly date, CancellationToken ct) =>
-        db.AcademicQuarters.AsNoTracking().Where(q => q.StartDate <= date && q.EndDate >= date)
-            .Select(q => new QuarterOn(q.Id, q.AcademicYear.Name)).FirstOrDefaultAsync(ct);
+        db.AcademicQuarters.AsNoTracking().Holding(date)
+            .OrderBy(q => q.CalendarStartDate == null ? 1 : 0).ThenBy(q => q.AcademicYearId).ThenBy(q => q.Number)
+            .Select(q => new QuarterOn(q.Id, q.Name, q.AcademicYear.Name)).FirstOrDefaultAsync(ct);
+
+    private static string NoQuarter(DateOnly date) =>
+        $"{date.ToString("d MMMM yyyy", C)} is not inside any quarter of the School Calendar, and every record belongs to a quarter. Nothing was saved.";
 
     /// <summary>The academic year whose School Calendar (or quarters) cover the date, for the page header.</summary>
     private Task<string?> YearNameOnAsync(DateOnly date, CancellationToken ct) =>
@@ -528,7 +686,7 @@ public sealed class BelongingsDailyService(SchoolDbContext db, ICurrentUser curr
         var student = await Lessons.StudentOnAsync(db, studentId, date, ct);
         if (student is null) return (null, null, "This student no longer exists. Refresh the page.");
         var quarter = await QuarterOnAsync(date, ct);
-        if (quarter is null) return (null, null, "This date is not inside a quarter of the School Calendar. Set the quarter dates first.");
+        if (quarter is null) return (null, null, NoQuarter(date));
         return (student, quarter.Id, null);
     }
 

@@ -9,8 +9,8 @@ using SchoolManagement.Web.Services.Pdf;
 namespace SchoolManagement.Tests;
 
 /// <summary>
-/// Classes page → Download Summary (school / stage / class summary) and Download Students (one A4 portrait page per class
-/// with # and Student Name only), both from the same roster.
+/// Classes page → Download Summary (school / stage / class summary) and Download Students PDF (the Student Register: one A4
+/// portrait page per class with No., Student Name, REL and Second Language).
 /// </summary>
 [Collection("db")]
 public sealed partial class ClassRosterReportTests(DbFixture fx)
@@ -57,100 +57,82 @@ public sealed partial class ClassRosterReportTests(DbFixture fx)
     }
 
     [Fact]
-    public async Task Students_report_has_one_portrait_page_per_class_with_only_number_and_name()
+    public async Task Students_register_prints_each_class_on_one_portrait_page_as_the_students_list_shows_it()
     {
         await using var db = fx.NewContext();
-        var teams = new ClassTeamService(db, new TestUser());
-        var year = await teams.CurrentYearAsync();
-        // A KG2 class of this test only, with a Homeroom Teacher and an Arabic-named student (removed at the end).
-        var created = await DbFixture.Classes(db).CreateInGradeAsync("KG", 2, DbFixture.Unique()[..3].ToUpperInvariant(), 20, true);
-        Assert.True(created.Succeeded);
-        var kg = created.EntityId!.Value;
-        const string arabic = "أحمد محمد عبد الله";
+        var (kg, className) = await RegisterTestData.SeedAsync(db);
         try
         {
-            var (teacher, teacherName) = await fx.NewTeacherAsync();
-            if (year is not null) Assert.True((await teams.SaveAsync(kg, year.Id, teacher, null)).Succeeded);
-            db.Students.Add(new Student { FullName = arabic, NormalizedName = arabic, SchoolClassId = kg });
-            // A very large class (61 students) must still fit on its one page (scaled to fit, never split).
-            for (var i = 1; i <= 60; i++)
-                db.Students.Add(new Student { FullName = $"Large Class Student {i:00}", NormalizedName = $"LARGE CLASS STUDENT {i:00}", SchoolClassId = kg });
-            await db.SaveChangesAsync();
-
+            // The register: every class in the Classes pages' order, each exactly the Students list of that class
+            // (Students → class filter): the same rows, fields and order, and the same Second Language rule.
+            var students = DbFixture.Students(db);
             var roster = await Service(db).LoadAsync();
-            var report = ClassRosterReports.Students(roster, "Test School");
-            var placed = ClassRosterReports.Placed(roster).ToList();
-
-            // One dedicated portrait page per class, in the Classes pages' order.
-            Assert.True(report.Portrait);
-            Assert.Empty(report.Sections);
-            Assert.Equal(roster.AllClasses.Count(), report.Pages!.Count);
-            Assert.Equal(placed.Select(x => $"Class {x.Class.Name}"), report.Pages.Select(p => p.Subtitle));
-
-            foreach (var (page, c) in report.Pages.Zip(placed.Select(x => x.Class)))
+            var register = StudentRegisters.From(roster, await students.ListAllAsync(StudentRegisters.Query()), new SchoolProfile("Test School", "2026–2027"));
+            var placed = ClassRosterReports.Placed(roster).Select(x => x.Class).ToList();
+            Assert.Equal(placed.Select(c => c.Name), register.Classes.Select(c => c.Name));
+            foreach (var (rc, c) in register.Classes.Zip(placed))
             {
-                var table = Assert.Single(page.Sections.OfType<PdfTable>());
-                // Exactly # (the row number, 1, 2, 3…) and Student Name; no Student ID column or value anywhere.
-                Assert.True(table.RowNumbers);
-                Assert.Equal(["Student Name"], table.Columns.Select(col => col.Header));
-                Assert.Equal(c.Students.Select(s => s.FullName), table.Rows.Select(r => Assert.Single(r).Text));
-                var fields = Assert.Single(page.Sections.OfType<PdfFields>());
-                Assert.DoesNotContain(fields.Items, f => f.Label.Contains("ID", StringComparison.Ordinal));
-                var values = fields.Items.ToDictionary(f => f.Label, f => f.Value.Text);
-                Assert.Equal((c.Students.Count.ToString(), c.Capacity.ToString(), Math.Max(0, c.Capacity - c.Students.Count).ToString()),
-                    (values["Enrolled students"], values["Class capacity"], values["Available places"]));
-                Assert.Equal(c.Homeroom ?? "Not assigned", values["Homeroom Teacher"]);
-                Assert.Equal(c.CoTeacher ?? "Not assigned", values["Co-Teacher"]);
+                var listQuery = new StudentListQuery { ClassId = c.Id };
+                Assert.Equal(await students.ListAllAsync(listQuery), rc.Students);
+                Assert.Equal(await students.AnySecondLanguageAsync(listQuery), rc.ShowSecondLanguage);
             }
-            // Every student exactly once across the pages.
-            Assert.Equal(await db.Students.CountAsync(), report.Pages.Sum(p => p.Sections.OfType<PdfTable>().Single().Rows.Count));
+            Assert.Equal(await db.Students.CountAsync(), register.TotalStudents);
+            Assert.Equal(register.TotalStudents, register.Classes.SelectMany(c => c.Students).Select(s => s.Id).Distinct().Count());   // nobody twice
 
-            var name = roster.AllClasses.Single(c => c.Id == kg).Name;
-            var mine = report.Pages.Single(p => p.Subtitle == $"Class {name}");
-            var info = mine.Sections.OfType<PdfFields>().Single().Items.ToDictionary(f => f.Label, f => f.Value.Text);
-            if (year is not null) Assert.Equal(teacherName, info["Homeroom Teacher"]);
-            Assert.Equal(("KG Stages", "KG2", "Not assigned"), (info["Stage"], info["Grade"], info["Co-Teacher"]));
-            var rows = mine.Sections.OfType<PdfTable>().Single().Rows;
-            Assert.Equal(61, rows.Count);
-            Assert.Contains(rows, r => r[0].Text == arabic);
+            // The test class's cells, exactly as the list renders them: numbers in the official order ("—" without one, last),
+            // the star on its highlighted row, the blue name, the "#" mark, the second language, the parent's number.
+            var mine = register.Classes.Single(c => c.Name == className);
+            Assert.Equal(RegisterTestData.Order, mine.Students.Select(s => s.FullName));
+            Assert.Equal(Enumerable.Range(1, mine.Students.Count - 1).Select(i => i.ToString()).Append("—"), mine.Students.Select(StudentRegisters.Number));
+            var star = mine.Students.Single(s => s.FullName == RegisterTestData.StarName);
+            Assert.Equal((true, "#FBE5D6", (string?)null), (StudentRegisters.IsStar(star), StudentRegisters.Highlight(star), StudentRegisters.NameColor(star)));
+            var blue = mine.Students.Single(s => s.FullName == RegisterTestData.BlueName);
+            Assert.Equal(("#0000FF", (string?)null, (string?)null), (StudentRegisters.NameColor(blue), StudentRegisters.Highlight(blue), StudentRegisters.Mark(blue)));
+            var hash = mine.Students.Single(s => s.FullName == RegisterTestData.HashName);
+            Assert.Equal(("#", false, "Deutsch", "#C5E0B3"), (StudentRegisters.Mark(hash), StudentRegisters.IsStar(hash), StudentRegisters.Language(hash), StudentRegisters.Highlight(hash)));
+            var phone = mine.Students.Single(s => s.FullName == RegisterTestData.PhoneName);
+            Assert.Equal(("Bus  ·  +20 100 123 4567", "CH"), (StudentRegisters.Contact(phone), StudentRegisters.Religion(phone)));
+            var plain = mine.Students.Single(s => s.FullName == "Classmate Student 01");
+            Assert.Equal(("—  ·  —", "—", "—", (string?)null, (string?)null, (string?)null),
+                (StudentRegisters.Contact(plain), StudentRegisters.Religion(plain), StudentRegisters.Language(plain), StudentRegisters.Mark(plain), StudentRegisters.Highlight(plain), StudentRegisters.NameColor(plain)));
+            Assert.True(mine.ShowSecondLanguage && mine.HasStar && mine.HasOtherMark && mine.HasColours);
 
-            // The real PDF: A4 portrait (595 × 842 pt), exactly one page per class — none split, none shared.
-            var pdf = await fx.Factory.CreateClient().GetAsync("/classes/students-report");
-            Assert.Equal("application/pdf", pdf.Content.Headers.ContentType?.MediaType);
-            var bytes = await pdf.Content.ReadAsByteArrayAsync();
-            var (pages, sizes) = PdfPages(bytes);
-            Assert.Equal(await db.Classes.CountAsync(), pages);
+            Assert.Equal(("Test School", roster.YearName ?? "2026–2027"), (register.SchoolName, register.AcademicYear));
+            Assert.Null(StudentRegisters.From(roster, [], new SchoolProfile(SettingsService.DefaultSchoolName, null)).SchoolName);
+            Assert.Equal(("No students", "1 Student", "15 Students"), (StudentRegisters.Count(0), StudentRegisters.Count(1), StudentRegisters.Count(15)));
+            Assert.Equal("Students_2026-2027.pdf", StudentRegisters.FileName(register with { AcademicYear = "2026–2027" }, "pdf"));
+            Assert.Equal("Academic Year 2026–2027", StudentRegisters.Year("2026-2027"));
+
+            // The real PDF: A4 portrait (595 × 842 pt), exactly one page per class, in the Classes pages' order.
+            var response = await fx.Factory.CreateClient().GetAsync("/classes/students-report");
+            Assert.Equal("application/pdf", response.Content.Headers.ContentType?.MediaType);
+            Assert.Matches(@"^Students(_[\w-]+)?\.pdf$", response.Content.Headers.ContentDisposition?.FileName?.Trim('"') ?? "");
+            var bytes = await response.Content.ReadAsByteArrayAsync();
+            var (_, sizes) = PdfPages(bytes);
             Assert.Equal(["595x842"], sizes);
 
-            // Read back: page i holds class i — its heading and every one of its students — and nothing about student ids.
-            static string Squash(string s) => Regex.Replace(s, @"\s+", "");
             using var doc = UglyToad.PdfPig.PdfDocument.Open(bytes);
-            var texts = doc.GetPages().Select(p => Squash(p.Text)).ToList();
-            var fresh = ClassRosterReports.Placed(await Service(db).LoadAsync()).Select(x => x.Class).ToList();
+            var texts = doc.GetPages().Select(p => RegisterPdf.Squash(p.Text)).ToList();
+            var freshRegister = StudentRegisters.From(await Service(db).LoadAsync(), await students.ListAllAsync(StudentRegisters.Query()), new SchoolProfile(null, null));
+            var fresh = freshRegister.Classes;
             Assert.Equal(fresh.Count, texts.Count);
-            for (var i = 0; i < texts.Count; i++)
-            {
-                Assert.Contains(Squash($"Class {fresh[i].Name}"), texts[i]);
-                Assert.Contains(fresh[i].Students.Count == 0 ? "Nostudentsareenrolledinthisclass." : "#StudentName", texts[i]);
-                Assert.DoesNotContain("StudentID", texts[i]);
-                Assert.Contains(Squash($"Page {i + 1} of {texts.Count}"), texts[i]);
-                // Latin names are compared as text (PdfPig returns Arabic in visual order; its rendering is checked on screen).
-                foreach (var s in fresh[i].Students.Where(s => !IsArabic(s.FullName)))
-                    Assert.Contains(Squash(s.FullName), texts[i]);
-                // Another class's students are never on this page.
-                var here = fresh[i].Students.Select(s => Squash(s.FullName)).ToList();
-                foreach (var other in fresh.Where((_, j) => j != i).SelectMany(c => c.Students).Where(s => !IsArabic(s.FullName)))
-                {
-                    var otherName = Squash(other.FullName);
-                    if (!here.Any(h => h.Contains(otherName, StringComparison.Ordinal))) Assert.DoesNotContain(otherName, texts[i]);
-                }
-            }
+            for (var i = 0; i < fresh.Count; i++) RegisterPdf.AssertClassPage(fresh[i], texts[i], freshRegister.AcademicYear?.Trim().Replace('-', '–'));
+
+            // The test class (28 students) on its one page at full size: the list's order, the number directly before the
+            // name (no initials), the "#" mark beside its name, the language; no contact details, no legend.
+            var minePage = texts[fresh.ToList().FindIndex(c => c.Name == className)];
+            var positions = RegisterTestData.Order.Where(n => !IsArabic(n)).Select(n => minePage.IndexOf(RegisterPdf.Squash(n), StringComparison.Ordinal)).ToList();
+            Assert.Equal(positions.Order(), positions);
+            Assert.Contains("1" + RegisterPdf.Squash(RegisterTestData.StarName), minePage);
+            Assert.Contains(RegisterPdf.Squash(RegisterTestData.HashName) + "#", minePage);
+            Assert.Contains("Deutsch", minePage);
+            Assert.DoesNotContain("+201001234567", minePage);                           // no Dismissal · Parent
+            var mineWords = doc.GetPage(fresh.ToList().FindIndex(c => c.Name == className) + 1).GetWords();
+            Assert.Equal([10.5], mineWords.Where(w => w.Text is "Zeina" or "Mona").Select(w => Math.Round(w.Letters[0].PointSize, 1)).Distinct());
         }
         finally
         {
             await db.Students.Where(s => s.SchoolClassId == kg).ExecuteDeleteAsync();
-            await db.ClassTeachingHistory.Where(h => h.SchoolClassId == kg).ExecuteDeleteAsync();
-            await db.ClassTeachingAssignments.Where(a => a.SchoolClassId == kg).ExecuteDeleteAsync();
             await db.Classes.Where(c => c.Id == kg).ExecuteDeleteAsync();
         }
     }
@@ -187,7 +169,7 @@ public sealed partial class ClassRosterReportTests(DbFixture fx)
     }
 
     [Fact]
-    public async Task Classes_page_offers_four_independent_downloads_only_there()
+    public async Task Classes_page_offers_four_downloads_and_the_students_list_the_two_students_ones()
     {
         var client = fx.Factory.CreateClient();
         var html = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/classes"));
@@ -201,11 +183,25 @@ public sealed partial class ClassRosterReportTests(DbFixture fx)
         Assert.Equal(2, Regex.Matches(group, "dl-pdf").Count);
         Assert.Equal(2, Regex.Matches(group, "dl-xlsx").Count);
         Assert.True(html.IndexOf("All classes", StringComparison.Ordinal) < start);
-        foreach (var url in new[] { "/students", "/classes/stages/kg", "/classes/stages/elementary", "/classes/stages/high", "/classes/all" })
+        foreach (var url in new[] { "/classes/stages/kg", "/classes/stages/elementary", "/classes/stages/high", "/classes/all", "/staff", "/belongings", "/students/behaviour" })
         {
             var page = await client.GetStringAsync(url);
             foreach (var endpoint in new[] { "/classes/students-report", "/classes/summary-excel", "/classes/students-excel" })
                 Assert.DoesNotContain(endpoint, page);
+        }
+
+        // The Students list and the Students hub: the same two Students buttons (same markup and endpoints), not the summary ones.
+        foreach (var url in new[] { "/students", "/students/hub" })
+        {
+            var students = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync(url));
+            var at = students.IndexOf("class-downloads", StringComparison.Ordinal);
+            Assert.True(at > 0);
+            var own = students[at..students.IndexOf("</div>", at, StringComparison.Ordinal)];
+            var studentLinks = Regex.Matches(own, "href=\"([^\"]+)\"[^>]*aria-label=\"([^\"]+)\"").Select(m => (m.Groups[1].Value, m.Groups[2].Value)).ToList();
+            Assert.Equal([("/classes/students-report", "Download Students PDF"), ("/classes/students-excel", "Download Students Excel")], studentLinks);
+            Assert.Equal((1, 1), (Regex.Matches(own, "dl-pdf").Count, Regex.Matches(own, "dl-xlsx").Count));
+            Assert.Equal(group[group.IndexOf("/classes/students-report", StringComparison.Ordinal)..].Trim()[..200], own[own.IndexOf("/classes/students-report", StringComparison.Ordinal)..].Trim()[..200]);
+            Assert.DoesNotContain("/classes/summary-excel", students);
         }
     }
 
@@ -216,4 +212,70 @@ public sealed partial class ClassRosterReportTests(DbFixture fx)
 
     [GeneratedRegex(@"/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]")]
     private static partial Regex MediaBox();
+}
+
+/// <summary>
+/// A KG2 class of a test only, holding every indicator of the official name list (removed by the test): list numbers out of
+/// alphabetical order, a star on a highlighted row, a blue name, a "#" mark on a green row with a second language, a parent's
+/// number with a dismissal method, an Arabic name, a student without a number, and classmates for a full page (28 in all).
+/// </summary>
+internal static class RegisterTestData
+{
+    public const string StarName = "Zeina Star Highlight";
+    public const string BlueName = "Adam Blue Name";
+    public const string HashName = "Mona Hash Mark";
+    public const string PhoneName = "Karim Parent Phone";
+    public const string ArabicName = "أحمد محمد عبد الله";
+    public const string Unnumbered = "Bassem Without Number";
+
+    /// <summary>The Students list's order in the class: by list number, the student without one last.</summary>
+    public static readonly string[] Order =
+        [StarName, BlueName, HashName, PhoneName, ArabicName, .. Enumerable.Range(1, 22).Select(i => $"Classmate Student {i:00}"), Unnumbered];
+
+    private static Student With(Student s, Action<Student> set) { set(s); return s; }
+
+    public static async Task<(int Id, string Name)> SeedAsync(SchoolManagement.Web.Data.SchoolDbContext db)
+    {
+        var created = await DbFixture.Classes(db).CreateInGradeAsync("KG", 2, TextNormalizer.ClassKey(DbFixture.Unique()[..3]).ToUpperInvariant(), 40, true);
+        Assert.True(created.Succeeded);
+        var id = created.EntityId!.Value;
+        Student S(string name, int? no) => new() { FullName = name, NormalizedName = TextNormalizer.NameKey(name), SchoolClassId = id, ListNumber = no };
+        db.Students.AddRange(
+            S(Unnumbered, null),
+            With(S(StarName, 1), s => { s.NameMarker = "*"; s.HighlightColor = "#FBE5D6"; s.Religion = "M"; }),
+            With(S(BlueName, 2), s => { s.NameColor = "#0000FF"; s.Religion = "M"; }),
+            With(S(HashName, 3), s => { s.NameMarker = " #"; s.HighlightColor = "#C5E0B3"; s.SecondLanguage = "G"; s.Religion = "M"; }),
+            With(S(PhoneName, 4), s => { s.ParentContactNumber = "+20 100 123 4567"; s.DismissalMethod = DismissalMethod.Bus; s.Religion = "CH"; }),
+            S(ArabicName, 5));
+        for (var i = 1; i <= 22; i++) db.Students.Add(S($"Classmate Student {i:00}", 5 + i));
+        await db.SaveChangesAsync();
+        return (id, (await db.Classes.SingleAsync(c => c.Id == id)).Name);
+    }
+}
+
+/// <summary>Reading the Student Register PDF back: what each class's one page must hold.</summary>
+internal static class RegisterPdf
+{
+    /// <summary>The text without spaces and without the invisible bidi isolation marks the PDF puts around names (Iso).</summary>
+    public static string Squash(string s) => System.Text.RegularExpressions.Regex.Replace(s, "[\\s\u200E\u200F\u202A-\u202E\u2066-\u2069]+", "");
+
+    /// <summary>
+    /// A class's page: the header (the class, the academic year, the student count) and the minimal footer naming the class;
+    /// the headings No. · Student Name · REL (· Second Language when the class has one), nothing else; every Latin name whole.
+    /// No "Student Register", no legend, no continuation.
+    /// </summary>
+    public static void AssertClassPage(RegisterClass c, string page, string? year = "2026–2027")
+    {
+        Assert.Contains(Squash(c.Name), page);
+        if (year is not null) Assert.Contains(Squash($"{c.Name} · Academic Year {year}"), page);   // the footer
+        Assert.Contains($"STUDENTS{c.Students.Count}", page);
+        var heads = "NO.STUDENTNAMEREL";
+        Assert.Contains(heads, page);
+        Assert.Equal(c.ShowSecondLanguage, page.Contains("LANGUAGE"));
+        foreach (var gone in new[] { "StudentRegister", "STUDENTREGISTER", "officialnamelist", "(continued)", "DISMISSAL", "PARENT", "ADDED", "StudentID" })
+            Assert.DoesNotContain(gone, page);
+        if (c.Students.Count == 0) Assert.Contains("Nostudentsareenrolledinthisclass.", page);
+        foreach (var s in c.Students.Where(s => !s.FullName.Any(ch => ch is >= '\u0600' and <= '\u06FF')))
+            Assert.Contains(Squash(s.FullName), page);
+    }
 }

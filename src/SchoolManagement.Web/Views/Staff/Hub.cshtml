@@ -19,6 +19,14 @@
         <h1 class="page-title">@Model.Title</h1>
         <p class="page-sub">@Model.Subtitle</p>
     </div>
+    @if (Model.StudentDownloads)
+    {
+        <div class="page-head__actions page-head__actions--below">
+            <div class="class-downloads" role="group" aria-label="Download students">
+                <partial name="_StudentRegisterDownloads" />
+            </div>
+        </div>
+    }
 </div>
 
 <nav class="hub @(Model.Large ? "hub--large" : "") @(Model.Variant is null ? "" : "hub--" + Model.Variant)" aria-label="@Model.Title sections">

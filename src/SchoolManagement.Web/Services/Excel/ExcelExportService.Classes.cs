@@ -1,3 +1,4 @@
+using System.Globalization;
 using ClosedXML.Excel;
 using SchoolManagement.Web.Common;
 using SchoolManagement.Web.Services.Pdf;
@@ -15,7 +16,6 @@ public sealed partial class ExcelExportService
     private static readonly XLColor Brand = XLColor.FromHtml("#6D28D9");
     private static readonly XLColor Ink = XLColor.FromHtml("#131829");
     private static readonly XLColor Muted = XLColor.FromHtml("#5F6A82");
-    private static readonly XLColor LabelFill = XLColor.FromHtml("#F1F2F8");
     private static readonly XLColor Zebra = XLColor.FromHtml("#F7F8FC");
     private static readonly XLColor StatFill = XLColor.FromHtml("#F3EEFF");
     private const string DateTimeFormat = "d mmm yyyy, h:mm AM/PM";
@@ -235,125 +235,226 @@ public sealed partial class ExcelExportService
         return candidate;
     }
 
-    public byte[] ClassesStudents(ClassRoster r, string schoolName, string? academicYear)
+    /// <summary>
+    /// Download Students Excel: the Student Register (<see cref="StudentRegister"/>, the PDF's exact data) as one workbook with
+    /// a worksheet per class, designed like the PDF page: a light header card on one central axis (the THRYD logo, the class
+    /// name, then the academic year and the student count), a navy heading band, hairlines between students. Each sheet is
+    /// the Students list of that class: No., Student Name with its mark, REL, Second Language when the class has any,
+    /// Dismissal · Parent and Added, in the list's order, with the official list's row colour on the row, its name colour on
+    /// the name and the star (★) or other printed mark beside the name. A native Excel table (filters, sorting), a frozen
+    /// heading row, and an A4 portrait print of one page per class. No banding, so a coloured row is always the list's.
+    /// </summary>
+    public byte[] ClassesStudents(StudentRegister register, byte[]? logo)
     {
-        var placed = ClassRosterReports.Placed(r).ToList();
+        const int headerRow = 6;                 // 1 margin, 2–4 the header card, 5 spacer, 6 column headings, 7… students
+        const string font = "Segoe UI";          // a clean sans available wherever Excel runs on Windows; the PDF uses Manrope
+        const string star = "★";
+        static XLColor C(string hex) => XLColor.FromHtml(hex);
+        var navy = C(StudentRegisters.Palette.Navy);
+        var muted = C(StudentRegisters.Palette.Muted);
+        var label = C(StudentRegisters.Palette.Label);
+        var rule = C(StudentRegisters.Palette.RowRule);
+        var year = StudentRegisters.Year(register.AcademicYear);
+
         using var wb = new XLWorkbook();
-        var sheetNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Class Index" };
-        var tableNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "ClassIndex" };
-        var sheets = placed.Select(x => SheetName(x.Class.Name, sheetNames)).ToList();
+        wb.Style.Font.FontName = font;
+        wb.Style.Font.FontSize = 11;
+        wb.Properties.Title = year is null ? StudentRegisters.Title : $"{StudentRegisters.Title} — {year}";
+        wb.Properties.Author = register.SchoolName ?? "THRYD";
+        wb.Properties.Company = register.SchoolName ?? "";
+        var sheetNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var tableNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // One name width for every sheet, so the workbook reads the same from class to class; long names stay fully visible.
+        var longest = register.Classes.SelectMany(c => c.Students).Select(s => s.FullName.Length + (StudentRegisters.Mark(s) is { } m ? m.Length + 1 : 0))
+            .DefaultIfEmpty(0).Max();
+        var nameWidth = Math.Clamp(longest * 1.15 + 5, 34, 72);
 
-        // Class Index: every class with its worksheet (a link to it).
-        var index = wb.Worksheets.Add("Class Index");
-        TitleBlock(index, "Classes & Students Report — Class Index", schoolName, academicYear, 8);
-        DataTable(index, 4, ["#", "Class Name", "Academic Stage", "Grade", "Enrolled Students", "Class Capacity", "Available Places", "Worksheet"],
-            placed.Count, "ClassIndex");
-        for (var i = 0; i < placed.Count; i++)
+        foreach (var c in register.Classes)
         {
-            var (c, stage, _) = placed[i];
-            var line = 5 + i;
-            index.Cell(line, 1).Value = i + 1;
-            index.Cell(line, 2).Value = c.Name;
-            index.Cell(line, 2).Style.Font.Bold = true;
-            index.Cell(line, 3).Value = stage;
-            index.Cell(line, 4).Value = ClassRosterReports.Grade(c);
-            index.Cell(line, 5).Value = c.Students.Count;
-            index.Cell(line, 6).Value = c.Capacity;
-            index.Cell(line, 7).Value = ClassRosterReports.Free(c);
-            index.Cell(line, 8).Value = sheets[i];
-            index.Cell(line, 8).SetHyperlink(new XLHyperlink($"'{sheets[i].Replace("'", "''")}'!A1"));
-            index.Cell(line, 8).Style.Font.FontColor = Brand;
-            index.Cell(line, 8).Style.Font.Underline = XLFontUnderlineValues.Single;
-        }
-        var totals = 5 + placed.Count;
-        index.Cell(totals, 2).Value = "Total";
-        index.Cell(totals, 5).Value = placed.Sum(x => x.Class.Students.Count);
-        index.Cell(totals, 6).Value = placed.Sum(x => x.Class.Capacity);
-        index.Cell(totals, 7).Value = ClassRosterReports.Free(placed.Select(x => x.Class));
-        index.Range(totals, 1, totals, 8).Style.Font.Bold = true;
-        index.Range(totals, 1, totals, 8).Style.Fill.BackgroundColor = StatFill;
-        index.Range(totals, 1, totals, 8).Style.Border.TopBorder = XLBorderStyleValues.Medium;
-        index.Range(totals, 1, totals, 8).Style.Border.TopBorderColor = Brand;
-        index.SheetView.FreezeRows(4);
-        index.Columns(1, 8).AdjustToContents(4, totals, 6, 40);
-        Portrait(index, 4);
+            var ws = wb.Worksheets.Add(SheetName(c.Name, sheetNames));
+            ws.ShowGridLines = false;
 
-        // One worksheet per class: the student table (# and Student Name only) and, beside it, the class information.
-        for (var i = 0; i < placed.Count; i++)
-        {
-            var (c, stage, coordinator) = placed[i];
-            var ws = wb.Worksheets.Add(sheets[i]);
-            TitleBlock(ws, $"Class {c.Name} — Classes & Students Report", schoolName, academicYear, 5);
-
-            if (c.Students.Count > 0)
+            // The register's columns, in the list's order (Second Language only when the class has one), from column B.
+            var columns = new List<(string Header, double Width)>
             {
-                DataTable(ws, 4, ["#", "Student Name"], c.Students.Count, TableName("Students", c.Name, tableNames));
-                for (var s = 0; s < c.Students.Count; s++)
-                {
-                    ws.Cell(5 + s, 1).Value = s + 1; // serial number 1, 2, 3… — never the database id
-                    ws.Cell(5 + s, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-                    ws.Cell(5 + s, 2).Value = c.Students[s].FullName;
-                }
+                // Each heading has room beside its filter button.
+                (StudentRegisters.NumberHeader, 11), (StudentRegisters.NameHeader, nameWidth), (StudentRegisters.ReligionHeader, 10.5),
+            };
+            if (c.ShowSecondLanguage) columns.Add((StudentRegisters.LanguageHeader, 25));
+            columns.Add((StudentRegisters.ContactHeader, 27));
+            columns.Add((StudentRegisters.AddedHeader, 15));
+            const int first = 2;
+            var lastCol = first + columns.Count - 1;
+            int Col(string header) => first + columns.FindIndex(x => x.Header == header);
+            ws.Column(1).Width = 2.5;                    // a quiet left margin
+            for (var i = 0; i < columns.Count; i++) ws.Column(first + i).Width = columns[i].Width;
+            ws.Column(lastCol + 1).Width = 2.5;
+
+            // ---- The header card (rows 2–4), on one central axis like the PDF ----
+            ws.Row(1).Height = 8;
+            ws.Row(2).Height = 26;
+            ws.Row(3).Height = 40;
+            ws.Row(4).Height = 30;
+            ws.Row(5).Height = 12;
+            var card = ws.Range(2, first, 4, lastCol);
+            card.Style.Fill.BackgroundColor = C(StudentRegisters.Palette.Card);
+            card.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            card.Style.Border.OutsideBorderColor = C(StudentRegisters.Palette.CardBorder);
+
+            // The logo, centred over the table: the table's width in points from the column widths, the picture's offset in pixels.
+            if (logo is not null)
+            {
+                const int logoW = 94, logoH = 18;                       // 640 × 123 px logo, kept in proportion
+                using var stream = new MemoryStream(logo);
+                var widthPt = Enumerable.Range(first, columns.Count).Sum(k => ColumnPoints(ws.Column(k).Width));
+                var offset = Math.Max(0, (widthPt - logoW * 0.75) / 2);
+                var col = first;
+                while (col < lastCol && offset >= ColumnPoints(ws.Column(col).Width)) { offset -= ColumnPoints(ws.Column(col).Width); col++; }
+                var picture = ws.AddPicture(stream).MoveTo(ws.Cell(2, col), (int)Math.Round(offset / 0.75), 10).WithSize(logoW, logoH);
+                picture.Placement = ClosedXML.Excel.Drawings.XLPicturePlacement.Move;
+                picture.Name = "THRYD";
             }
             else
             {
-                ws.Cell(4, 1).Value = "#";
-                ws.Cell(4, 2).Value = "Student Name";
-                var head = ws.Range(4, 1, 4, 2);
-                head.Style.Font.Bold = true;
-                head.Style.Font.FontColor = HeaderText;
-                head.Style.Fill.BackgroundColor = HeaderFill;
-                ws.Cell(5, 2).Value = "No students are enrolled in this class.";
-                ws.Cell(5, 2).Style.Font.Italic = true;
-                ws.Cell(5, 2).Style.Font.FontColor = Muted;
+                var brand = ws.Range(2, first, 2, lastCol).Merge();
+                Styled(brand.FirstCell(), "THRYD", 12, navy, bold: true);
+                brand.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                brand.Style.Alignment.Vertical = XLAlignmentVerticalValues.Bottom;
             }
-            ws.Cell(4, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
 
-            var details = new (string Label, object Value)[]
+            // The class name: the focal point.
+            var title = ws.Range(3, first, 3, lastCol).Merge();
+            Styled(title.FirstCell(), c.Name, 26, navy, bold: true);
+            title.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            title.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+
+            // The academic year and the student count, side by side under it.
+            var meta = ws.Range(4, first, 4, lastCol).Merge();
+            var info = meta.FirstCell().GetRichText();
+            if (register.AcademicYear is { } y)
             {
-                ("School", schoolName), ("Academic Year", academicYear ?? "—"), ("Class", c.Name), ("Academic Stage", stage),
-                ("Grade", ClassRosterReports.Grade(c)), ("Status", c.IsActive ? "Active" : "Inactive"),
-                ("Homeroom Teacher", Assigned(c.Homeroom)), ("Co-Teacher", Assigned(c.CoTeacher)), ("Stage Coordinator", Assigned(coordinator)),
-                ("Total Enrolled Students", c.Students.Count), ("Class Capacity", c.Capacity), ("Available Places", ClassRosterReports.Free(c)),
-                ("Exported", SchoolTime.Current.Now),
-            };
-            ws.Cell(4, 4).Value = "Class Information";
-            ws.Range(4, 4, 4, 5).Style.Font.Bold = true;
-            ws.Range(4, 4, 4, 5).Style.Font.FontColor = HeaderText;
-            ws.Range(4, 4, 4, 5).Style.Fill.BackgroundColor = HeaderFill;
-            for (var d = 0; d < details.Length; d++)
+                info.AddText("ACADEMIC YEAR").SetFontName(font).SetFontSize(8).SetBold().SetFontColor(label);
+                info.AddText("   " + y.Trim().Replace('-', '–')).SetFontName(font).SetFontSize(11).SetBold().SetFontColor(navy);
+                info.AddText("          ").SetFontName(font).SetFontSize(11);
+            }
+            info.AddText("STUDENTS").SetFontName(font).SetFontSize(8).SetBold().SetFontColor(label);
+            info.AddText("   " + c.Students.Count.ToString(CultureInfo.InvariantCulture)).SetFontName(font).SetFontSize(11).SetBold()
+                .SetFontColor(C(StudentRegisters.Palette.AccentInk));
+            meta.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            meta.Style.Alignment.Vertical = XLAlignmentVerticalValues.Top;
+
+            // ---- Column headings: the PDF's navy band, upper-case ----
+            for (var i = 0; i < columns.Count; i++) ws.Cell(headerRow, first + i).Value = columns[i].Header.ToUpperInvariant();
+            var head = ws.Range(headerRow, first, headerRow, lastCol);
+            head.Style.Font.Bold = true;
+            head.Style.Font.FontSize = 9.5;
+            head.Style.Font.FontColor = XLColor.White;
+            head.Style.Fill.BackgroundColor = C(StudentRegisters.Palette.Band);
+            head.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+            head.Style.Alignment.Indent = 1;
+            ws.Cell(headerRow, first).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            ws.Cell(headerRow, first).Style.Alignment.Indent = 0;
+            ws.Row(headerRow).Height = 26;
+
+            var last = headerRow + Math.Max(1, c.Students.Count);
+            if (c.Students.Count > 0)
             {
-                var (label, value) = details[d];
-                ws.Cell(5 + d, 4).Value = label;
-                ws.Cell(5 + d, 4).Style.Font.Bold = true;
-                ws.Cell(5 + d, 4).Style.Font.FontColor = Muted;
-                ws.Cell(5 + d, 4).Style.Fill.BackgroundColor = LabelFill;
-                var cell = ws.Cell(5 + d, 5);
-                switch (value)
+                for (var i = 0; i < c.Students.Count; i++)
                 {
-                    case int n: cell.Value = n; cell.Style.Font.Bold = true; break;
-                    case DateTime dt: cell.Value = dt; cell.Style.DateFormat.Format = DateTimeFormat; break;
-                    default: cell.Value = value.ToString(); break;
-                }
-                cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
-            }
-            var box = ws.Range(4, 4, 4 + details.Length, 5);
-            box.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
-            box.Style.Border.OutsideBorderColor = Border;
-            box.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
-            box.Style.Border.InsideBorderColor = Border;
+                    var s = c.Students[i];
+                    var r = headerRow + 1 + i;
+                    var highlight = StudentRegisters.Highlight(s);
+                    var nameColor = StudentRegisters.NameColor(s);
+                    var text = C(highlight is null ? StudentRegisters.Palette.CellInk : StudentRegisters.Site.HighlightText);
+                    var soft = C(highlight is null ? StudentRegisters.Site.Muted : StudentRegisters.Site.HighlightText);
+                    var row = ws.Range(r, first, r, lastCol);
+                    if (highlight is not null) row.Style.Fill.BackgroundColor = C(highlight);   // the official list's row colour
+                    row.Style.Font.FontColor = text;
 
-            ws.Column(1).Width = 6;
-            var longest = c.Students.Count == 0 ? 0 : c.Students.Max(s => s.FullName.Length);
-            ws.Column(2).Width = Math.Clamp(longest * 1.15 + 4, 34, 70); // long names stay fully visible
-            ws.Column(3).Width = 3;
-            ws.Column(4).Width = 24;
-            ws.Column(5).Width = Math.Clamp(details.Max(x => x.Value.ToString()?.Length ?? 0) * 1.1 + 4, 28, 50);
-            ws.SheetView.FreezeRows(4);
-            Portrait(ws, 4);
+                    var no = ws.Cell(r, first);
+                    if (s.ListNumber is { } number) no.Value = number; else no.Value = StudentRegisters.Dash;
+                    no.Style.Font.FontColor = highlight is null ? C(StudentRegisters.Palette.NumberInk) : text;
+
+                    // The name in the list's weight and colour, then its mark as printed: ★ for "*" / "(*)", otherwise the mark itself.
+                    var name = ws.Cell(r, Col(StudentRegisters.NameHeader)).GetRichText();
+                    name.AddText(s.FullName).SetFontName(font + " Semibold").SetFontSize(10.5)
+                        .SetFontColor(C(nameColor ?? (highlight is null ? StudentRegisters.Site.Name : StudentRegisters.Site.HighlightName)));
+                    if (StudentRegisters.Mark(s) is { } mark)
+                    {
+                        if (StudentRegisters.IsStar(s)) name.AddText(" " + star).SetFontName(font).SetFontSize(10.5).SetFontColor(C(StudentRegisters.Site.Star));
+                        else name.AddText(" " + mark).SetFontName(font).SetFontSize(10.5).SetBold().SetFontColor(soft);
+                    }
+
+                    ws.Cell(r, Col(StudentRegisters.ReligionHeader)).Value = StudentRegisters.Religion(s);
+                    if (c.ShowSecondLanguage) ws.Cell(r, Col(StudentRegisters.LanguageHeader)).Value = StudentRegisters.Language(s);
+                    ws.Cell(r, Col(StudentRegisters.ContactHeader)).Value = StudentRegisters.Contact(s);
+                    var added = ws.Cell(r, Col(StudentRegisters.AddedHeader));
+                    added.Value = SchoolTime.Current.ToLocal(s.CreatedAt).Date;   // a real date (sorts and filters), shown as on the list
+                    added.Style.DateFormat.Format = "d mmm yyyy";
+                    added.Style.Font.FontColor = soft;
+                    added.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
+                    ws.Row(r).Height = 23;
+                }
+                var body = ws.Range(headerRow + 1, first, last, lastCol);
+                body.Style.Font.FontSize = 10;
+                body.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+                body.Style.Alignment.Indent = 1;
+                body.Style.Border.BottomBorder = XLBorderStyleValues.Thin;
+                body.Style.Border.BottomBorderColor = rule;
+                ws.Range(headerRow + 1, first, last, first).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                ws.Range(headerRow + 1, first, last, first).Style.Alignment.Indent = 0;
+
+                var table = ws.Range(headerRow, first, last, lastCol).CreateTable(TableName("Students", c.Name, tableNames));
+                table.Theme = XLTableTheme.None;
+                table.ShowAutoFilter = true;
+                table.ShowRowStripes = false;
+            }
+            else
+            {
+                Styled(ws.Cell(headerRow + 1, first + 1), StudentRegisters.EmptyText, 10.5, muted);
+                ws.Cell(headerRow + 1, first + 1).Style.Font.Italic = true;
+                ws.Cell(headerRow + 1, first + 1).Style.Alignment.Indent = 1;
+                ws.Row(headerRow + 1).Height = 26;
+                ws.Range(headerRow + 1, first, headerRow + 1, lastCol).Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+            }
+
+            ws.SheetView.FreezeRows(headerRow);
+            ws.SheetView.ZoomScale = 100;
+            ws.Cell(headerRow + 1, first + 1).SetActive();
+
+            // Print: A4 portrait, one page per class, like the PDF.
+            ws.PageSetup.PaperSize = XLPaperSize.A4Paper;
+            ws.PageSetup.PageOrientation = XLPageOrientation.Portrait;
+            ws.PageSetup.PrintAreas.Add(1, 1, last, lastCol + 1);
+            ws.PageSetup.FitToPages(1, 1);
+            ws.PageSetup.CenterHorizontally = true;
+            ws.PageSetup.Margins.Left = ws.PageSetup.Margins.Right = 0.45;
+            ws.PageSetup.Margins.Top = 0.45;
+            ws.PageSetup.Margins.Bottom = 0.6;
+            ws.PageSetup.Margins.Header = 0.25;
+            ws.PageSetup.Margins.Footer = 0.25;     // the footer sits below the table, never over its last row
+            ws.PageSetup.Footer.Left.AddText("THRYD" + (register.SchoolName is null ? "" : "  ·  " + register.SchoolName)).SetFontSize(8).SetFontColor(muted);
+            ws.PageSetup.Footer.Right.AddText(c.Name + (year is null ? "" : "  ·  " + year)).SetFontSize(8).SetFontColor(muted);
         }
 
-        index.SetTabActive();
+        if (wb.Worksheets.Count == 0)
+        {
+            // A school without classes still gets a valid workbook that says so.
+            var ws = wb.Worksheets.Add(StudentRegisters.Title);
+            Styled(ws.Cell(2, 2), "No classes are configured yet.", 11, muted);
+        }
+        wb.Worksheet(1).SetTabActive();
         return Save(wb);
+
+        static void Styled(IXLCell cell, string value, double size, XLColor color, bool bold = false)
+        {
+            cell.Value = value;
+            cell.Style.Font.FontSize = size;
+            cell.Style.Font.FontColor = color;
+            cell.Style.Font.Bold = bold;
+        }
+
+        // A column's width in points for the workbook's Segoe UI 11 (measured in Excel: 5.39 pt a character plus 3.9 pt padding).
+        static double ColumnPoints(double width) => 5.388 * width + 3.93;
     }
 }

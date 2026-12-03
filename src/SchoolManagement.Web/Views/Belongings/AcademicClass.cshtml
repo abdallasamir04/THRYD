@@ -20,7 +20,10 @@
     };
     string LessonHref(ClassLesson l) => $"/belongings/academic/classes/{d.ClassId}?date={date}&lesson={l.Lesson.SessionId}";
 }
-@section Head { <link rel="stylesheet" href="~/css/belongings.css" asp-append-version="true" /> }
+@section Head {
+    <link rel="stylesheet" href="~/css/belongings.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/academic-belongings.css" asp-append-version="true" />
+}
 
 <div class="page-head">
     <div class="page-head__text">
@@ -45,7 +48,9 @@ else if (d.Lessons.Count == 0)
 }
 else
 {
-    <section class="ses-now @(sel?.Phase == LessonPhase.InProgress ? "is-live" : "")" aria-label="Lesson">
+    @* Waiting for the next lesson today: the page reloads once when it starts (belongings.js), and the lesson then opens. *@
+    var opensAt = sel is null && d.IsToday && d.Next?.Lesson.Start is { } nextStart ? nextStart.ToString("HH:mm:ss", c) : null;
+    <section class="ses-now @(sel?.Phase == LessonPhase.InProgress ? "is-live" : "")" aria-label="Lesson" @(opensAt is null ? "" : Html.Raw($"data-bl-opens-at=\"{opensAt}\" data-bl-date=\"{date}\""))>
         @if (sel is { } s)
         {
             var l = s.Lesson;
@@ -60,6 +65,7 @@ else
             <dl class="ses-now__facts">
                 <div><dt>Class</dt><dd>@l.ClassName</dd></div>
                 <div><dt>Date</dt><dd>@l.Date.ToString("ddd d MMM yyyy", c)</dd></div>
+                <div><dt>Quarter</dt><dd>@(Model.Quarter is { } qn ? $"{qn} · {Model.YearName}" : "Outside every quarter")</dd></div>
                 <div><dt>Period</dt><dd>@l.Period</dd></div>
                 <div><dt>Starts</dt><dd class="num">@(l.Start is { } st ? Arrivals.Time(st) : "Not set")</dd></div>
                 <div><dt>Ends</dt><dd class="num">@(l.End is { } en ? Arrivals.Time(en) : "Not set")</dd></div>
@@ -107,7 +113,7 @@ else
             @foreach (var l in d.Lessons)
             {
                 var isSel = sel?.Lesson.SessionId == l.Lesson.SessionId;
-                var done = Model.CheckedByLesson.GetValueOrDefault(l.Lesson.SessionId);
+                var exceptions = Model.ExceptionsByLesson.GetValueOrDefault(l.Lesson.SessionId);
                 <li class="ses-slot @Phase(l.Phase) @(isSel ? "is-selected" : "")">
                     @if (l.CanRecord)
                     {
@@ -116,7 +122,7 @@ else
                             <span class="ses-slot__time num">@l.Lesson.Times12</span>
                             <strong class="ses-slot__subject" dir="auto">@l.Lesson.Subject</strong>
                             <span class="ses-slot__teacher" dir="auto">@l.Lesson.Teacher</span>
-                            <span class="ses-slot__foot"><span class="ses-phase @Phase(l.Phase)">@l.PhaseLabel</span><span class="num faint" title="Students with Book and Copy Book checked">@done/@l.Counts.Expected</span></span>
+                            <span class="ses-slot__foot"><span class="ses-phase @Phase(l.Phase)">@l.PhaseLabel</span><span class="num @(exceptions > 0 ? "bl-slot-exceptions" : "faint")" title="Students with an exception (missing Book or Copy Book, Homework late or not delivered)">@(exceptions == 0 ? "No exceptions" : Ui.Plural(exceptions, "exception", "exceptions"))</span></span>
                         </a>
                     }
                     else
@@ -140,7 +146,7 @@ else
     var l = sel.Lesson;
     if (!Model.InQuarter)
     {
-        <div class="notice notice--warning">@Ui.Icon("alert-triangle")<div class="notice__body"><strong>This date is not inside a quarter.</strong>Every record belongs to a quarter. Set the quarter dates in <a href="/school-calendar">School Calendar</a> first.</div></div>
+        <div class="notice notice--warning">@Ui.Icon("alert-triangle")<div class="notice__body"><strong>@d.Date.ToString("d MMMM yyyy", c) is not inside any quarter of the School Calendar.</strong>Every record belongs to a quarter, so nothing can be recorded for this date. If this date should be in a quarter, check the quarter dates in <a href="/school-calendar">School Calendar</a>.</div></div>
     }
     else if (l.Cancelled)
     {
@@ -150,10 +156,12 @@ else
     <section class="bl-head" aria-label="Lesson counts">
         <ul class="ses-tiles bl-tiles">
             <li class="ses-tile"><span class="ses-tile__value num">@k.Students</span><span class="ses-tile__label">Students</span></li>
-            <li class="ses-tile ses-tile--present"><span class="ses-tile__value num" data-bl-count="complete">@k.Complete</span><span class="ses-tile__label">Checked</span></li>
-            <li class="ses-tile ses-tile--late"><span class="ses-tile__value num" data-bl-count="pending">@k.Pending</span><span class="ses-tile__label">Pending</span></li>
-            <li class="ses-tile"><span class="ses-tile__value num" data-bl-count="percent">@k.Percent%</span><span class="ses-tile__label">Completion</span></li>
-            <li class="ses-tile"><span class="ses-tile__value num" data-bl-count="readiness">@ReadinessCounts.Text(k.Readiness.Percent)</span><span class="ses-tile__label">Readiness</span></li>
+            <li class="ses-tile ses-tile--present"><span class="ses-tile__value num" data-bl-count="compliant">@k.Compliant</span><span class="ses-tile__label">Compliant</span></li>
+            <li class="ses-tile ses-tile--absent"><span class="ses-tile__value num" data-bl-count="exceptions">@k.WithExceptions</span><span class="ses-tile__label">With exceptions</span></li>
+            <li class="ses-tile"><span class="ses-tile__value num" data-bl-count="bookMissing">@k.BookMissing</span><span class="ses-tile__label">Book missing</span></li>
+            <li class="ses-tile"><span class="ses-tile__value num" data-bl-count="copyBookMissing">@k.CopyBookMissing</span><span class="ses-tile__label">Copy Book missing</span></li>
+            <li class="ses-tile ses-tile--late"><span class="ses-tile__value num" data-bl-count="homeworkLate">@k.HomeworkLate</span><span class="ses-tile__label">Homework late</span></li>
+            <li class="ses-tile"><span class="ses-tile__value num" data-bl-count="homeworkNotDelivered">@k.HomeworkNotDelivered</span><span class="ses-tile__label">Homework not delivered</span></li>
         </ul>
     </section>
 
@@ -165,17 +173,17 @@ else
                 <label class="visually-hidden" for="bl-search">Find a student</label>
                 <input class="input" type="search" id="bl-search" placeholder="Find a student…" autocomplete="off" data-bl-search />
             </div>
-            <label class="switch bl-pending-toggle"><input type="checkbox" data-bl-pending /><span class="switch__track" aria-hidden="true"></span><span>Only students still to check</span></label>
+            <label class="switch bl-pending-toggle"><input type="checkbox" data-bl-pending /><span class="switch__track" aria-hidden="true"></span><span>Only students with exceptions</span></label>
             @if (Model.CanRecord)
             {
-                <p class="ses-toolbar__hint">@Ui.Icon("info", "icon--sm")<span>One click saves to <strong dir="auto">@l.Subject</strong> · @l.Period.</span></p>
+                <p class="ses-toolbar__hint">@Ui.Icon("info", "icon--sm")<span>Everyone has Book, Copy Book and Homework by default: mark only the students with a missing or late item. One click saves to <strong dir="auto">@l.Subject</strong> · @l.Period.</span></p>
             }
         </div>
         @if (Model.Rows.Count == 0)
         {
             <div class="empty">@Ui.Icon("users")<p>No students in @d.ClassName on this date.</p></div>
         }
-        <ol class="bl-list">
+        <ol class="bl-list ac-list">
             @foreach (var row in Model.Rows)
             {
                 <partial name="_AcademicRow" model="new AcademicRowModel(row, l.SessionId, d.Date, Model.CanRecord)" />

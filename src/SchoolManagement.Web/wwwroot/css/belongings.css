@@ -174,11 +174,55 @@
 .bl-detail__items li { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 12px; background: var(--color-surface-soft); font-size: 0.82rem; font-weight: 700; }
 .bl-detail__title { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; font-size: 0.92rem; }
 
+/* ---------- Academic Belongings: recorded by exception ---------- */
+/* Book, Copy Book and Homework side by side; the default (Available / On time) is shown pressed but soft. */
+.bl-row--academic { grid-template-columns: minmax(200px, 240px) minmax(0, 1fr); }
+.bl-row--exception { border-inline-start-color: var(--color-error); background: color-mix(in srgb, var(--color-error-soft) 22%, transparent); }
+.bl-row__items--three { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px; }
+.bl-row__items--three .bl-seg__btn { padding: 0 4px; gap: 3px; font-size: 0.78rem; white-space: nowrap; }
+/* Exception tables have eight columns: one per row of the page. */
+.bl-panels--wide { grid-template-columns: minmax(0, 1fr); }
+.bl-row__items--three .bl-check--wide { min-width: 0; }
+.bl-check.is-exception { border-color: color-mix(in srgb, var(--color-error) 40%, transparent); background: color-mix(in srgb, var(--color-error-soft) 45%, var(--color-surface-soft)); }
+.bl-seg__btn.is-default[aria-pressed="true"] { background: var(--color-success-soft); color: var(--color-success-ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-success) 35%, transparent); }
+.bl-seg__btn--late[aria-pressed="true"] { background: var(--color-warning); color: #fff; }
+.bl-state--exception { background: var(--color-error-soft); color: var(--color-error-ink); white-space: normal; border-radius: 10px; }
+.bl-slot-exceptions { color: var(--color-error-ink); font-weight: 700; }
+/* The lesson tile's phase and exception count: wrap to a second line rather than spill past the tile on narrow tiles. */
+.ses-day .ses-slot__foot { flex-wrap: wrap; row-gap: 4px; }
+.ses-day .ses-slot__foot > span { white-space: nowrap; }
+.bl-row__hw {
+    grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; padding: 6px 10px; border-radius: 10px;
+    font-size: 0.82rem; overflow-wrap: anywhere;
+}
+.bl-row__hw--late { background: var(--color-warning-soft); color: var(--color-warning-ink); }
+.bl-row__hw--missing { background: var(--color-error-soft); color: var(--color-error-ink); }
+.bl-row__hw .btn { margin-inline-start: auto; }
+.bl-hw {
+    grid-column: 1 / -1; display: grid; grid-template-columns: minmax(200px, 260px) minmax(0, 1fr) auto; gap: 10px; align-items: end;
+    padding: 10px 12px; border-radius: 12px; background: var(--color-surface-soft); border: 1px solid var(--color-border);
+}
+.bl-hw[hidden], .bl-hw [hidden] { display: none; }
+.bl-hw .field { margin: 0; }
+.bl-hw__actions { display: flex; gap: 6px; justify-content: flex-end; }
+.bl-pill--late { background: var(--color-warning-soft); color: var(--color-warning-ink); }
+.bl-pill--na { background: var(--color-surface-soft); color: var(--color-text-muted); }
+
+.bl-table__sub { display: block; margin-top: 2px; font-size: 0.72rem; }
+.bl-rule { display: flex; align-items: flex-start; gap: 6px; margin: -6px 0 16px; }
+
 /* ---------- Small screens ---------- */
+/* Below this the three items no longer fit beside the name (with the sidebar open): put the name above them. */
+@media (max-width: 1280px) {
+    .bl-row--academic { grid-template-columns: minmax(0, 1fr); }
+    .bl-row__items--three { grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
+}
 @media (max-width: 980px) {
     .bl-row { grid-template-columns: minmax(0, 1fr) auto; }
     .bl-row__items { grid-column: 1 / -1; grid-row: 2; }
     .bl-row__side { grid-row: 1; grid-column: 2; }
+    .bl-row--academic { grid-template-columns: minmax(0, 1fr); }
+    .bl-hw { grid-template-columns: minmax(0, 1fr); }
     .bl-head__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 560px) {

@@ -1,46 +1,131 @@
 @model AcademicRowModel
-@* One student in an Academic Belongings lesson: Book and Copy Book, one click each. Redrawn from this partial after every save. *@
+@*
+    One student in an Academic Belongings lesson, recorded by exception, as a card in two areas (academic-belongings.css):
+    the student (avatar, name and one badge per exception) and the three belongings groups: Book, Copy Book, Homework.
+    The student ID is not shown on the card; it stays in data-student, the search text and the history link.
+    Nothing recorded is the default (Available / Delivered on time) and needs no click. A teacher marks only what is wrong:
+    Book or Copy Book Missing (or N/A), Homework Late (with the actual hand-in time) or Not delivered. Pressing the default
+    again clears the exception. Each item saves on its own; the card is redrawn from this partial after every save.
+    The data-bl-* attributes are what belongings.js works with; the ac-* classes only lay the card out.
+*@
 @{
     var r = Model.Row;
-    var state = r.Complete ? "done" : r.Started ? "progress" : "idle";
+    var c = System.Globalization.CultureInfo.InvariantCulture;
     var disabled = !Model.CanRecord;
     (string Key, string Label, ItemStatus? Value)[] items = [("Book", "Book", r.Book), ("CopyBook", "Copy Book", r.CopyBook)];
+    var hw = r.Homework;
+    var hwException = HomeworkStatuses.IsException(hw);
+    var now = SchoolManagement.Web.Common.SchoolTime.Current.Now;
+    var handedIn = (r.HomeworkSubmittedAt ?? (DateOnly.FromDateTime(now) < Model.Date ? Model.Date.ToDateTime(TimeOnly.MinValue) : now)).ToString("yyyy-MM-dd'T'HH:mm", c);
+    var minAt = Model.Date.ToDateTime(TimeOnly.MinValue).ToString("yyyy-MM-dd'T'HH:mm", c);
+    var maxAt = now.ToString("yyyy-MM-dd'T'HH:mm", c);
+    var panelId = $"bl-hw-{Model.SessionId}-{r.StudentId}";
 }
-<li class="bl-row bl-row--@state" data-bl-row data-student="@r.StudentId" data-name="@($"{r.Name} {r.StudentId}".ToLowerInvariant())" data-complete="@(r.Complete ? "true" : "false")">
-    <div class="bl-row__who">
+<li class="ac-row @(r.HasException ? "ac-row--exception" : "")" data-bl-row data-student="@r.StudentId" data-name="@($"{r.Name} {r.StudentId}".ToLowerInvariant())" data-complete="@(r.HasException ? "false" : "true")">
+    @* A. The student *@
+    <div class="ac-who">
         <span class="avatar avatar--@Ui.Tone(r.Name)" aria-hidden="true">@Ui.Initials(r.Name)</span>
-        <span class="bl-row__name">
-            <a href="/belongings/academic/history?studentId=@r.StudentId" dir="auto"><strong>@r.Name</strong></a>
-            <span class="bl-row__meta">ID @r.StudentId · <span class="bl-state bl-state--@state">@(r.Complete ? "Checked" : r.Started ? "In progress" : "Not checked")</span></span>
+        <div class="ac-who__text">
+            <a class="ac-who__name" href="/belongings/academic/history?studentId=@r.StudentId" dir="auto">@r.Name</a>
+            @if (r.HasException)
+            {
+                <ul class="ac-badges" aria-label="Exceptions">
+                    @foreach (var e in r.Exceptions)
+                    {
+                        <li class="ac-badge ac-badge--@(e.EndsWith("late", StringComparison.Ordinal) ? "late" : "missing")">@e</li>
+                    }
+                </ul>
+            }
+            else
+            {
+                <span class="ac-who__ok">@Ui.Icon("check", "icon--sm")No exceptions</span>
+            }
+        </div>
+    </div>
+
+    @* B. Book and Copy Book: Available (the default) / Missing / N/A *@
+    @foreach (var (key, label, current) in items)
+    {
+        var isDefault = current is null;
+        <div class="ac-group ac-group--@key.ToLowerInvariant() @(current == ItemStatus.Red ? "is-exception" : "")" role="group" aria-label="@label of @r.Name: @AcademicExceptions.Label(current)@(isDefault ? " (default)" : "")">
+            <span class="ac-group__title">@label</span>
+            <span class="ac-seg">
+                @foreach (var s in BelongingsStatus.Choices)
+                {
+                    var pressed = current == s || (isDefault && s == ItemStatus.Green);
+                    // Available is the default: pressing it on a Missing / N/A item clears the exception.
+                    var clears = s == ItemStatus.Green && current is ItemStatus.Red or ItemStatus.NotApplicable;
+                    <button type="button" class="ac-seg__btn ac-seg__btn--@BelongingsStatus.Slug(s) @(pressed && isDefault ? "is-default" : "")"
+                            @(clears ? Html.Raw($"data-bl-clear=\"{key}\"") : Html.Raw($"data-bl-mark data-item=\"{key}\" data-status=\"{s}\""))
+                            aria-pressed="@(pressed ? "true" : "false")" aria-label="@label: @BelongingsStatus.Label(s)@(pressed && isDefault ? " (default)" : "")" disabled="@disabled">
+                        @if (s == ItemStatus.Green) { @Ui.Icon("check", "icon--sm") }
+                        else if (s == ItemStatus.Red) { @Ui.Icon("x", "icon--sm") }
+                        <span>@BelongingsStatus.Label(s)</span>
+                    </button>
+                }
+            </span>
+        </div>
+    }
+
+    @* Homework: On time (the default) / Late (with the actual hand-in time) / Not delivered. *@
+    <div class="ac-group ac-group--homework @(hwException ? "is-exception" : "")" role="group" aria-label="Homework of @r.Name: @HomeworkStatuses.Describe(hw, r.HomeworkSubmittedAt)@(hw is null ? " (default)" : "")">
+        <span class="ac-group__title">Homework</span>
+        <span class="ac-seg">
+            <button type="button" class="ac-seg__btn ac-seg__btn--ok @(hw is null ? "is-default" : "")" @(hwException ? Html.Raw("data-bl-clear=\"Homework\"") : Html.Raw(""))
+                    aria-pressed="@(hw is null ? "true" : "false")" aria-label="Homework: Delivered on time@(hw is null ? " (default)" : "")" disabled="@disabled">
+                @Ui.Icon("check", "icon--sm")<span>On time</span>
+            </button>
+            <button type="button" class="ac-seg__btn ac-seg__btn--late" data-bl-hw-open="Late" aria-controls="@panelId"
+                    aria-pressed="@(hw == HomeworkStatus.Late ? "true" : "false")" aria-label="Homework: Late (enter the hand-in time)" disabled="@disabled">
+                @Ui.Icon("clock", "icon--sm")<span>Late</span>
+            </button>
+            <button type="button" class="ac-seg__btn ac-seg__btn--missing"
+                    @(hw == HomeworkStatus.NotDelivered ? Html.Raw($"data-bl-hw-open=\"NotDelivered\" aria-controls=\"{panelId}\"") : Html.Raw("data-bl-hw=\"NotDelivered\""))
+                    aria-pressed="@(hw == HomeworkStatus.NotDelivered ? "true" : "false")" aria-label="Homework: Not delivered" disabled="@disabled">
+                @Ui.Icon("x", "icon--sm")<span>Not delivered</span>
+            </button>
         </span>
     </div>
-    <div class="bl-row__items">
-        @foreach (var (key, label, current) in items)
-        {
-            <div class="bl-check bl-check--wide @(current is null ? "is-empty" : "")" role="group" aria-label="@label of @r.Name: @BelongingsStatus.Label(current)">
-                <span class="bl-check__label">@label</span>
-                <span class="bl-seg">
-                    @foreach (var s in BelongingsStatus.Choices)
-                    {
-                        <button type="button" class="bl-seg__btn bl-seg__btn--@BelongingsStatus.Slug(s) bl-seg__btn--text" data-bl-mark data-item="@key" data-status="@s"
-                                aria-pressed="@(current == s ? "true" : "false")" aria-label="@label: @BelongingsStatus.Label(s)" disabled="@disabled">
-                            @if (s == ItemStatus.Green) { @Ui.Icon("check", "icon--sm") }
-                            else if (s == ItemStatus.Red) { @Ui.Icon("x", "icon--sm") }
-                            <span>@BelongingsStatus.Label(s)</span>
-                        </button>
-                    }
+
+    @* Homework details (hand-in time, note): one compact strip below the controls, across their full width. *@
+    @if (hwException)
+    {
+        <div class="ac-detail ac-detail--@HomeworkStatuses.Slug(hw)">
+            <p class="ac-detail__text">
+                @Ui.Icon(hw == HomeworkStatus.Late ? "clock" : "x-circle", "icon--sm")
+                <span>
+                    <strong>Homework @HomeworkStatuses.Short(hw).ToLowerInvariant()</strong>@if (hw == HomeworkStatus.Late && r.HomeworkSubmittedAt is { } at) {<text> · handed in <span class="num">@HomeworkStatuses.HandedIn(at)</span></text>}
+                    @if (r.HomeworkNote is not null) {<span class="ac-detail__sep" aria-hidden="true"> — </span><span class="ac-detail__note" dir="auto">@r.HomeworkNote</span>}
                 </span>
+            </p>
+            @if (!disabled)
+            {
+                <button type="button" class="btn btn--ghost btn--sm ac-detail__edit" data-bl-hw-open="@hw" aria-controls="@panelId">@Ui.Icon("pencil", "icon--sm")@(r.HomeworkNote is null ? "Add note" : "Edit")</button>
+            }
+        </div>
+    }
+
+    @if (!disabled)
+    {
+        @* Late needs the actual hand-in time; Not delivered takes no time. Both take an optional note. *@
+        <div class="ac-panel" id="@panelId" data-bl-hw-panel data-status="@(hw?.ToString() ?? "Late")" hidden>
+            <div class="field ac-panel__time" data-bl-hw-time>
+                <label class="label" for="@panelId-at">Handed in at <span class="faint">(actual date and time)</span></label>
+                <input class="input" type="datetime-local" id="@panelId-at" data-bl-hw-at value="@handedIn" min="@minAt" max="@maxAt" />
             </div>
-        }
-    </div>
-    <div class="bl-row__side">
-        @* Only "Both available", in the same place on every row (disabled once both items have a status). *@
-        <button type="button" class="btn btn--ghost btn--sm" data-bl-all disabled="@(disabled || r.Complete)"
-                title="@(r.Complete ? "Book and Copy Book already have a status" : "Marks Book and Copy Book as Available where not checked yet")">@Ui.Icon("check-circle", "icon--sm")Both available</button>
-    </div>
+            <div class="field ac-panel__note">
+                <label class="label" for="@panelId-note">Note <span class="faint">(optional)</span></label>
+                <input class="input" type="text" id="@panelId-note" data-bl-hw-note maxlength="@AcademicMaterialRecord.NotesMaxLength" value="@r.HomeworkNote" dir="auto" autocomplete="off" />
+            </div>
+            <div class="ac-panel__actions">
+                <button type="button" class="btn btn--ghost btn--sm" data-bl-hw-cancel>Cancel</button>
+                <button type="button" class="btn btn--primary btn--sm" data-bl-hw-save>@Ui.Icon("check", "icon--sm")<span data-bl-hw-save-label>Save</span></button>
+            </div>
+        </div>
+    }
     @* Notes saved earlier stay visible (read only). *@
     @if (r.Notes is not null)
     {
-        <p class="bl-row__note" dir="auto">@Ui.Icon("file-text", "icon--sm")<span>@r.Notes</span></p>
+        <p class="ac-notes" dir="auto">@Ui.Icon("file-text", "icon--sm")<span>@r.Notes</span></p>
     }
 </li>

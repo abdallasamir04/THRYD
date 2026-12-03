@@ -5,9 +5,15 @@
  *    with the student's row redrawn from the same partial and the class counts, so the page always shows what is stored.
  *    [data-bl-all] marks the items not checked yet as Available; [data-bl-notes-save] saves the notes.
  *    A failed save leaves the row as it was and says why (toast). Nothing is saved for the whole class at once.
+ *  - Academic Belongings are recorded by exception: [data-bl-clear] puts one item back to its default (Available / Delivered
+ *    on time); [data-bl-hw] saves Homework Not delivered at once; [data-bl-hw-open] opens the row's homework panel
+ *    ([data-bl-hw-panel]: the actual hand-in time for Late, an optional note) and [data-bl-hw-save] saves it.
  *  - [data-bl-search] / [data-bl-pending]: find a student / show only students still to check.
  *  - [data-bl-class-search]: find a class on the Daily Checks page.
  *  - [data-bl-period]: History filters show only the fields of the chosen period (the others are not sent).
+ *  - [data-ses-clock]: the school clock (Cairo) on the page keeps ticking. [data-bl-opens-at] (school date and "HH:mm:ss"):
+ *    a page waiting for a lesson reloads once when it starts, so the lesson opens without a manual refresh. The server
+ *    still decides what is open; this only asks it again at the right moment.
  */
 (function () {
     "use strict";
@@ -91,6 +97,33 @@
         var row = e.target.closest("[data-bl-row]");
         if (!row) return;
 
+        var clear = e.target.closest("[data-bl-clear]");
+        if (clear && !clear.disabled) {
+            var clearItem = clear.getAttribute("data-bl-clear");
+            save(board, row, "clear", { item: clearItem }, '[data-bl-mark][data-item="' + clearItem + '"][data-status="Green"], [data-bl-clear="' + clearItem + '"]');
+            return;
+        }
+        var hw = e.target.closest("[data-bl-hw]");
+        if (hw && !hw.disabled) {
+            var keepNote = row.querySelector("[data-bl-hw-note]");
+            save(board, row, "homework", { status: hw.getAttribute("data-bl-hw"), note: keepNote ? keepNote.value : "" }, '[data-bl-hw-open="NotDelivered"]');
+            return;
+        }
+        var hwOpen = e.target.closest("[data-bl-hw-open]");
+        if (hwOpen && !hwOpen.disabled) {
+            openHomework(row, hwOpen.getAttribute("data-bl-hw-open"));
+            return;
+        }
+        if (e.target.closest("[data-bl-hw-cancel]")) {
+            var cancelPanel = row.querySelector("[data-bl-hw-panel]");
+            if (cancelPanel) cancelPanel.hidden = true;
+            return;
+        }
+        if (e.target.closest("[data-bl-hw-save]")) {
+            saveHomework(board, row);
+            return;
+        }
+
         var mark = e.target.closest("[data-bl-mark]");
         if (mark && !mark.disabled) {
             if (mark.getAttribute("aria-pressed") === "true") return; // already saved with this status
@@ -116,6 +149,43 @@
             var notes = row.querySelector("[data-bl-notes-text]");
             save(board, row, "notes", { notes: notes ? notes.value : "" }, "[data-bl-notes-toggle]");
         }
+    });
+
+    // ---------------------------------------------------------------- homework (Academic Belongings)
+    function openHomework(row, status) {
+        var panel = row.querySelector("[data-bl-hw-panel]");
+        if (!panel) return;
+        panel.setAttribute("data-status", status);
+        var late = status === "Late";
+        var time = panel.querySelector("[data-bl-hw-time]");
+        if (time) time.hidden = !late;
+        var label = panel.querySelector("[data-bl-hw-save-label]");
+        if (label) label.textContent = late ? "Save as Late" : "Save as Not delivered";
+        panel.hidden = false;
+        var first = panel.querySelector(late ? "[data-bl-hw-at]" : "[data-bl-hw-note]");
+        if (first) first.focus();
+    }
+
+    function saveHomework(board, row) {
+        var panel = row.querySelector("[data-bl-hw-panel]");
+        if (!panel) return;
+        var status = panel.getAttribute("data-status");
+        var at = panel.querySelector("[data-bl-hw-at]");
+        var note = panel.querySelector("[data-bl-hw-note]");
+        var fields = { status: status, note: note ? note.value : "" };
+        if (status === "Late") {
+            if (!at || !at.value) { toast("Enter when the homework was actually handed in.", "error"); if (at) at.focus(); return; }
+            fields.submittedAt = at.value;
+        }
+        save(board, row, "homework", fields, '[data-bl-hw-open="' + status + '"]');
+    }
+
+    // Enter in the homework panel saves it; Escape closes it.
+    doc.addEventListener("keydown", function (e) {
+        var panel = e.target.closest && e.target.closest("[data-bl-hw-panel]");
+        if (!panel) return;
+        if (e.key === "Escape") { panel.hidden = true; var opener = panel.closest("[data-bl-row]").querySelector("[data-bl-hw-open]"); if (opener) opener.focus(); }
+        else if (e.key === "Enter" && e.target.matches("input")) { e.preventDefault(); saveHomework(e.target.closest("[data-bl-board]"), panel.closest("[data-bl-row]")); }
     });
 
     // Ctrl / Cmd + Enter in a note saves it.
@@ -163,6 +233,27 @@
             var empty = doc.querySelector("[data-bl-search-empty]");
             if (empty) empty.hidden = shown > 0;
         });
+    }
+
+    // ---------------------------------------------------------------- school clock and the next lesson
+    if (window.SchoolClock && typeof SchoolClock.time === "function") {
+        var clocks = $$("[data-ses-clock]");
+        var wait = doc.querySelector("[data-bl-opens-at]");
+        var reloading = false;
+        var tick = function () {
+            var t = SchoolClock.time(), p = t.split(":"), h = +p[0];
+            var text = ((h % 12) || 12) + ":" + p[1] + " " + (h < 12 ? "AM" : "PM");
+            clocks.forEach(function (c) { if (c.textContent !== text) c.textContent = text; });
+            if (wait && !reloading && SchoolClock.date() === wait.getAttribute("data-bl-date") && t >= wait.getAttribute("data-bl-opens-at")) {
+                reloading = true;
+                window.location.reload();
+            }
+        };
+        if (clocks.length || wait) {
+            tick();
+            setInterval(tick, 5000);
+            doc.addEventListener("visibilitychange", function () { if (!doc.hidden) tick(); });
+        }
     }
 
     // ---------------------------------------------------------------- history filters

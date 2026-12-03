@@ -28,8 +28,8 @@ public interface IExcelExportService
     /// <summary>Classes → Download Summary Excel: Overview, Stage Summary and Class Summary sheets.</summary>
     byte[] ClassesSummary(ClassRoster roster, string schoolName, string? academicYear);
 
-    /// <summary>Classes → Download Students Excel: a Class Index sheet and one sheet per class (# and Student Name only).</summary>
-    byte[] ClassesStudents(ClassRoster roster, string schoolName, string? academicYear);
+    /// <summary>Classes → Download Students Excel: the Student Register, one worksheet per class (No. and Student Name).</summary>
+    byte[] ClassesStudents(Pdf.StudentRegister register, byte[]? logo);
 
     /// <summary>Staff Attendance over the filtered scope: summary, by staff member, every daily line and the corrections.</summary>
     byte[] StaffAttendance(StaffAttendanceHistory history, string scope, string schoolName);

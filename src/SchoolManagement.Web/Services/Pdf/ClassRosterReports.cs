@@ -3,10 +3,9 @@ using System.Globalization;
 namespace SchoolManagement.Web.Services.Pdf;
 
 /// <summary>
-/// The two Classes page downloads, both A4 portrait and built from the same <see cref="ClassRoster"/>:
+/// The Classes page downloads, built from the same <see cref="ClassRoster"/>:
 ///  - Download Summary: school statistics, a stage / grade summary and a class summary with teachers and coordinators.
-///  - Download Students: one dedicated page per class — its information and the numbered list of its students (# and
-///    Student Name only; no student ids).
+///  - Download Students: the Student Register (<see cref="StudentRegisters"/>), one page / worksheet per class.
 /// </summary>
 public static class ClassRosterReports
 {
@@ -129,57 +128,4 @@ public static class ClassRosterReports
             Available(x.Class), StatusWithCapacity(x.Class), x.Class.Homeroom ?? NotAssigned, x.Class.CoTeacher ?? NotAssigned, x.Coordinator)).ToList(),
         Footer = ["Total", "", N(rows.Sum(x => x.Class.Students.Count)), N(rows.Sum(x => x.Class.Capacity)), N(rows.Sum(x => Free(x.Class))), "", "", "", ""],
     };
-
-    // ------------------------------------------------------------------ Download Students
-
-    public static PdfReport Students(ClassRoster r, string schoolName)
-    {
-        var placed = Placed(r).ToList();
-        var pages = placed.Select(x => new PdfPage($"Class {x.Class.Name}",
-        [
-            new PdfFields
-            {
-                Title = $"Class {x.Class.Name}",
-                Columns = 3,
-                LabelWidth = 84,
-                Items =
-                [
-                    new("Stage", x.Where),
-                    new("Grade", Grade(x.Class)),
-                    new("Status", Status(x.Class)),
-                    new("Homeroom Teacher", x.Class.Homeroom ?? NotAssigned),
-                    new("Co-Teacher", x.Class.CoTeacher ?? NotAssigned),
-                    new("Stage Coordinator", x.Coordinator),
-                    new("Enrolled students", new PdfCell(N(x.Class.Students.Count), Strong: true)),
-                    new("Class capacity", N(x.Class.Capacity)),
-                    new("Available places", N(Free(x.Class))),
-                ],
-            },
-            new PdfTable
-            {
-                Title = "Students",
-                Subtitle = x.Class.Students.Count == 0 ? null : "Alphabetical by full name.",
-                // Large rows for a usual class; tighter rows for a long list, so its page is scaled down as little as possible.
-                Comfortable = x.Class.Students.Count <= 26,
-                Compact = x.Class.Students.Count > 34,
-                RowNumbers = true,
-                Columns = [new("Student Name", 1)],
-                Rows = x.Class.Students.Select(s => R(new PdfCell(s.FullName, Strong: true))).ToList(),
-                EmptyText = "No students are enrolled in this class.",
-            },
-        ])).ToList();
-
-        return new PdfReport
-        {
-            Title = "Classes & Students Report",
-            Eyebrow = schoolName,
-            Portrait = true,
-            CompactHeader = true,
-            FooterShowsYear = true,
-            Meta = [new("Classes", N(placed.Count)), new("Students", N(placed.Sum(x => x.Class.Students.Count)))],
-            Pages = pages,
-            Sections = [],
-            FileNameParts = ["Classes and Students Report", r.YearName],
-        };
-    }
 }

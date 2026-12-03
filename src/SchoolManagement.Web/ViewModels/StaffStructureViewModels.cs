@@ -25,6 +25,9 @@ public sealed class HubViewModel
     /// <summary>Sidebar item to highlight.</summary>
     public string Nav { get; init; } = "Staff";
     public IReadOnlyList<(string Label, string Href, string Icon)> Extra { get; init; } = [];
+
+    /// <summary>Shows Download Students PDF / Excel under the title (the Students hub only; the same buttons as Classes and the Students list).</summary>
+    public bool StudentDownloads { get; init; }
 }
 
 // ---------- Academic departments ----------

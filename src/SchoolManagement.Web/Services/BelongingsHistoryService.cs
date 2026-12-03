@@ -27,14 +27,16 @@ public sealed class BelongingsQuery
     public string? Grade { get; set; }
     public int? ClassId { get; set; }
     public int? StudentId { get; set; }
-    /// <summary>Personal: complete, incomplete, missing, missing:&lt;item key&gt;. Academic: complete, incomplete.</summary>
+    /// <summary>Personal: complete, incomplete, missing, missing:&lt;item key&gt;. Academic: exceptions, compliant.</summary>
     public string? Status { get; set; }
     public string? Subject { get; set; }
     public int? TeacherId { get; set; }
     public int? PeriodNumber { get; set; }
-    /// <summary>Available, Missing, NA, None.</summary>
+    /// <summary>Available (nothing recorded counts), Missing, NA.</summary>
     public string? Book { get; set; }
     public string? CopyBook { get; set; }
+    /// <summary>OnTime (nothing recorded counts), Late, NotDelivered.</summary>
+    public string? Homework { get; set; }
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 25;
 
@@ -56,7 +58,7 @@ public sealed class BelongingsQuery
         Add("week", Week is { } w ? SchoolWeek.Iso(w) : null); Add("date", Date is { } d ? SchoolWeek.Iso(d) : null);
         Add("from", From is { } f ? SchoolWeek.Iso(f) : null); Add("to", To is { } t ? SchoolWeek.Iso(t) : null);
         Add("grade", Grade); Add("classId", ClassId); Add("studentId", StudentId); Add("status", Status);
-        Add("subject", Subject); Add("teacherId", TeacherId); Add("periodNumber", PeriodNumber); Add("book", Book); Add("copyBook", CopyBook);
+        Add("subject", Subject); Add("teacherId", TeacherId); Add("periodNumber", PeriodNumber); Add("book", Book); Add("copyBook", CopyBook); Add("homework", Homework);
         if (withPage) { Add("page", Page > 1 ? Page : null); Add("pageSize", PageSize != 25 ? PageSize : null); }
         return parts.Count == 0 ? "" : "?" + string.Join("&", parts);
     }
@@ -109,27 +111,54 @@ public sealed record PersonalHistory(
     public int Incomplete => Total - Complete;
 }
 
+/// <summary>One recorded student-lesson (rows exist only where a teacher recorded something: Academic Belongings are by exception).</summary>
 public sealed record AcademicHistoryRow(
     int Id, int RecordId, DateOnly Date, string ClassName, int ClassOrder, int StudentId, string StudentName, int QuarterId,
     int? SessionId, int? PeriodNumber, string? PeriodName, TimeOnly? Start, TimeOnly? End, string Subject, int? TeacherId, string? TeacherName,
-    ItemStatus? Book, ItemStatus? CopyBook, string? Notes, string? RecordedBy, string? UpdatedBy, DateTime UpdatedAt, int Corrections)
+    ItemStatus? Book, ItemStatus? CopyBook, HomeworkStatus? Homework, DateTime? HomeworkSubmittedAt, string? HomeworkNote,
+    string? Notes, string? RecordedBy, string? UpdatedBy, DateTime UpdatedAt, int Corrections)
 {
-    public bool Complete => Book is not null && CopyBook is not null;
+    public bool HasException => AcademicExceptions.Any(Book, CopyBook, Homework);
+    public IReadOnlyList<string> Exceptions => AcademicExceptions.List(Book, CopyBook, Homework);
     /// <summary>False for day-based rows recorded before lesson-based checks (no lesson).</summary>
     public bool IsLesson => SessionId is not null || PeriodNumber is not null;
     public string Period => IsLesson ? PeriodName ?? $"Period {PeriodNumber}" : "Daily record";
     public string Times => IsLesson ? ScheduleRules.Times12(Start, End) : "—";
-    public ReadinessCounts Readiness => ReadinessCounts.Of([Book, CopyBook]);
     /// <summary>One lesson on one date (a day-based row is its own group per subject).</summary>
     public string LessonKey => SessionId is { } s ? $"{Date:yyyyMMdd}-{s}" : $"{Date:yyyyMMdd}-{ClassName}-{Subject}";
 }
 
-public sealed record AcademicHistory(
-    BelongingsScope Scope, int Lessons, int Checks, int Complete, int MissingBook, int MissingCopyBook, ReadinessCounts Readiness,
-    IReadOnlyList<GroupStat> ByClass, IReadOnlyList<GroupStat> BySubject, IReadOnlyList<GroupStat> ByTeacher, IReadOnlyList<GroupStat> ByQuarter,
-    IReadOnlyList<TrendPoint> Trend, IReadOnlyList<GroupStat> ByMonth, IReadOnlyList<AcademicHistoryRow> Rows, PagedResult<AcademicHistoryRow> Page)
+/// <summary>
+/// Student-lessons that took place in a group (every lesson of the timetable held, times every student of the class that day),
+/// each compliant unless an exception was recorded. A student with two exceptions in one lesson counts once in WithExceptions.
+/// </summary>
+public sealed record ExceptionStat(string Label, int StudentLessons, int WithExceptions, int BookMissing, int CopyBookMissing, int HomeworkLate, int HomeworkNotDelivered)
 {
-    public int Incomplete => Checks - Complete;
+    public int Compliant => Math.Max(0, StudentLessons - WithExceptions);
+    public double? CompliantPercent => StudentLessons == 0 ? null : Math.Round(100.0 * Compliant / StudentLessons, 1);
+    public static string Text(double? percent) => percent is { } p ? p.ToString("0.#", CultureInfo.InvariantCulture) + "%" : "—";
+}
+
+/// <summary>A student's exceptions in the period: lessons with at least one, and each kind.</summary>
+public sealed record StudentExceptions(int StudentId, string Name, string ClassName, int Lessons, int BookMissing, int CopyBookMissing, int HomeworkLate, int HomeworkNotDelivered)
+{
+    public string Summary => string.Join(", ", new[]
+    {
+        BookMissing > 0 ? $"Book missing ×{BookMissing}" : null, CopyBookMissing > 0 ? $"Copy Book missing ×{CopyBookMissing}" : null,
+        HomeworkLate > 0 ? $"Homework late ×{HomeworkLate}" : null, HomeworkNotDelivered > 0 ? $"Homework not delivered ×{HomeworkNotDelivered}" : null,
+    }.Where(x => x is not null));
+}
+
+/// <summary>
+/// Academic Belongings over the filtered scope. Totals and groups count every student-lesson that took place (compliant by
+/// default); <see cref="Rows"/> lists the recorded rows, narrowed by the status filters (Book, Copy Book, Homework, status).
+/// </summary>
+public sealed record AcademicHistory(
+    BelongingsScope Scope, int Lessons, ExceptionStat Totals, IReadOnlyList<StudentExceptions> Students,
+    IReadOnlyList<ExceptionStat> ByClass, IReadOnlyList<ExceptionStat> BySubject, IReadOnlyList<ExceptionStat> ByTeacher, IReadOnlyList<ExceptionStat> ByQuarter,
+    IReadOnlyList<ExceptionStat> ByMonth, IReadOnlyList<ExceptionStat> ByWeek, IReadOnlyList<AcademicHistoryRow> Rows, PagedResult<AcademicHistoryRow> Page)
+{
+    public int StudentsWithExceptions => Students.Count;
 }
 
 public sealed record ChangeLine(string Item, string? Context, string? Before, string? After, DateTime At, string? By);
@@ -166,7 +195,7 @@ public sealed class BelongingsHistoryService(SchoolDbContext db, IBelongingsServ
         var years = await calendar.YearsAsync(ct);
         var today = _time.Today;
         var quarterDates = await db.AcademicQuarters.AsNoTracking()
-            .Select(x => new { x.AcademicYearId, x.StartDate, x.EndDate, x.CalendarStartDate, x.CalendarEndDate }).ToListAsync(ct);
+            .Select(x => new { x.Id, x.AcademicYearId, x.StartDate, x.EndDate, x.CalendarStartDate, x.CalendarEndDate }).ToListAsync(ct);
         (DateOnly, DateOnly)? RangeOf(int yearId)
         {
             var dates = quarterDates.Where(x => x.AcademicYearId == yearId)
@@ -184,8 +213,11 @@ public sealed class BelongingsHistoryService(SchoolDbContext db, IBelongingsServ
         QuarterView? quarter = null;
         switch (q.Period)
         {
-            case "quarter" when year?.Quarters.FirstOrDefault(x => x.Id == q.QuarterId && x.IsConfigured) is { } qu:
-                (from, to, bounded, quarter) = (qu.StartDate!.Value, qu.EndDate!.Value, true, qu);
+            // A quarter's records are the dates it holds (its School Calendar dates, or its 8 weeks without them), as when recorded.
+            case "quarter" when year?.Quarters.FirstOrDefault(x => x.Id == q.QuarterId && x.IsConfigured) is { } qu
+                                && quarterDates.FirstOrDefault(x => x.Id == qu.Id) is { } qd
+                                && QuarterCalendar.RecordRange(qd.CalendarStartDate, qd.CalendarEndDate, qd.StartDate, qd.EndDate) is { } qr:
+                (from, to, bounded, quarter) = (qr.Start, qr.End, true, qu);
                 label = $"{qu.Name} ({year.Name})";
                 break;
             case "month" when DateOnly.TryParseExact((q.Month ?? "") + "-01", "yyyy-MM-dd", out var m):
@@ -261,12 +293,18 @@ public sealed class BelongingsHistoryService(SchoolDbContext db, IBelongingsServ
         if (academic)
         {
             // Subjects, teachers and periods come from the lessons actually recorded (the snapshot), never invented.
-            subjects = await db.AcademicMaterialRecords.AsNoTracking().Select(m => m.Subject).Distinct().OrderBy(s => s).ToListAsync(ct);
+            // Recorded lessons and the timetable: with records made only by exception, a lesson without any still counts.
+            subjects = (await db.AcademicMaterialRecords.AsNoTracking().Select(m => m.Subject).Distinct().ToListAsync(ct))
+                .Union(await db.TimetableAssignments.AsNoTracking().Select(t => t.Subject).Distinct().ToListAsync(ct))
+                .Distinct().OrderBy(s => s).ToList();
             teachers = (await db.AcademicMaterialRecords.AsNoTracking().Where(m => m.TeacherId != null && m.TeacherName != null)
                     .Select(m => new { Id = m.TeacherId!.Value, m.TeacherName }).Distinct().ToListAsync(ct))
+                .Concat(await db.TimetableAssignments.AsNoTracking().Where(t => t.TeacherId != null)
+                    .Select(t => new { Id = t.TeacherId!.Value, TeacherName = (string?)t.Teacher!.FullName }).Distinct().ToListAsync(ct))
                 .GroupBy(t => t.Id).Select(g => (g.Key, g.First().TeacherName!)).OrderBy(t => t.Item2).ToList();
             periods = (await db.AcademicMaterialRecords.AsNoTracking().Where(m => m.PeriodNumber != null)
                     .Select(m => new { N = m.PeriodNumber!.Value, m.PeriodName }).Distinct().ToListAsync(ct))
+                .Concat(await db.TimetableAssignments.AsNoTracking().Select(t => new { N = t.TimeSlot.Number, PeriodName = (string?)t.TimeSlot.Name }).Distinct().ToListAsync(ct))
                 .GroupBy(p => p.N).OrderBy(g => g.Key).Select(g => (g.Key, g.First().PeriodName ?? $"Period {g.Key}")).ToList();
         }
         return new HistoryOptions(r.Years, r.Year, months, weeks, classes, students, subjects, teachers, periods);
@@ -341,27 +379,119 @@ public sealed class BelongingsHistoryService(SchoolDbContext db, IBelongingsServ
         if (!string.IsNullOrWhiteSpace(query.Subject)) q = q.Where(m => m.Subject == query.Subject);
         if (query.TeacherId is { } tid) q = q.Where(m => m.TeacherId == tid);
         if (query.PeriodNumber is { } pn) q = q.Where(m => m.PeriodNumber == pn);
-        var rows = (await Rows(q, ct))
-            .Where(x => BelongingsStatus.Matches(x.Book, query.Book) && BelongingsStatus.Matches(x.CopyBook, query.CopyBook))
-            .Where(x => query.Status switch { "complete" => x.Complete, "incomplete" => !x.Complete, _ => true })
+        var recorded = await Rows(q, ct);
+
+        // The record list: narrowed by the status filters. Nothing recorded is the default (Available / Delivered on time).
+        var rows = recorded
+            .Where(x => AcademicExceptions.Matches(x.Book, query.Book) && AcademicExceptions.Matches(x.CopyBook, query.CopyBook)
+                        && HomeworkStatuses.Matches(x.Homework, query.Homework))
+            .Where(x => query.Status switch { "exceptions" => x.HasException, "compliant" => !x.HasException, _ => true })
             .OrderByDescending(x => x.Date).ThenBy(x => x.PeriodNumber ?? int.MaxValue).ThenBy(x => x.ClassOrder)
             .ThenBy(x => x.StudentName, StringComparer.CurrentCultureIgnoreCase).ToList();
 
-        GroupStat Group(IGrouping<string, AcademicHistoryRow> g) =>
-            new(g.Key, g.Count(), g.Count(x => x.Complete), g.Aggregate(ReadinessCounts.Zero, (a, x) => a + x.Readiness));
-        var quarterNames = r.Years.SelectMany(y => y.Quarters.Select(q => (q.Id, Name: $"{q.Name} · {y.Name}"))).ToDictionary(x => x.Id, x => x.Name);
+        // Totals and groups: every student-lesson that took place, compliant unless an exception was recorded.
+        var units = await StudentLessonsAsync(r, query, recorded, ct);
+        static ExceptionStat Stat(string label, IEnumerable<StudentLesson> group)
+        {
+            int n = 0, ex = 0, book = 0, copy = 0, late = 0, nd = 0;
+            foreach (var u in group)
+            {
+                n++;
+                if (AcademicExceptions.Any(u.Book, u.CopyBook, u.Homework)) ex++;
+                if (u.Book == ItemStatus.Red) book++;
+                if (u.CopyBook == ItemStatus.Red) copy++;
+                if (u.Homework == HomeworkStatus.Late) late++;
+                if (u.Homework == HomeworkStatus.NotDelivered) nd++;
+            }
+            return new ExceptionStat(label, n, ex, book, copy, late, nd);
+        }
+        var quarterNames = r.Years.SelectMany(y => y.Quarters.Select(x => (x.Id, Name: $"{x.Name} · {y.Name}"))).ToDictionary(x => x.Id, x => x.Name);
+        var students = units.Where(u => AcademicExceptions.Any(u.Book, u.CopyBook, u.Homework)).GroupBy(u => u.StudentId)
+            .Select(g => new StudentExceptions(g.Key, g.First().StudentName, g.First().ClassName, g.Count(),
+                g.Count(u => u.Book == ItemStatus.Red), g.Count(u => u.CopyBook == ItemStatus.Red),
+                g.Count(u => u.Homework == HomeworkStatus.Late), g.Count(u => u.Homework == HomeworkStatus.NotDelivered)))
+            .OrderByDescending(x => x.Lessons).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         return new AcademicHistory(r.Scope,
-            rows.Select(x => x.LessonKey).Distinct().Count(), rows.Count, rows.Count(x => x.Complete),
-            rows.Count(x => x.Book == ItemStatus.Red), rows.Count(x => x.CopyBook == ItemStatus.Red),
-            rows.Aggregate(ReadinessCounts.Zero, (a, x) => a + x.Readiness),
-            rows.GroupBy(x => x.ClassName).OrderBy(g => g.Min(x => x.ClassOrder)).ThenBy(g => g.Key).Select(Group).ToList(),
-            rows.GroupBy(x => x.Subject).OrderBy(g => g.Key).Select(Group).ToList(),
-            rows.GroupBy(x => x.TeacherName ?? "Not recorded (daily records)").OrderBy(g => g.Key).Select(Group).ToList(),
-            rows.GroupBy(x => quarterNames.GetValueOrDefault(x.QuarterId, "—")).OrderBy(g => g.Key).Select(Group).ToList(),
-            Trend(rows, x => x.Date, x => x.Complete, x => x.Readiness),
-            rows.GroupBy(x => new DateOnly(x.Date.Year, x.Date.Month, 1)).OrderBy(g => g.Key)
-                .Select(g => new GroupStat(g.Key.ToString("MMMM yyyy", C), g.Count(), g.Count(x => x.Complete), g.Aggregate(ReadinessCounts.Zero, (a, x) => a + x.Readiness))).ToList(),
+            units.Select(u => u.LessonKey).Distinct().Count(), Stat("All lessons", units), students,
+            units.GroupBy(u => (u.ClassName, u.ClassOrder)).OrderBy(g => g.Key.ClassOrder).ThenBy(g => g.Key.ClassName).Select(g => Stat(g.Key.ClassName, g)).ToList(),
+            units.GroupBy(u => u.Subject).OrderBy(g => g.Key).Select(g => Stat(g.Key, g)).ToList(),
+            units.GroupBy(u => u.Teacher).OrderBy(g => g.Key).Select(g => Stat(g.Key, g)).ToList(),
+            units.GroupBy(u => u.QuarterId).OrderBy(g => g.Min(u => u.Date)).Select(g => Stat(quarterNames.GetValueOrDefault(g.Key, "—"), g)).ToList(),
+            units.GroupBy(u => new DateOnly(u.Date.Year, u.Date.Month, 1)).OrderBy(g => g.Key).Select(g => Stat(g.Key.ToString("MMMM yyyy", C), g)).ToList(),
+            units.GroupBy(u => SchoolWeek.StartOf(u.Date)).OrderBy(g => g.Key)
+                .Select(g => Stat($"{g.Key.ToString("d MMM", C)} – {g.Key.AddDays(4).ToString("d MMM yyyy", C)}", g)).ToList(),
             rows, Page(rows, query));
+    }
+
+    /// <summary>One student in one lesson that took place: the recorded statuses, or the default (null) when nothing was recorded.</summary>
+    private sealed record StudentLesson(DateOnly Date, int QuarterId, string LessonKey, string ClassName, int ClassOrder, string Subject, string Teacher,
+        int StudentId, string StudentName, ItemStatus? Book, ItemStatus? CopyBook, HomeworkStatus? Homework);
+
+    /// <summary>
+    /// Every student-lesson of the scope, like Session Attendance's expected lessons: each school day of a quarter up to today
+    /// (school clock), the timetable lessons held that day (started, not cancelled) for the filtered classes, subject, teacher
+    /// and period, times the students in the class that day. Recorded rows give their statuses and their lesson as recorded;
+    /// a recorded row whose lesson is no longer found that way (or a day-based row) still counts, so no exception is ever lost.
+    /// </summary>
+    private async Task<List<StudentLesson>> StudentLessonsAsync(Resolved r, BelongingsQuery query, IReadOnlyList<AcademicHistoryRow> recorded, CancellationToken ct)
+    {
+        var units = new List<StudentLesson>();
+        var today = _time.Today;
+        var quarters = (await db.AcademicQuarters.AsNoTracking()
+                .Select(x => new { x.Id, x.AcademicYearId, x.Number, x.StartDate, x.EndDate, x.CalendarStartDate, x.CalendarEndDate }).ToListAsync(ct))
+            .Select(x => new { x.Id, x.AcademicYearId, x.Number, Calendar = x.CalendarStartDate != null && x.CalendarEndDate != null,
+                Range = QuarterCalendar.RecordRange(x.CalendarStartDate, x.CalendarEndDate, x.StartDate, x.EndDate) })
+            .Where(x => x.Range is not null)
+            .OrderBy(x => x.Calendar ? 0 : 1).ThenBy(x => x.AcademicYearId).ThenBy(x => x.Number).ToList();
+        int? QuarterOf(DateOnly d) => quarters.FirstOrDefault(x => x.Range!.Value.Start <= d && d <= x.Range.Value.End)?.Id;
+
+        var first = r.Scope.Bounded ? r.Scope.From : quarters.Count == 0 ? today : quarters.Min(x => x.Range!.Value.Start);
+        var last = r.Scope.Bounded && r.Scope.To < today ? r.Scope.To : today;
+        var byLesson = recorded.Where(x => x.SessionId is not null).ToDictionary(x => (x.Date, x.SessionId!.Value, x.StudentId));
+        var counted = new HashSet<int>();
+        if (quarters.Count > 0 && first <= last)
+        {
+            var days = await SchoolDays.LoadAsync(db, ct);
+            var oneClass = r.ClassIds is [var only] ? only : (int?)null;
+            for (var d = first; d <= last; d = d.AddDays(1))
+            {
+                if (!days.IsSchoolDay(d) || QuarterOf(d) is not { } quarterId) continue;
+                int? classId = oneClass;
+                if (query.StudentId is { } sid)
+                {
+                    classId = (await Lessons.StudentOnAsync(db, sid, d, ct))?.ClassId;
+                    if (classId is null) continue;
+                }
+                var lessons = (await Lessons.OnAsync(db, d, days, new Lessons.Scope(ClassId: classId, Subject: query.Subject), ct, _time))
+                    .Where(l => l.IsExpected)
+                    .Where(l => r.ClassIds is null || query.StudentId is not null || r.ClassIds.Contains(l.ClassId))
+                    .Where(l => query.TeacherId is null || (l.SubstituteId ?? l.TeacherId) == query.TeacherId)
+                    .Where(l => query.PeriodNumber is null || l.SlotNumber == query.PeriodNumber)
+                    .ToList();
+                if (lessons.Count == 0) continue;
+                var roster = (await Lessons.RosterAsync(db, lessons.Select(l => l.ClassId).Distinct().ToList(), d, ct))
+                    .Where(s => query.StudentId is null || s.Id == query.StudentId).ToList();
+                foreach (var l in lessons)
+                foreach (var s in roster.Where(s => s.ClassId == l.ClassId))
+                {
+                    if (byLesson.TryGetValue((d, l.SessionId, s.Id), out var rec))
+                    {
+                        counted.Add(rec.Id);
+                        units.Add(new StudentLesson(d, rec.QuarterId, rec.LessonKey, rec.ClassName, rec.ClassOrder, rec.Subject,
+                            rec.TeacherName ?? l.SubstituteName ?? l.TeacherName, s.Id, s.Name, rec.Book, rec.CopyBook, rec.Homework));
+                    }
+                    else
+                    {
+                        units.Add(new StudentLesson(d, quarterId, $"{d:yyyyMMdd}-{l.SessionId}", l.ClassName, l.ClassOrder, l.Subject,
+                            l.SubstituteName ?? l.TeacherName, s.Id, s.Name, null, null, null));
+                    }
+                }
+            }
+        }
+        foreach (var rec in recorded.Where(x => !counted.Contains(x.Id)))
+            units.Add(new StudentLesson(rec.Date, rec.QuarterId, rec.LessonKey, rec.ClassName, rec.ClassOrder, rec.Subject,
+                rec.TeacherName ?? "Not recorded (daily records)", rec.StudentId, rec.StudentName, rec.Book, rec.CopyBook, rec.Homework));
+        return units;
     }
 
     public async Task<AcademicLessonDetail?> AcademicRecordAsync(int rowId, CancellationToken ct = default)
@@ -383,7 +513,7 @@ public sealed class BelongingsHistoryService(SchoolDbContext db, IBelongingsServ
         await q.AsNoTracking().Select(m => new AcademicHistoryRow(
             m.Id, m.BelongingsRecordId, m.Record.Date, m.Record.SchoolClass.Name, m.Record.SchoolClass.SortOrder, m.Record.StudentId, m.Record.Student.FullName,
             m.Record.AcademicQuarterId, m.TimetableAssignmentId, m.PeriodNumber, m.PeriodName, m.LessonStart, m.LessonEnd, m.Subject, m.TeacherId, m.TeacherName,
-            m.Book, m.CopyBook, m.Notes, m.RecordedBy, m.UpdatedBy ?? m.Record.UpdatedBy, m.UpdatedAt,
+            m.Book, m.CopyBook, m.Homework, m.HomeworkSubmittedAt, m.HomeworkNote, m.Notes, m.RecordedBy, m.UpdatedBy ?? m.Record.UpdatedBy, m.UpdatedAt,
             db.BelongingsChanges.Count(h => h.AcademicMaterialRecordId == m.Id))).ToListAsync(ct);
 
     // ------------------------------------------------------------------ helpers

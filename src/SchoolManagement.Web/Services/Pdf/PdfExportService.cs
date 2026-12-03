@@ -11,6 +11,9 @@ public interface IPdfExportService
 {
     /// <summary>Renders a report as a branded A4 PDF, landscape unless the report asks for portrait (always light and printable).</summary>
     Task<byte[]> RenderAsync(PdfReport report, CancellationToken ct = default);
+
+    /// <summary>Classes page → Download Students PDF: the Student Register, one A4 portrait page per class (PdfExportService.StudentRegister.cs).</summary>
+    Task<byte[]> RenderStudentRegisterAsync(StudentRegister register, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -18,7 +21,7 @@ public interface IPdfExportService
 /// from its own data; this class gives all of them the same THRYD layout: logo top-left, title and
 /// details on the right, repeated table headers, page numbers and a footer with the export date.
 /// </summary>
-public sealed class PdfExportService(ISettingsService settings, IWebHostEnvironment env) : IPdfExportService
+public sealed partial class PdfExportService(ISettingsService settings, IWebHostEnvironment env) : IPdfExportService
 {
     private const string LogoPath = "img/logo-light.png"; // the THRYD logo for light backgrounds (transparent PNG)
     private static readonly string[] FontStack = ["Manrope", "Noto Sans Arabic", "Lato"];

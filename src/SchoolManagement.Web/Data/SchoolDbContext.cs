@@ -776,11 +776,17 @@ public partial class SchoolDbContext(DbContextOptions<SchoolDbContext> options) 
             {
                 t.HasCheckConstraint("CK_AcademicMaterials_Book", $"[Book] IS NULL OR [Book] {status}");
                 t.HasCheckConstraint("CK_AcademicMaterials_CopyBook", $"[CopyBook] IS NULL OR [CopyBook] {status}");
+                // Homework: null = delivered on time; Late keeps when it was handed in; a note only on Late / Not delivered.
+                t.HasCheckConstraint("CK_AcademicMaterials_Homework", "[Homework] IS NULL OR [Homework] IN (2, 3)");
+                t.HasCheckConstraint("CK_AcademicMaterials_HomeworkSubmittedAt",
+                    "([Homework] = 2 AND [HomeworkSubmittedAt] IS NOT NULL) OR (([Homework] IS NULL OR [Homework] <> 2) AND [HomeworkSubmittedAt] IS NULL)");
+                t.HasCheckConstraint("CK_AcademicMaterials_HomeworkNote", "[HomeworkNote] IS NULL OR [Homework] IN (2, 3)");
             });
             e.Property(x => x.Subject).HasMaxLength(TimetableAssignment.SubjectMaxLength).IsRequired();
             e.Property(x => x.PeriodName).HasMaxLength(AcademicMaterialRecord.PeriodMaxLength);
             e.Property(x => x.TeacherName).HasMaxLength(AcademicMaterialRecord.TeacherMaxLength);
             e.Property(x => x.Notes).HasMaxLength(AcademicMaterialRecord.NotesMaxLength);
+            e.Property(x => x.HomeworkNote).HasMaxLength(AcademicMaterialRecord.NotesMaxLength);
             e.Property(x => x.RecordedBy).HasMaxLength(150);
             e.Property(x => x.UpdatedBy).HasMaxLength(150);
             e.HasOne(x => x.Record).WithMany(r => r.Materials).HasForeignKey(x => x.BelongingsRecordId).OnDelete(DeleteBehavior.Cascade);
