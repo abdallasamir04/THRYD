@@ -41,6 +41,8 @@ public sealed class DbFixture : IAsyncLifetime
         Environment.SetEnvironmentVariable("Storage__TaskAttachments", AttachmentRoot);
         // Staff document files (HR → Documents) likewise.
         Environment.SetEnvironmentVariable("Storage__StaffDocuments", Path.Combine(Path.GetTempPath(), "thryd-tests", "staff-documents"));
+        // Student profile photos likewise (the test database's student ids would otherwise match real students' photo files).
+        Environment.SetEnvironmentVariable("Storage__StudentPhotos", PhotoRoot);
         await using (var db = NewContext()) await db.Database.EnsureDeletedAsync();
         Factory = new WebApplicationFactory<Program>();
         _ = Factory.Server; // starts the app: applies both migrations to the empty test database
@@ -163,6 +165,9 @@ public sealed class DbFixture : IAsyncLifetime
 
     /// <summary>A unique, letters-only suffix (names must contain letters; digits are fine too).</summary>
     public static string Unique() => new string(Guid.NewGuid().ToString("N").Take(10).Select(c => char.IsDigit(c) ? (char)('g' + (c - '0')) : c).ToArray());
+
+    /// <summary>Where the test run's student photos are kept (never the development App_Data).</summary>
+    public static readonly string PhotoRoot = Path.Combine(Path.GetTempPath(), "thryd-tests", "student-photos");
 
     private sealed class NoUser : ICurrentUser
     {

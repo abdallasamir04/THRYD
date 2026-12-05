@@ -1,0 +1,10 @@
+@model DismissalMethod?
+@* A student's dismissal method as a Bus / Car pill, or "Not recorded". *@
+@if (Model is { } dm)
+{
+    <span class="student-dismissal student-dismissal--@dm.ToString().ToLowerInvariant()">@Ui.Icon(StudentProfileRules.Icon(dm), "icon--sm")@StudentProfileRules.Dismissal(dm)</span>
+}
+else
+{
+    @StudentFacts.NotRecorded
+}

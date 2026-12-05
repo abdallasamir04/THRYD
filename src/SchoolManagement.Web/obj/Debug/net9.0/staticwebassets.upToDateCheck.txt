@@ -46,6 +46,7 @@ wwwroot\js\ptc.js
 wwwroot\js\school-clock.js
 wwwroot\js\staff-attendance.js
 wwwroot\js\staff.js
+wwwroot\js\student-photo.js
 wwwroot\js\tasks.js
 wwwroot\js\theme-init.js
 wwwroot\js\thryd-ui.js
@@ -110,7 +111,7 @@ E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\lib\jquery\dist\jquery.
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\js\tasks.js
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\belongings.css
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\lib\jquery\dist\jquery.slim.min.map
-E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\student-profile.css
+E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\js\student-photo.js
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\lib\jquery\dist\jquery.slim.js
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\ptc-portal.css
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\ptc.css
@@ -125,3 +126,4 @@ E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\hr.css
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\js\hr-overview.js
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\js\hr.js
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\discipline-policy.css
+E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\student-profile.css

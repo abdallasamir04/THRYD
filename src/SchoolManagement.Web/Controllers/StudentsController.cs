@@ -9,7 +9,7 @@ namespace SchoolManagement.Web.Controllers;
 
 [StaffAccess(StaffAccessRule.StudentRecords)]
 public class StudentsController(IStudentService students, IClassService classes, IExcelExportService excel, IArrivalService arrivals,
-    IStudentRecordsAccess access) : AppController
+    IStudentRecordsAccess access, IStudentProfileService profiles, IStudentPhotoStore photos) : AppController
 {
     public const string ExcelContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -44,26 +44,77 @@ public class StudentsController(IStudentService students, IClassService classes,
         });
     }
 
-    /// <summary>Student profile with the Arrival & Attendance History (recorded days only) and Transfer History.</summary>
+    // ------------------------------------------------------------------ student profile (one page per tab)
+
+    /// <summary>
+    /// Student profile → Overview: identity, quick statistics and a compact summary of the student's information. The full
+    /// information and the operational records each have their own tab.
+    /// </summary>
     [HttpGet]
     public async Task<IActionResult> Profile(int id, string? from, string? to, string? order, CancellationToken ct)
     {
-        var student = await students.GetAsync(id, ct);
-        if (student is null) return NotFound();
+        // Links saved before the attendance history had its own page keep working: its filters open that page.
+        if (from is not null || to is not null || order is not null)
+            return RedirectToAction(nameof(Attendance), new { id, from, to, order });
+        if (await profiles.HeaderAsync(id, ct) is not { } header) return NotFound();
+        return View(new StudentOverviewViewModel
+        {
+            Header = header,
+            Attendance = (await arrivals.StudentHistoryAsync(id, null, null, true, ct)).Summary,
+        });
+    }
+
+    /// <summary>Student profile → Personal Information.</summary>
+    [HttpGet("/students/profile/{id:int}/personal")]
+    public Task<IActionResult> Personal(int id, CancellationToken ct) => InfoPage(id, "Personal", ct);
+
+    /// <summary>Student profile → Academic Information.</summary>
+    [HttpGet("/students/profile/{id:int}/academic")]
+    public Task<IActionResult> Academic(int id, CancellationToken ct) => InfoPage(id, "Academic", ct);
+
+    /// <summary>Student profile → Parent / Guardian.</summary>
+    [HttpGet("/students/profile/{id:int}/guardian")]
+    public Task<IActionResult> Guardian(int id, CancellationToken ct) => InfoPage(id, "Guardian", ct);
+
+    private async Task<IActionResult> InfoPage(int id, string view, CancellationToken ct) =>
+        await profiles.HeaderAsync(id, ct) is { } header ? View(view, new StudentInfoViewModel { Header = header }) : NotFound();
+
+    /// <summary>Student profile → Attendance &amp; Records: the Arrival &amp; Attendance History (recorded days only), its statistics and corrections.</summary>
+    [HttpGet("/students/profile/{id:int}/attendance")]
+    public async Task<IActionResult> Attendance(int id, string? from, string? to, string? order, CancellationToken ct)
+    {
+        if (await profiles.HeaderAsync(id, ct) is not { } header) return NotFound();
         static DateOnly? Parse(string? v) => DateOnly.TryParseExact(v, "yyyy-MM-dd", out var d) ? d : null;
         var newestFirst = order != "oldest";
-        var currentClass = await classes.GetAsync(student.ClassId, ct);
-        return View(new StudentProfileViewModel
+        return View(new StudentAttendanceViewModel
         {
-            Student = student,
-            CurrentClass = currentClass,
+            Header = header,
             History = await arrivals.StudentHistoryAsync(id, Parse(from), Parse(to), newestFirst, ct),
-            TransferHistory = await students.GetTransferHistoryAsync(id, ct),
             From = from,
             To = to,
             NewestFirst = newestFirst,
-            CanEdit = await access.CanEditAsync(ct),
         });
+    }
+
+    /// <summary>Student profile → Class Transfer History (every recorded transfer, newest first; never changed here).</summary>
+    [HttpGet("/students/profile/{id:int}/transfers")]
+    public async Task<IActionResult> Transfers(int id, CancellationToken ct)
+    {
+        if (await profiles.HeaderAsync(id, ct) is not { } header) return NotFound();
+        return View(new StudentTransfersViewModel { Header = header, TransferHistory = await students.GetTransferHistoryAsync(id, ct) });
+    }
+
+    /// <summary>
+    /// The student's profile photo (Student Records access, like the profile). The URL carries the photo's version, so the
+    /// browser may keep it; a replaced photo gets a new URL.
+    /// </summary>
+    [HttpGet("/students/photo/{id:int}")]
+    public IActionResult Photo(int id)
+    {
+        if (photos.Find(id) is not { } photo) return NotFound();
+        Response.Headers.CacheControl = "private, max-age=2592000";
+        Response.Headers.XContentTypeOptions = "nosniff";
+        return PhysicalFile(photo.Path, photo.ContentType);
     }
 
     [HttpGet]
@@ -206,6 +257,7 @@ public class StudentsController(IStudentService students, IClassService classes,
             AdmissionApplicationDate = student.AdmissionApplicationDate,
             DismissalMethod = student.DismissalMethod,
             ParentContactNumber = student.ParentContactNumber,
+            CurrentPhotoUrl = photos.Find(id)?.Url(id),
             ClassOptions = await classes.OptionsAsync(student.ClassId, ct),
         };
         return PageOrPartial("Form", model);
@@ -216,12 +268,30 @@ public class StudentsController(IStudentService students, IClassService classes,
     {
         if (!await access.CanEditAsync(ct)) return Denied();
         model.Id = id;
-        if (ModelState.IsValid)
+        // The photo is checked before anything is saved: an unusable file leaves the student unchanged.
+        MemoryStream? photo = null;
+        string? photoExtension = null;
+        if (model.Photo is { } file)
         {
-            var result = await students.UpdateAsync(id, model.FullName, model.SchoolClassId!.Value, ct, model.Details());
-            if (result.Succeeded) return Saved($"{model.FullName.Trim()} was updated.");
-            AddErrors(result);
+            var (content, extension, error) = await StudentPhotoRules.ReadAsync(file, ct);
+            if (error is not null) ModelState.AddModelError(nameof(model.Photo), error);
+            (photo, photoExtension) = (content, extension);
         }
+        await using (photo)
+        {
+            if (ModelState.IsValid)
+            {
+                var result = await students.UpdateAsync(id, model.FullName, model.SchoolClassId!.Value, ct, model.Details());
+                if (result.Succeeded)
+                {
+                    if (photo is not null) await photos.SaveAsync(id, photoExtension!, photo, ct);
+                    else if (model.RemovePhoto) photos.Delete(id);
+                    return Saved($"{model.FullName.Trim()} was updated.");
+                }
+                AddErrors(result);
+            }
+        }
+        model.CurrentPhotoUrl = photos.Find(id)?.Url(id);
         var current = await students.GetAsync(id, ct);
         model.ClassOptions = await classes.OptionsAsync(current?.ClassId ?? model.SchoolClassId, ct);
         return FormView("Form", model);
@@ -233,6 +303,7 @@ public class StudentsController(IStudentService students, IClassService classes,
         if (!await access.CanEditAsync(ct)) return Denied();
         var student = await students.GetAsync(id, ct);
         var result = await students.DeleteAsync(id, ct);
+        if (result.Succeeded) photos.Delete(id);      // the photo belongs to the deleted record only
         var message = result.Succeeded ? $"{student?.FullName} was deleted." : result.Errors[0].Value;
         if (IsAjax) return result.Succeeded ? AjaxSuccess(message) : AjaxFailure(message, 404);
         Toast(message, result.Succeeded ? "success" : "error");

@@ -67,6 +67,23 @@ public static class StudentProfileRules
     /// <summary>"12 Mar 2019" — the date format of the student pages.</summary>
     public static string Date(DateOnly? d) => d?.ToString("d MMM yyyy", CultureInfo.InvariantCulture) ?? "";
 
+    /// <summary>The grade read from the class name ("G5A" → "Grade 5", "KG1B" → "KG1", "PreK" → "Pre-K"); null when the name has none.</summary>
+    public static string? Grade(string? className) =>
+        Services.GradeCatalog.KeyOf(className) is { } key ? Services.GradeCatalog.Label(key) : null;
+
+    /// <summary>The section letter read from the class name ("G5A" → "A", "PreKB" → "B"); null for a class without one ("PreK").</summary>
+    public static string? Section(string? className)
+    {
+        if (Services.ClassNumbering.Parse(className)?.Section is { Length: > 0 } section) return section;
+        var key = TextNormalizer.ClassKey(className);
+        return key.StartsWith(ClassStages.PreKCode, StringComparison.Ordinal) && key.Length > ClassStages.PreKCode.Length
+            && key[ClassStages.PreKCode.Length..].All(char.IsAsciiLetterUpper) ? key[ClassStages.PreKCode.Length..] : null;
+    }
+
+    /// <summary>The academic stage of the Classes pages ("Elementary · Upper Elementary", "Middle School"); null when the grade is in none.</summary>
+    public static string? Stage(string? className) => ClassStages.Locate(className) is not { } at ? null
+        : at.Stage.Groups.Count > 1 && at.Group.Title != at.Stage.Title ? $"{at.Stage.Title} · {at.Group.Title}" : at.Stage.Title;
+
     /// <summary>Age in whole years on <paramref name="today"/>.</summary>
     public static int Age(DateOnly birth, DateOnly today)
     {
@@ -74,4 +91,26 @@ public static class StudentProfileRules
         if (today < birth.AddYears(age)) age--;
         return age;
     }
+}
+
+/// <summary>
+/// How the student profile marks a value that is not there, so the three cases never look alike:
+/// <list type="bullet">
+/// <item><see cref="NotRecorded"/>: the field exists but nobody entered it yet (to be completed);</item>
+/// <item><see cref="NotAssigned"/>: a role that nobody holds yet (a class team member);</item>
+/// <item><see cref="NotApplicable"/>: the field does not apply to this student (e.g. a class team outside the KG stage).</item>
+/// </list>
+/// </summary>
+public static class StudentFacts
+{
+    public static readonly Microsoft.AspNetCore.Html.IHtmlContent NotRecorded =
+        new Microsoft.AspNetCore.Html.HtmlString("<span class=\"sp-state sp-state--missing\">Not recorded</span>");
+
+    public static readonly Microsoft.AspNetCore.Html.IHtmlContent NotAssigned =
+        new Microsoft.AspNetCore.Html.HtmlString("<span class=\"sp-state sp-state--unassigned\">Not assigned</span>");
+
+    public static Microsoft.AspNetCore.Html.IHtmlContent NotApplicable(string? why = null) =>
+        new Microsoft.AspNetCore.Html.HtmlString(why is null
+            ? "<span class=\"sp-state sp-state--na\">Not applicable</span>"
+            : $"<span class=\"sp-state sp-state--na\">Not applicable</span><span class=\"sp-row__note\">{System.Text.Encodings.Web.HtmlEncoder.Default.Encode(why)}</span>");
 }

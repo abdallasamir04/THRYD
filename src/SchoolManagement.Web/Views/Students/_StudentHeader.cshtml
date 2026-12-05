@@ -1,0 +1,77 @@
+@model StudentPageModel
+@*
+    The identity header of every student profile tab: the profile photo (or an initials placeholder when none is stored —
+    never a stock picture), the name with its official name-list marks, the student ID, grade / class, academic year and
+    status, the Edit / Transfer actions for those allowed to change student records, and the tabs.
+    ViewData["StudentTab"] = the active tab; ViewData["StudentCrumb"] = the last breadcrumb (tabs other than the Overview).
+*@
+@{
+    var h = Model.Header;
+    var st = h.Student;
+    var tab = ViewData["StudentTab"] as string ?? "overview";
+    var crumb = ViewData["StudentCrumb"] as string;
+    var grade = StudentProfileRules.Grade(st.ClassName);
+}
+@* An edit, photo change or transfer saved from a modal reloads the page, so the header and cards show the saved values. *@
+<span data-refresh-on-save hidden></span>
+
+<ol class="crumbs sp-crumbs">
+    <li><a href="/">Dashboard</a></li>
+    <li><a href="/students">Students</a></li>
+    @if (crumb is null)
+    {
+        <li dir="auto"><span aria-current="page">@st.FullName</span></li>
+    }
+    else
+    {
+        <li dir="auto"><a href="/students/profile/@st.Id">@st.FullName</a></li>
+        <li><span aria-current="page">@crumb</span></li>
+    }
+</ol>
+
+<section class="sp-hero" aria-label="Student">
+    <div class="sp-hero__identity">
+        <div class="sp-portrait @(h.PhotoUrl is null ? "sp-portrait--empty" : null)">
+            @if (h.PhotoUrl is { } photo)
+            {
+                <img class="sp-portrait__img" src="@photo" alt="Photo of @st.FullName" width="132" height="132" decoding="async" />
+            }
+            else
+            {
+                <span class="sp-portrait__initials avatar--@Ui.Tone(st.FullName)" role="img" aria-label="No photo recorded for @st.FullName">@Ui.Initials(st.FullName)</span>
+            }
+            @if (h.CanEdit)
+            {
+                <a class="sp-portrait__edit" href="/students/edit/@st.Id" data-modal title="@(h.PhotoUrl is null ? "Add a photo" : "Change or remove the photo")"
+                   aria-label="@(h.PhotoUrl is null ? "Add a profile photo" : "Change or remove the profile photo")">@Ui.Icon("image", "icon--sm")</a>
+            }
+        </div>
+        <div class="sp-hero__text">
+            <h1 class="sp-hero__name" dir="auto">@st.FullName<span class="profile-marks"><partial name="_StudentMarks" model="st" /></span></h1>
+            <dl class="sp-hero__meta">
+                <div><dt>Student ID</dt><dd class="num">#@st.Id</dd></div>
+                <div>
+                    <dt>Grade / Class</dt>
+                    <dd>@(grade ?? "—") <span class="sp-hero__sep" aria-hidden="true">·</span> <a class="badge badge--class" href="/classes/@st.ClassId">@st.ClassName</a></dd>
+                </div>
+                <div><dt>Academic year</dt><dd>@if (h.Year is { } year) { @year.Name } else { @StudentFacts.NotRecorded }</dd></div>
+                <div>
+                    <dt>Status</dt>
+                    <dd>
+                        @if (st.ClassActive) { <span class="badge badge--success badge--dot" title="Enrolled in an active class">Active</span> }
+                        else { <span class="badge badge--warning badge--dot" title="The student's class is inactive">Inactive class</span> }
+                    </dd>
+                </div>
+            </dl>
+        </div>
+    </div>
+    @if (h.CanEdit)
+    {
+        <div class="sp-hero__actions">
+            <a class="btn btn--secondary" href="/students/transfer/@st.Id" data-modal>@Ui.Icon("swap")Transfer class</a>
+            <a class="btn btn--primary" href="/students/edit/@st.Id" data-modal>@Ui.Icon("pencil")Edit student</a>
+        </div>
+    }
+</section>
+
+<partial name="~/Views/Students/_StudentTabs.cshtml" model="(h, tab)" />

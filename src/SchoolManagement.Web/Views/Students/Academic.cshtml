@@ -1,0 +1,82 @@
+@model StudentInfoViewModel
+@* Student profile → Academic Information: placement, class team, languages and enrollment, from the existing classes, academic years and class teams. *@
+@{
+    var h = Model.Header;
+    var st = h.Student;
+    ViewData["Title"] = $"Academic information · {st.FullName}";
+    ViewData["Nav"] = "Students";
+    ViewData["StudentTab"] = "academic";
+    ViewData["StudentCrumb"] = "Academic Information";
+    var grade = StudentProfileRules.Grade(st.ClassName);
+    var sectionLetter = StudentProfileRules.Section(st.ClassName);
+    var stage = StudentProfileRules.Stage(st.ClassName);
+    var singleSection = sectionLetter is null && grade is not null;
+    const string KgOnly = "Class teams are kept for KG-stage classes only";
+}
+
+<partial name="_StudentHeader" model="Model" />
+
+<div class="sp-detail-grid">
+    <div class="sp-detail-col">
+        <section class="card sp-card" aria-labelledby="ai-placement">
+            <div class="sp-card__head">
+                <h2 class="sp-card__title" id="ai-placement"><span class="sp-card__icon sp-tone--blue">@Ui.Icon("school")</span>Class placement</h2>
+                @if (h.CanEdit) { <a class="btn btn--ghost btn--sm" href="/students/transfer/@st.Id" data-modal>@Ui.Icon("swap", "icon--sm")Transfer</a> }
+            </div>
+            <dl class="sp-rows">
+                <div class="sp-row"><dt>Grade level</dt><dd>@if (grade is not null) { @grade } else { @StudentFacts.NotRecorded }</dd></div>
+                <div class="sp-row">
+                    <dt>Current class</dt>
+                    <dd><a class="badge badge--class" href="/classes/@st.ClassId">@st.ClassName</a>@if (h.CurrentClass is { } cc) { <span class="sp-row__note">@cc.StudentCount / @cc.Capacity students</span> }</dd>
+                </div>
+                <div class="sp-row"><dt>Section</dt><dd>@if (sectionLetter is not null) { @sectionLetter } else if (singleSection) { @StudentFacts.NotApplicable("Single-section class") } else { @StudentFacts.NotRecorded }</dd></div>
+                <div class="sp-row"><dt>Stage</dt><dd>@if (stage is not null) { @stage } else { @StudentFacts.NotRecorded }</dd></div>
+                <div class="sp-row"><dt>Academic year</dt><dd>@if (h.Year is { } year) { @year.Name } else { @StudentFacts.NotRecorded }</dd></div>
+                <div class="sp-row"><dt>Class roster number</dt><dd class="num">@if (st.ListNumber is { } no) { @no } else { @StudentFacts.NotRecorded }</dd></div>
+            </dl>
+        </section>
+
+        <section class="card sp-card" aria-labelledby="ai-enrollment">
+            <div class="sp-card__head">
+                <h2 class="sp-card__title" id="ai-enrollment"><span class="sp-card__icon sp-tone--teal">@Ui.Icon("clipboard-check")</span>Enrollment</h2>
+                @if (h.CanEdit) { <a class="btn btn--ghost btn--sm" href="/students/edit/@st.Id" data-modal>@Ui.Icon("pencil", "icon--sm")Edit</a> }
+            </div>
+            <dl class="sp-rows">
+                <div class="sp-row">
+                    <dt>Enrollment status</dt>
+                    <dd>@if (st.ClassActive) { <span class="badge badge--success badge--dot">Active</span><span class="sp-row__note">Enrolled in an active class</span> } else { <span class="badge badge--warning badge--dot">Inactive class</span><span class="sp-row__note">Move the student to an active class with Transfer</span> }</dd>
+                </div>
+                <div class="sp-row"><dt>Admission application date</dt><dd>@if (st.AdmissionApplicationDate is { } applied) { @StudentProfileRules.Date(applied) } else { @StudentFacts.NotRecorded }</dd></div>
+                <div class="sp-row"><dt>Class transfers</dt><dd>@if (h.TransferCount == 0) { <span>None</span><span class="sp-row__note">Still in the initial class</span> } else { <a href="/students/profile/@st.Id/transfers">@Ui.Plural(h.TransferCount, "transfer", "transfers")</a> }</dd></div>
+                <div class="sp-row"><dt>Added to the system</dt><dd>@Ui.DateTime(st.CreatedAt)</dd></div>
+                <div class="sp-row"><dt>Last updated</dt><dd>@Ui.DateTime(st.UpdatedAt)</dd></div>
+            </dl>
+        </section>
+    </div>
+    <div class="sp-detail-col">
+        <section class="card sp-card" aria-labelledby="ai-team">
+            <div class="sp-card__head">
+                <h2 class="sp-card__title" id="ai-team"><span class="sp-card__icon sp-tone--violet">@Ui.Icon("users")</span>Class team</h2>
+            </div>
+            <dl class="sp-rows">
+                <div class="sp-row">
+                    <dt>Homeroom teacher</dt>
+                    <dd dir="auto">@if (!h.HasClassTeam) { @StudentFacts.NotApplicable(KgOnly) } else if (h.Team?.Homeroom is { } hr) { @hr.Name } else { @StudentFacts.NotAssigned }</dd>
+                </div>
+                <div class="sp-row">
+                    <dt>Co-teacher</dt>
+                    <dd dir="auto">@if (!h.HasClassTeam) { @StudentFacts.NotApplicable(KgOnly) } else if (h.Team?.CoTeacher is { } co) { @co.Name } else { @StudentFacts.NotAssigned }</dd>
+                </div>
+            </dl>
+        </section>
+
+        <section class="card sp-card" aria-labelledby="ai-languages">
+            <div class="sp-card__head">
+                <h2 class="sp-card__title" id="ai-languages"><span class="sp-card__icon sp-tone--amber">@Ui.Icon("message-circle")</span>Languages</h2>
+            </div>
+            <dl class="sp-rows">
+                <div class="sp-row"><dt>Second language</dt><dd>@if (st.SecondLanguageName is { } lang) { @lang <span class="sp-row__note">(@st.SecondLanguage) as printed in the official name list</span> } else { @StudentFacts.NotRecorded }</dd></div>
+            </dl>
+        </section>
+    </div>
+</div>

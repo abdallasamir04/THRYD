@@ -223,7 +223,6 @@ E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\3xo
 E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\8jad64myt1-mvlf01n627.gz
 E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\8b19wx82a0-cu96rahmd6.gz
 E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\sosvqtxfk2-p06tunke1s.gz
-E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\5qewlkqvjg-k12dzkzgcx.gz
 E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\wcwt0cg47j-cbw7594lcs.gz
 E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\jai03u83kw-e0rpkgswen.gz
 E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\2a6l56moyw-jthox9lc7q.gz
@@ -252,4 +251,6 @@ E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\0is
 E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\f75k7ow48w-azg31qvuya.gz
 E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\mpthbnf64o-y6hbjw41zv.gz
 E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\pci4775eeo-1jnk80joej.gz
+E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\5qewlkqvjg-69b736srnx.gz
+E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\n6mz7ewug7-z7sqsu793d.gz
 E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\staticwebassets.upToDateCheck.txt

@@ -1,0 +1,22 @@
+@model (StudentHeader Header, string Active)
+@*
+    The student profile tabs. Each tab is its own page (a plain link: works without JavaScript and can be bookmarked).
+    Discipline & Incidents appears only for viewers who may open incident records (Behavioural / Discipline's own rule).
+*@
+@{
+    var h = Model.Header;
+    var id = h.Student.Id;
+    string? Current(string tab) => Model.Active == tab ? "page" : null;
+}
+<nav class="sp-tabs @(h.CanSeeIncidents ? "sp-tabs--7" : "sp-tabs--6")" aria-label="Student profile">
+    <a href="/students/profile/@id" aria-current="@Current("overview")">@Ui.Icon("grid", "icon--sm")<span>Overview</span></a>
+    <a href="/students/profile/@id/personal" aria-current="@Current("personal")">@Ui.Icon("user", "icon--sm")<span>Personal Information</span></a>
+    <a href="/students/profile/@id/academic" aria-current="@Current("academic")">@Ui.Icon("graduation-cap", "icon--sm")<span>Academic Information</span></a>
+    <a href="/students/profile/@id/guardian" aria-current="@Current("guardian")">@Ui.Icon("phone", "icon--sm")<span>Parent / Guardian</span></a>
+    <a href="/students/profile/@id/attendance" aria-current="@Current("attendance")">@Ui.Icon("calendar", "icon--sm")<span>Attendance &amp; Records</span></a>
+    @if (h.CanSeeIncidents)
+    {
+        <a href="/students/behaviour/incidents/student/@id" aria-current="@Current("incidents")">@Ui.Icon("flag", "icon--sm")<span>Discipline &amp; Incidents</span>@if (h.IncidentCount is > 0) { <span class="sp-tabs__count">@h.IncidentCount</span> }</a>
+    }
+    <a href="/students/profile/@id/transfers" aria-current="@Current("transfers")">@Ui.Icon("swap", "icon--sm")<span>Class Transfer History</span>@if (h.TransferCount > 0) { <span class="sp-tabs__count">@h.TransferCount</span> }</a>
+</nav>

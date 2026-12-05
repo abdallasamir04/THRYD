@@ -54,6 +54,7 @@ public partial class OperationsHttpTests(DbFixture fx)
         foreach (var url in new[]
         {
             $"/staff/{primary}", $"/students/profile/{student}", $"/students/profile/{student}?from=2020-01-01&order=oldest",
+            $"/students/profile/{student}/attendance", $"/students/profile/{student}/attendance?from=2020-01-01&order=oldest", $"/students/profile/{student}/transfers",
             $"/duties/{dutyId}", $"/duties/{dutyId}/audit-record", $"/staff/assignments/{assignmentId}/evaluate",
             $"/arrivals/{recordId}/correct", $"/arrivals?classId={classId}", $"/teachers/details/{primary}",
         })
@@ -62,9 +63,13 @@ public partial class OperationsHttpTests(DbFixture fx)
             Assert.True(response.StatusCode == HttpStatusCode.OK, $"{url} → {(int)response.StatusCode}");
         }
 
+        // The arrival history moved from the profile's Overview to its Attendance & Records page.
+        var attendance = await client.GetStringAsync($"/students/profile/{student}/attendance");
+        Assert.Contains("Brought by father", attendance);
+        Assert.Contains("Arrival &amp; attendance history", attendance);
         var profile = await client.GetStringAsync($"/students/profile/{student}");
-        Assert.Contains("Brought by father", profile);
-        Assert.Contains("Arrival &amp; attendance history", profile);
+        Assert.DoesNotContain("Brought by father", profile);
+        Assert.DoesNotContain("Arrival &amp; attendance history", profile);
     }
 
     [Fact]

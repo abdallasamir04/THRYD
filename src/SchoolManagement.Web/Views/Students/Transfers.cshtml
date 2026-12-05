@@ -1,0 +1,54 @@
+@model StudentTransfersViewModel
+@* Student profile → Class Transfer History: every recorded transfer, newest first. Read-only: history is never changed here. *@
+@{
+    var st = Model.Student;
+    ViewData["Title"] = $"Class transfers · {st.FullName}";
+    ViewData["Nav"] = "Students";
+    ViewData["StudentTab"] = "transfers";
+    ViewData["StudentCrumb"] = "Class Transfer History";
+}
+
+<partial name="_StudentHeader" model="Model" />
+
+<section class="card sp-records" aria-labelledby="transfers-title">
+    <div class="card__head">
+        <div>
+            <h2 class="card__title" id="transfers-title">@Ui.Icon("swap")Class transfer history</h2>
+            <p class="card__sub">All recorded transfers for this student across classes, newest first. Transfers keep no reason, so none is shown.</p>
+        </div>
+    </div>
+    @if (Model.TransferHistory.Count == 0)
+    {
+        <div class="empty">
+            <span class="empty__icon">@Ui.Icon("swap")</span>
+            <p class="empty__title">No transfers recorded</p>
+            <p class="empty__text">This student remains in their initial class assignment (@st.ClassName).</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table table--stack">
+                <thead>
+                    <tr>
+                        <th scope="col">Transfer date</th>
+                        <th scope="col">Previous Class</th>
+                        <th scope="col">New Class</th>
+                        <th scope="col">Recorded by</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var t in Model.TransferHistory)
+                    {
+                        <tr>
+                            <td data-label="Transfer date">@Ui.DateTime(t.TransferredAt)</td>
+                            <td data-label="Previous Class"><span class="badge badge--neutral">@t.FromClassName</span></td>
+                            <td data-label="New Class"><span class="badge badge--class">@t.ToClassName</span></td>
+                            <td data-label="Recorded by">@(t.TransferredBy ?? "Administrator")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

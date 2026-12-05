@@ -23,12 +23,13 @@ public sealed class IncidentPageViewModel
     public bool CanEdit => !Incident.IsClosed;
 }
 
-public sealed class StudentIncidentsViewModel
+/// <summary>Student profile → Discipline &amp; Incidents: every report naming the student, each with its full details.</summary>
+public sealed class StudentIncidentsViewModel : StudentPageModel
 {
-    public required int StudentId { get; init; }
-    public required string StudentName { get; init; }
-    public required string ClassName { get; init; }
     public required IReadOnlyList<IncidentRow> Incidents { get; init; }
+
+    /// <summary>The full report of each incident (by id): the student's role, the factual account, actions and sign-off.</summary>
+    public IReadOnlyDictionary<int, IncidentDetails> Details { get; init; } = new Dictionary<int, IncidentDetails>();
 }
 
 /// <summary>A(new / edit): the report header.</summary>

@@ -80,15 +80,16 @@ public class BehaviourController(IIncidentService incidents, ISettingsService se
     }
 
     [HttpGet("incidents/student/{studentId:int}")]
-    public async Task<IActionResult> StudentIncidents(int studentId, CancellationToken ct)
+    public async Task<IActionResult> StudentIncidents(int studentId, [FromServices] IStudentProfileService profiles, CancellationToken ct)
     {
-        var s = await db.Students.AsNoTracking().Where(x => x.Id == studentId).Select(x => new { x.FullName, ClassName = x.SchoolClass.Name }).FirstOrDefaultAsync(ct);
-        if (s is null) return NotFound();
-        return View(new StudentIncidentsViewModel
-        {
-            StudentId = studentId, StudentName = s.FullName, ClassName = s.ClassName,
-            Incidents = await incidents.ListAsync(new IncidentListQuery(StudentId: studentId), ct),
-        });
+        // Student profile → Discipline & Incidents. Served here, so incident records keep this controller's access rule and
+        // its no-store headers; the page shows the student profile header and tabs.
+        if (await profiles.HeaderAsync(studentId, ct) is not { } header) return NotFound();
+        var rows = await incidents.ListAsync(new IncidentListQuery(StudentId: studentId), ct);
+        var details = new Dictionary<int, IncidentDetails>();
+        foreach (var row in rows)
+            if (await incidents.GetAsync(row.Id, ct) is { } d) details[row.Id] = d;
+        return View(new StudentIncidentsViewModel { Header = header, Incidents = rows, Details = details });
     }
 
     /// <summary>The official report as a PDF, with every saved value. The export is written to the incident's history.</summary>

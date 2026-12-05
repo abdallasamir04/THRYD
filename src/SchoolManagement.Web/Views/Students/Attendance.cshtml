@@ -1,0 +1,173 @@
+@model StudentAttendanceViewModel
+@*
+    Student profile → Attendance & Records: the Arrival & Attendance History. Statistics use recorded days only: a day
+    with no arrival record is not counted at all (it is never treated as an absence). The figures, filters and the
+    Correct action are the same as before; they moved here from the Overview.
+*@
+@{
+    var st = Model.Student;
+    var h = Model.History;
+    var s = h.Summary;
+    ViewData["Title"] = $"Attendance · {st.FullName}";
+    ViewData["Nav"] = "Students";
+    ViewData["StudentTab"] = "attendance";
+    ViewData["StudentCrumb"] = "Attendance & Records";
+    var withNotes = h.Records.Where(r => !string.IsNullOrEmpty(r.Notes)).ToList();
+    var filtered = !string.IsNullOrEmpty(Model.From) || !string.IsNullOrEmpty(Model.To);
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+}
+
+<partial name="_StudentHeader" model="Model" />
+
+<div class="sp-toolbar">
+    <form class="date-filter sp-toolbar__filter" method="get" action="/students/profile/@st.Id/attendance" aria-label="Attendance period">
+        <label class="sp-toolbar__label" for="from">Period</label>
+        <input class="input input--sm" type="date" id="from" name="from" value="@Model.From" aria-label="From date" />
+        <span class="muted">to</span>
+        <label class="visually-hidden" for="to">To</label>
+        <input class="input input--sm" type="date" id="to" name="to" value="@Model.To" aria-label="To date" />
+        <select class="select input--sm" name="order" aria-label="Order">
+            <option value="newest" selected="@Model.NewestFirst">Newest first</option>
+            <option value="oldest" selected="@(!Model.NewestFirst)">Oldest first</option>
+        </select>
+        <button class="btn btn--secondary btn--sm" type="submit">Apply</button>
+        @if (filtered)
+        {
+            <a class="btn btn--ghost btn--sm" href="/students/profile/@st.Id/attendance">Clear</a>
+        }
+    </form>
+    <div class="sp-toolbar__links">
+        <a class="btn btn--ghost btn--sm" href="/arrivals/history?mode=student&amp;studentId=@st.Id&amp;period=range">@Ui.Icon("download", "icon--sm")Full report (PDF / Excel)</a>
+        <a class="btn btn--secondary btn--sm" href="/arrivals?classId=@st.ClassId">@Ui.Icon("clock", "icon--sm")Today's attendance</a>
+    </div>
+</div>
+
+@* ---------------------------------------------------------------- summary *@
+<section class="sp-block" aria-labelledby="att-summary">
+    <div>
+        <h2 class="sp-block__title" id="att-summary">Attendance summary</h2>
+        <p class="sp-block__sub">Recorded school days only@(filtered ? " in the selected period" : ""). Days without a record are not counted.</p>
+    </div>
+    <ul class="summary-tiles summary-tiles--5 sp-tiles" aria-label="Attendance summary">
+        <li class="summary-tile"><span class="summary-tile__value num">@s.Recorded</span><span class="summary-tile__label">School days recorded</span></li>
+        <li class="summary-tile summary-tile--ok"><span class="summary-tile__value num">@s.Present</span><span class="summary-tile__label">Present</span></li>
+        <li class="summary-tile summary-tile--bad"><span class="summary-tile__value num">@s.Absent</span><span class="summary-tile__label">Absent</span></li>
+        <li class="summary-tile summary-tile--dup"><span class="summary-tile__value num">@s.Late</span><span class="summary-tile__label">Late</span></li>
+        <li class="summary-tile"><span class="summary-tile__value num">@(s.OnTimePercent is { } p ? p.ToString("0.#") + "%" : "—")</span><span class="summary-tile__label">On time (@s.Present of @s.Attended arrivals)</span></li>
+    </ul>
+</section>
+
+@* ---------------------------------------------------------------- history *@
+<section class="card sp-records" aria-labelledby="att-title">
+    <div class="card__head">
+        <div>
+            <h2 class="card__title" id="att-title">@Ui.Icon("calendar")Arrival &amp; attendance history</h2>
+            <p class="card__sub">@Ui.Plural(h.Records.Count, "recorded day", "recorded days")@(Model.NewestFirst ? ", newest first" : ", oldest first").</p>
+        </div>
+    </div>
+    @if (h.Records.Count == 0)
+    {
+        <div class="empty">
+            <span class="empty__icon">@Ui.Icon("calendar")</span>
+            <p class="empty__title">No arrival records@(filtered ? " in this period" : "")</p>
+            <p class="empty__text">Records appear here once arrivals are taken on Daily Attendance.</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table table--stack">
+                <thead><tr><th scope="col">Date</th><th scope="col">Attendance</th><th scope="col">Arrival time</th><th scope="col">Method</th><th scope="col">Received by</th><th scope="col">Notes</th><th scope="col">Recorded</th></tr></thead>
+                <tbody>
+                    @foreach (var r in h.Records)
+                    {
+                        var outcome = r.Outcome!.Value;
+                        <tr class="@(outcome == ArrivalOutcome.Late ? "is-late" : "")">
+                            <td data-label="Date" class="nowrap"><strong>@r.Date.ToString("ddd d MMM yyyy", inv)</strong>@if (r.ClassName != st.ClassName) { <div class="person__meta">in @r.ClassName</div> }</td>
+                            <td data-label="Attendance"><span class="badge @Arrivals.Badge(outcome) badge--dot">@Arrivals.Label(outcome)</span>@if (r.AfterCutoff) { <div class="person__meta">arrived after the @r.CutoffUsed?.ToString("HH:mm") cutoff</div> }</td>
+                            <td data-label="Arrival time" class="num">
+                                @if (r.Time is { } t)
+                                {
+                                    <strong>@Arrivals.Time(t)</strong>
+                                }
+                                else { <span class="faint">—</span> }
+                            </td>
+                            <td data-label="Method">@(r.Time is not null ? Arrivals.Method(r.Method) : "—")@if (r.Location is not null) { <div class="person__meta" dir="auto">@r.Location</div> }</td>
+                            <td data-label="Received by" dir="auto">@(r.ReceivedByName is null ? "—" : r.ReceivedByName + (r.Confirmed ? " ✓" : ""))</td>
+                            <td data-label="Notes" dir="auto">@(r.Notes ?? "")</td>
+                            <td data-label="Recorded"><span class="person__meta">@(r.RecordedBy ?? "—")@(r.Corrections > 0 ? $" · corrected {r.Corrections}×" : "")</span> <a class="btn btn--ghost btn--sm" href="/arrivals/@r.RecordId/correct" data-modal>Correct</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@* ---------------------------------------------------------------- additional records *@
+<div class="sp-block-head">
+    <h2 class="sp-block__title">Additional attendance records</h2>
+    <p class="sp-block__sub">From the same recorded days@(filtered ? " in the selected period" : "").</p>
+</div>
+
+<div class="sp-records-grid">
+    <section class="card" aria-labelledby="methods-title">
+        <div class="card__head"><h3 class="card__title" id="methods-title">@Ui.Icon("arrow-right")Arrival methods</h3></div>
+        @if (h.Methods.Count == 0)
+        {
+            <div class="empty"><p class="empty__text">No present days recorded.</p></div>
+        }
+        else
+        {
+            var max = h.Methods.Max(m => m.Count);
+            <div class="hbars">
+                @foreach (var (label, count) in h.Methods)
+                {
+                    <div class="hbar__row"><span class="hbar__label">@label</span><span class="hbar__value">@count</span><span class="hbar__track"><span class="hbar__fill" style="display:block;width:@((count * 100.0 / max).ToString("0.#", inv))%"></span></span></div>
+                }
+            </div>
+        }
+    </section>
+    <section class="card" aria-labelledby="receivers-title">
+        <div class="card__head"><h3 class="card__title" id="receivers-title">@Ui.Icon("users")Receiving staff</h3></div>
+        @if (h.Receivers.Count == 0)
+        {
+            <div class="empty"><p class="empty__text">No receiving staff recorded.</p></div>
+        }
+        else
+        {
+            <ul class="list">
+                @foreach (var (name, count) in h.Receivers)
+                {
+                    <li class="list__item"><span class="avatar avatar--@Ui.Tone(name)" aria-hidden="true">@Ui.Initials(name)</span><span class="list__main list__title" dir="auto">@name</span><span class="list__end">@count day(s)</span></li>
+                }
+            </ul>
+        }
+    </section>
+    <section class="card" aria-labelledby="notes-title">
+        <div class="card__head"><h3 class="card__title" id="notes-title">@Ui.Icon("info")Operational notes</h3></div>
+        @if (withNotes.Count == 0) { <div class="empty"><p class="empty__text">No notes.</p></div> }
+        else
+        {
+            <ul class="list">@foreach (var r in withNotes) { <li class="list__item"><span class="list__end">@r.Date.ToString("d MMM yyyy", inv)</span><span class="list__main" dir="auto">@r.Notes</span></li> }</ul>
+        }
+    </section>
+    <section class="card" aria-labelledby="corr-title">
+        <div class="card__head"><h3 class="card__title" id="corr-title">@Ui.Icon("pencil")Corrections</h3></div>
+        @if (h.Corrections.Count == 0) { <div class="empty"><p class="empty__text">No corrections.</p></div> }
+        else
+        {
+            <ol class="timeline sp-timeline">
+                @foreach (var c in h.Corrections)
+                {
+                    <li class="timeline__item timeline__item--audit">
+                        <span class="timeline__when">@Ui.DateTime(c.CorrectedAt) · record of @c.Date.ToString("d MMM yyyy", inv) · by @(c.CorrectedBy ?? "—")</span>
+                        <span class="timeline__what" dir="auto"><strong>Reason:</strong> @c.Reason</span>
+                        <span class="timeline__note" dir="auto">Before: @c.Before</span>
+                        <span class="timeline__note" dir="auto">After: @c.After</span>
+                    </li>
+                }
+            </ol>
+        }
+    </section>
+</div>

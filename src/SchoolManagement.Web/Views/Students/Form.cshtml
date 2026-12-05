@@ -25,7 +25,7 @@
 
 <div class="@(modal ? "modal__content" : "card form-page")">
     <form action="@(locked is not null ? $"/classes/{locked.Id}/students/create" : Model.IsEdit ? $"/Students/Edit/{Model.Id}" : "/Students/Create")"
-          asp-antiforgery="true" method="post"
+          asp-antiforgery="true" method="post" enctype="multipart/form-data"
           data-ajax-form="@(modal ? "" : null)" data-loading autocomplete="off" style="display:contents">
         <div class="modal__head">
             <span class="modal__icon">@Ui.Icon(Model.IsEdit ? "pencil" : "user-plus", "icon--lg")</span>
@@ -88,6 +88,57 @@
                 </div>
                 }
             </div>
+
+            @if (Model.IsEdit)
+            {
+                @*
+                    Profile photo: a drag & drop zone over the single file input below (kept, visually hidden, so the form still
+                    posts the photo exactly as before). JPG / PNG up to 5 MB is checked here first and again on the server before
+                    anything is saved. Remove on a newly chosen photo discards it; on the current photo it ticks RemovePhoto.
+                *@
+                var hasPhoto = Model.CurrentPhotoUrl is not null;
+                <fieldset class="student-details sp-photo" data-photo-field data-max="@StudentPhotoRules.MaxBytes" data-current="@(hasPhoto ? "true" : "false")">
+                    <legend class="student-details__legend">@Ui.Icon("image", "icon--sm")Profile photo <span class="muted">— optional</span></legend>
+                    <div class="sp-photo__zone @(hasPhoto ? "has-photo" : null)" data-photo-zone>
+                        <div class="sp-photo__portrait">
+                            <img class="sp-photo__img" data-photo-preview src="@Model.CurrentPhotoUrl" alt="@(hasPhoto ? $"Current photo of {Model.FullName}" : "")" width="104" height="104" @(hasPhoto ? null : "hidden") />
+                            <span class="sp-photo__initials avatar--@Ui.Tone(Model.FullName)" data-photo-initials aria-hidden="true" @(hasPhoto ? "hidden" : null)>@Ui.Initials(Model.FullName)</span>
+                        </div>
+
+                        <label class="sp-photo__drop" for="Photo" data-photo-empty @(hasPhoto ? "hidden" : null)>
+                            <span class="sp-photo__icon">@Ui.Icon("upload-cloud")</span>
+                            <span class="sp-photo__title">Drag &amp; drop student photo here</span>
+                            <span class="sp-photo__sub">or <span class="sp-photo__browse">browse files</span></span>
+                            <span class="sp-photo__hint">JPG or PNG · Maximum size 5 MB</span>
+                        </label>
+
+                        <div class="sp-photo__file" data-photo-chosen @(hasPhoto ? null : "hidden")>
+                            <span class="sp-photo__tag" data-photo-tag>@(hasPhoto ? "Current photo" : "New photo")</span>
+                            <span class="sp-photo__name" data-photo-name dir="auto">@(hasPhoto ? "Saved on the student record" : "")</span>
+                            <span class="sp-photo__meta" data-photo-meta>@(hasPhoto ? "Drop a new photo here to replace it" : "")</span>
+                            <span class="sp-photo__actions">
+                                <button type="button" class="btn btn--secondary btn--sm" data-photo-browse>@Ui.Icon("refresh", "icon--sm")Change photo</button>
+                                <button type="button" class="btn btn--ghost btn--sm sp-photo__remove" data-photo-remove>@Ui.Icon("trash", "icon--sm")Remove</button>
+                            </span>
+                        </div>
+                    </div>
+
+                    <p class="sp-photo__notice" data-photo-removed hidden>
+                        @Ui.Icon("info", "icon--sm")<span>The current photo will be removed when you save.</span>
+                        <button type="button" class="sp-photo__undo" data-photo-undo>Keep current photo</button>
+                    </p>
+                    <p class="sp-photo__error" data-photo-error role="alert" aria-live="assertive"></p>
+                    <span asp-validation-for="Photo" class="field-validation-error" data-photo-server-error></span>
+
+                    @* The real inputs the form posts: one file input (the zone above opens and fills it) and the remove flag. *@
+                    <input class="sp-photo__input" type="file" id="Photo" name="Photo" accept="@StudentPhotoRules.Accept" data-photo-input aria-describedby="Photo-hint" />
+                    <span class="visually-hidden" id="Photo-hint">Profile photo. JPG or PNG, maximum size 5 MB.</span>
+                    @if (hasPhoto)
+                    {
+                        <input class="sp-photo__flag" type="checkbox" name="RemovePhoto" value="true" data-photo-remove-flag tabindex="-1" aria-hidden="true" />
+                    }
+                </fieldset>
+            }
 
             @* Student profile details: all optional, so a student whose information is not known yet is still saved as is. *@
             <fieldset class="student-details">

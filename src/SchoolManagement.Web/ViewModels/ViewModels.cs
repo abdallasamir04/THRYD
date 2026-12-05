@@ -64,7 +64,17 @@ public sealed class StudentFormModel
     [StringLength(Student.ParentContactMaxLength, ErrorMessage = "Use {1} characters or fewer.")]
     public string? ParentContactNumber { get; set; }
 
-    public Services.StudentDetailsInput Details() => new()
+    /// <summary>A new profile photo (Edit only; JPG or PNG, at most 5 MB). Empty = keep the current photo.</summary>
+    [Display(Name = "Profile photo")]
+    public Microsoft.AspNetCore.Http.IFormFile? Photo { get; set; }
+
+    /// <summary>Remove the current photo (ignored when a new photo is chosen).</summary>
+    public bool RemovePhoto { get; set; }
+
+    /// <summary>The student's current photo, shown in the Edit form (null = none).</summary>
+    public string? CurrentPhotoUrl { get; set; }
+
+        public Services.StudentDetailsInput Details() => new()
     {
         BirthDate = BirthDate, AdmissionApplicationDate = AdmissionApplicationDate, DismissalMethod = DismissalMethod, ParentContactNumber = ParentContactNumber,
     };

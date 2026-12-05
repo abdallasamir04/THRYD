@@ -1,0 +1,57 @@
+@model StudentInfoViewModel
+@* Student profile → Personal Information: every personal field the student record holds, and the official name-list entry. *@
+@{
+    var h = Model.Header;
+    var st = h.Student;
+    ViewData["Title"] = $"Personal information · {st.FullName}";
+    ViewData["Nav"] = "Students";
+    ViewData["StudentTab"] = "personal";
+    ViewData["StudentCrumb"] = "Personal Information";
+    var highlight = StudentMarks.SafeColor(st.HighlightColor);
+    var nameColor = StudentMarks.SafeColor(st.NameColor);
+}
+
+<partial name="_StudentHeader" model="Model" />
+
+<div class="sp-detail-grid">
+    <section class="card sp-card" aria-labelledby="pi-details">
+        <div class="sp-card__head">
+            <h2 class="sp-card__title" id="pi-details"><span class="sp-card__icon sp-tone--violet">@Ui.Icon("user")</span>Personal details</h2>
+            @if (h.CanEdit) { <a class="btn btn--ghost btn--sm" href="/students/edit/@st.Id" data-modal>@Ui.Icon("pencil", "icon--sm")Edit</a> }
+        </div>
+        <dl class="sp-rows">
+            <div class="sp-row"><dt>Full name</dt><dd dir="auto">@st.FullName</dd></div>
+            <div class="sp-row"><dt>Date of birth</dt><dd>@if (st.BirthDate is { } birth) { @StudentProfileRules.Date(birth) } else { @StudentFacts.NotRecorded }</dd></div>
+            <div class="sp-row">
+                <dt>Age</dt>
+                <dd>@if (st.BirthDate is { } born) { @Ui.Plural(StudentProfileRules.Age(born, SchoolWeek.Today), "year", "years") } else { @StudentFacts.NotRecorded<span class="sp-row__note">Calculated from the date of birth</span> }</dd>
+            </div>
+            <div class="sp-row"><dt>Religion (REL)</dt><dd>@if (st.Religion is { } rel) { @rel <span class="sp-row__note">As printed in the official name list</span> } else { @StudentFacts.NotRecorded }</dd></div>
+            <div class="sp-row"><dt>Student ID</dt><dd><span class="num">#@st.Id</span><span class="sp-row__note">THRYD student record number</span></dd></div>
+            <div class="sp-row"><dt>Profile photo</dt><dd>@if (h.PhotoUrl is not null) { <span class="badge badge--success badge--dot">Uploaded</span> } else { @StudentFacts.NotRecorded }</dd></div>
+        </dl>
+    </section>
+
+    <section class="card sp-card" aria-labelledby="pi-list">
+        <div class="sp-card__head">
+            <h2 class="sp-card__title" id="pi-list"><span class="sp-card__icon sp-tone--indigo">@Ui.Icon("list")</span>Official name list</h2>
+        </div>
+        <dl class="sp-rows">
+            <div class="sp-row"><dt>Name as printed</dt><dd dir="auto">@st.PrintedName</dd></div>
+            <div class="sp-row"><dt>No. in class list</dt><dd class="num">@if (st.ListNumber is { } no) { @no } else { @StudentFacts.NotRecorded }</dd></div>
+            <div class="sp-row">
+                <dt>Mark after the name</dt>
+                <dd>@if (st.NameMarker is { } mark) { <span class="sp-mark" dir="ltr">@mark.Trim()</span><partial name="_StudentMarks" model="st" /> } else { <span class="sp-state sp-state--none">No mark</span> }</dd>
+            </div>
+            <div class="sp-row">
+                <dt>Row highlight</dt>
+                <dd>@if (highlight is not null) { <span class="sp-swatch" style="--swatch:@highlight" aria-hidden="true"></span><span class="num">@highlight</span> } else { <span class="sp-state sp-state--none">Not highlighted</span> }</dd>
+            </div>
+            <div class="sp-row">
+                <dt>Name colour</dt>
+                <dd>@if (nameColor is not null) { <span class="sp-swatch" style="--swatch:@nameColor" aria-hidden="true"></span><span class="num">@nameColor</span> } else { <span class="sp-state sp-state--none">Black (default)</span> }</dd>
+            </div>
+        </dl>
+        <p class="sp-card__foot-note">The list does not say what its marks and colours mean, so they are shown exactly as printed.</p>
+    </section>
+</div>

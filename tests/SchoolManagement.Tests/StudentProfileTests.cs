@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using SchoolManagement.Web.Common;
 using SchoolManagement.Web.Entities;
 using SchoolManagement.Web.Services;
@@ -124,8 +125,23 @@ public class StudentProfileTests(DbFixture fx)
             Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/students/profile/{id}")).StatusCode);
 
         var html = PageMain(await client.GetStringAsync($"/students/profile/{plain}"));
-        foreach (var label in new[] { "Student information", "Student name", "Grade / Class", "Birth date", "Admission application date", "Dismissal method", "Parent contact number" })
+        foreach (var label in new[] { "Personal information", "Academic placement", "Parent / guardian contact", "Dismissal", "Enrollment", "Grade",
+                     "Class", "Date of birth", "Admission application", "Dismissal method", "Parent contact number", "Missing information" })
             Assert.Contains(label, html);
+        // Each information tab lists its fields, with the missing ones marked rather than hidden.
+        var personal = PageMain(await client.GetStringAsync($"/students/profile/{plain}/personal"));
+        foreach (var label in new[] { "Full name", "Date of birth", "Age", "Religion (REL)", "Student ID", "Profile photo" })
+            Assert.Contains(label, personal);
+        var academic = PageMain(await client.GetStringAsync($"/students/profile/{plain}/academic"));
+        foreach (var label in new[] { "Grade level", "Current class", "Section", "Stage", "Academic year", "Class roster number", "Homeroom teacher",
+                     "Co-teacher", "Second language", "Enrollment status", "Admission application date" })
+            Assert.Contains(label, academic);
+        Assert.Contains("Not applicable", academic);                                           // a test class is outside the KG stage: no class team
+        var guardian = PageMain(await client.GetStringAsync($"/students/profile/{plain}/guardian"));
+        foreach (var label in new[] { "Primary contact number", "WhatsApp", "Dismissal method" })
+            Assert.Contains(label, guardian);
+        Assert.DoesNotContain("wa.me", guardian);                                              // no number: no chat button
+        Assert.True(Regex.Matches(personal + academic + guardian, "Not recorded").Count >= 5);
         Assert.True(Regex.Matches(html, "Not recorded").Count >= 4);
         Assert.DoesNotContain("wa.me", html);
         // Nothing was invented for the existing student.
@@ -185,6 +201,242 @@ public class StudentProfileTests(DbFixture fx)
         Assert.Single(Regex.Matches(list, "wa\\.me/"));   // the second student's number has no link
         // Search and paging keep working.
         Assert.Contains(name, WebUtility.HtmlDecode(await client.GetStringAsync($"/students?search={Uri.EscapeDataString(name)}&pageSize=10&page=1")));
+    }
+
+    [Fact]
+    public async Task Operational_records_have_their_own_student_pages_and_the_overview_keeps_only_student_information()
+    {
+        var classId = await fx.NewClassAsync();
+        var targetId = await fx.NewClassAsync();
+        var (student, _) = await fx.NewStudentAsync(classId);
+        int recordId;
+        string fromName, toName;
+        await using (var db = fx.NewContext())
+        {
+            await DbFixture.Arrivals(db).RecordAsync(SchoolWeek.Today, [new(student, ArrivalStatus.Present, new TimeOnly(7, 35), ArrivalMethod.ParentDropOff, null, null, false, "Dropped at gate 2")]);
+            recordId = (await db.StudentArrivals.SingleAsync(r => r.StudentId == student)).Id;
+            Assert.True((await DbFixture.Students(db).TransferClassAsync(student, targetId, "Registrar")).Succeeded);
+            fromName = await db.Classes.Where(c => c.Id == classId).Select(c => c.Name).SingleAsync();
+            toName = await db.Classes.Where(c => c.Id == targetId).Select(c => c.Name).SingleAsync();
+        }
+        var client = fx.Factory.CreateClient();
+
+        // Overview: the identity header, the student tabs and the information cards; no operational history.
+        var overview = PageMain(await client.GetStringAsync($"/students/profile/{student}"));
+        foreach (var link in new[] { $"href=\"/students/profile/{student}/attendance\"", $"href=\"/students/profile/{student}/transfers\"",
+                     $"href=\"/students/profile/{student}/personal\"", $"href=\"/students/profile/{student}/academic\"", $"href=\"/students/profile/{student}/guardian\"",
+                     $"href=\"/students/behaviour/incidents/student/{student}\"", $"href=\"/students/edit/{student}\"", $"href=\"/students/transfer/{student}\"" })
+            Assert.Contains(link, overview);
+        foreach (var tab in new[] { "Overview", "Personal Information", "Academic Information", "Parent / Guardian", "Attendance & Records", "Discipline & Incidents", "Class Transfer History" })
+            Assert.Contains(tab, overview);
+        // Quick statistics from the recorded data: one present day of one recorded day, one transfer, no incidents.
+        foreach (var stat in new[] { "Attendance rate", "100%", "Present days", "Absent days", "Late arrivals", "Recorded incidents", "Class transfers", "Recorded transfers" })
+            Assert.Contains(stat, overview);
+        foreach (var moved in new[] { "Dropped at gate 2", "Arrival & attendance history", "Receiving staff", "Operational notes", "Corrections", "School days recorded", "Transferred By" })
+            Assert.DoesNotContain(moved, overview);
+
+        // Attendance & Records: the statistics, the history with its Correct action and the additional records.
+        var attendance = PageMain(await client.GetStringAsync($"/students/profile/{student}/attendance"));
+        foreach (var part in new[] { "Attendance summary", "School days recorded", "Present", "Absent", "Late", "On time", "Arrival & attendance history",
+                     "Dropped at gate 2", $"/arrivals/{recordId}/correct", "Arrival methods", "Receiving staff", "Operational notes", "Corrections" })
+            Assert.Contains(part, attendance);
+        Assert.Contains("aria-current=\"page\">", attendance);
+        // The period filter still works (a period without records shows the empty state).
+        Assert.Contains("No arrival records in this period", PageMain(await client.GetStringAsync($"/students/profile/{student}/attendance?from=2000-01-01&to=2000-01-31")));
+        // A link saved with the old profile filters opens the attendance page with them.
+        var old = await fx.Factory.CreateClient(new() { AllowAutoRedirect = false }).GetAsync($"/students/profile/{student}?from=2020-01-01&order=oldest");
+        Assert.Equal(HttpStatusCode.Redirect, old.StatusCode);
+        Assert.Equal($"/students/profile/{student}/attendance?from=2020-01-01&order=oldest", old.Headers.Location!.OriginalString);
+
+        // Class Transfer History: the recorded transfer, unchanged.
+        var transfers = PageMain(await client.GetStringAsync($"/students/profile/{student}/transfers"));
+        Assert.Contains(fromName, transfers);
+        Assert.Contains(toName, transfers);
+        Assert.Contains("Registrar", transfers);
+        await using (var db = fx.NewContext())
+            Assert.Equal(1, await db.StudentTransfers.CountAsync(t => t.StudentId == student));
+
+        // Incident History keeps its page and gains the same student tabs.
+        var incidents = PageMain(await client.GetStringAsync($"/students/behaviour/incidents/student/{student}"));
+        Assert.Contains($"href=\"/students/profile/{student}/attendance\"", incidents);
+
+        // Unknown students: 404 on every student page.
+        foreach (var url in new[] { "/students/profile/0", "/students/profile/0/personal", "/students/profile/0/academic", "/students/profile/0/guardian",
+                     "/students/profile/0/attendance", "/students/profile/0/transfers", "/students/behaviour/incidents/student/0" })
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(url)).StatusCode);
+    }
+
+    // ================================================================== profile photo
+
+    /// <summary>A tiny but genuine PNG (1×1 pixel).</summary>
+    private static readonly byte[] Png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+
+    private async Task<HttpResponseMessage> PostEditAsync(HttpClient client, int studentId, int classId, string name, (byte[] Bytes, string FileName)? photo = null, bool remove = false)
+    {
+        var form = await client.GetStringAsync($"/students/edit/{studentId}");
+        using var content = new MultipartFormDataContent
+        {
+            { new StringContent(Token.Match(form).Groups[1].Value), "__RequestVerificationToken" },
+            { new StringContent(studentId.ToString(CultureInfo.InvariantCulture)), "Id" },
+            { new StringContent(name), "FullName" },
+            { new StringContent(classId.ToString(CultureInfo.InvariantCulture)), "SchoolClassId" },
+        };
+        if (photo is { } p) content.Add(new ByteArrayContent(p.Bytes), "Photo", p.FileName);
+        if (remove) content.Add(new StringContent("true"), "RemovePhoto");
+        var request = new HttpRequestMessage(HttpMethod.Post, $"/students/edit/{studentId}") { Content = content };
+        request.Headers.Add("X-Requested-With", "XMLHttpRequest");
+        return await client.SendAsync(request);
+    }
+
+    [Fact]
+    public async Task A_profile_photo_is_uploaded_replaced_and_removed_through_Edit_and_bad_files_are_refused()
+    {
+        var classId = await fx.NewClassAsync();
+        var (student, name) = await fx.NewStudentAsync(classId);
+        var client = fx.Factory.CreateClient();
+
+        // No photo: the initials placeholder, never an image; the photo URL is a 404.
+        var before = await client.GetStringAsync($"/students/profile/{student}");
+        Assert.Contains("No photo recorded for", before);
+        Assert.DoesNotContain($"/students/photo/{student}", before);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/students/photo/{student}")).StatusCode);
+        // The Edit form: a drag & drop zone over the one hidden file input it posts; no remove flag without a photo.
+        var emptyForm = await client.GetStringAsync($"/students/edit/{student}");
+        Assert.Contains("name=\"Photo\"", emptyForm);
+        Assert.Contains("class=\"sp-photo__input\" type=\"file\" id=\"Photo\" name=\"Photo\"", emptyForm);
+        Assert.Contains("Drag &amp; drop student photo here", emptyForm);
+        Assert.Contains("JPG or PNG · Maximum size 5 MB", emptyForm);
+        Assert.Contains($"data-max=\"{StudentPhotoRules.MaxBytes}\"", emptyForm);
+        Assert.Contains("data-photo-initials", emptyForm);
+        Assert.DoesNotContain("name=\"RemovePhoto\"", emptyForm);
+
+        // Refused before anything is saved: wrong type, content that is not an image, too large.
+        foreach (var bad in new (byte[], string)[] { (Png, "photo.gif"), ("not an image"u8.ToArray(), "photo.png"), (new byte[StudentPhotoRules.MaxBytes + 1], "big.jpg") })
+        {
+            var refused = await PostEditAsync(client, student, classId, name + " Changed", bad);
+            Assert.Equal((HttpStatusCode)422, refused.StatusCode);
+            await using var db = fx.NewContext();
+            Assert.Equal(name, (await db.Students.AsNoTracking().SingleAsync(s => s.Id == student)).FullName);
+        }
+        Assert.False(File.Exists(Path.Combine(DbFixture.PhotoRoot, $"student-{student}.png")));
+
+        // Upload: stored outside wwwroot, shown on every tab's header and served as an image.
+        Assert.Equal(HttpStatusCode.OK, (await PostEditAsync(client, student, classId, name, (Png, "portrait.PNG"))).StatusCode);
+        Assert.True(File.Exists(Path.Combine(DbFixture.PhotoRoot, $"student-{student}.png")));
+        foreach (var tab in new[] { "", "/personal", "/academic", "/guardian", "/attendance", "/transfers" })
+            Assert.Matches($"<img class=\"sp-portrait__img\" src=\"/students/photo/{student}\\?v=\\d+\"", await client.GetStringAsync($"/students/profile/{student}{tab}"));
+        var served = await client.GetAsync($"/students/photo/{student}");
+        Assert.Equal("image/png", served.Content.Headers.ContentType!.MediaType);
+        Assert.Equal(Png, await served.Content.ReadAsByteArrayAsync());
+        Assert.Contains("Uploaded", PageMain(await client.GetStringAsync($"/students/profile/{student}/personal")));
+
+        // With a photo, the form previews it as the current photo and carries the remove flag.
+        var photoForm = await client.GetStringAsync($"/students/edit/{student}");
+        Assert.Matches($"data-photo-preview src=\"/students/photo/{student}\\?v=\\d+\"", photoForm);
+        Assert.Contains("data-current=\"true\"", photoForm);
+        Assert.Contains("name=\"RemovePhoto\" value=\"true\"", photoForm);
+
+        // Saving other details without a file keeps the photo; replacing with a JPG replaces it (one photo per student).
+        Assert.Equal(HttpStatusCode.OK, (await PostEditAsync(client, student, classId, name)).StatusCode);
+        Assert.NotNull(PhotoStore().Find(student));
+        byte[] jpg = [0xFF, 0xD8, 0xFF, 0xE0, 0, 0x10, (byte)'J', (byte)'F', (byte)'I', (byte)'F', 0, 1, 0xFF, 0xD9];
+        Assert.Equal(HttpStatusCode.OK, (await PostEditAsync(client, student, classId, name, (jpg, "new.jpeg"))).StatusCode);
+        Assert.Equal("image/jpeg", PhotoStore().Find(student)!.ContentType);
+        Assert.False(File.Exists(Path.Combine(DbFixture.PhotoRoot, $"student-{student}.png")));
+
+        // Remove.
+        Assert.Equal(HttpStatusCode.OK, (await PostEditAsync(client, student, classId, name, remove: true)).StatusCode);
+        Assert.Null(PhotoStore().Find(student));
+        Assert.Contains("No photo recorded for", await client.GetStringAsync($"/students/profile/{student}"));
+
+        // Deleting the student removes the photo with the record.
+        Assert.Equal(HttpStatusCode.OK, (await PostEditAsync(client, student, classId, name, (Png, "p.png"))).StatusCode);
+        var list = await client.GetStringAsync($"/students?classId={classId}");
+        var delete = new HttpRequestMessage(HttpMethod.Post, $"/students/delete/{student}")
+        {
+            Content = new FormUrlEncodedContent([new("__RequestVerificationToken", Token.Match(await client.GetStringAsync($"/students/edit/{student}")).Groups[1].Value)]),
+        };
+        delete.Headers.Add("X-Requested-With", "XMLHttpRequest");
+        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(delete)).StatusCode);
+        Assert.Null(PhotoStore().Find(student));
+        _ = list;
+    }
+
+    private static DiskStudentPhotoStore PhotoStore() => new(DbFixture.PhotoRoot);
+
+    [Fact]
+    public async Task Changing_a_photo_follows_the_configured_student_records_access()
+    {
+        var classId = await fx.NewClassAsync();
+        var (student, name) = await fx.NewStudentAsync(classId);
+        var (allowed, _) = await fx.NewTeacherAsync("Registrar");
+        var (other, _) = await fx.NewTeacherAsync("Teacher");
+        await using var restricted = fx.Factory.WithWebHostBuilder(b => b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["StudentRecords:AuthorizedStaffIds:0"] = allowed.ToString(CultureInfo.InvariantCulture),
+        })));
+        var denied = fx.ClientAs(restricted, other, follow: false);
+        var token = Token.Match(await restricted.CreateClient().GetStringAsync($"/students/edit/{student}")).Groups[1].Value;
+        using var content = new MultipartFormDataContent
+        {
+            { new StringContent(token), "__RequestVerificationToken" }, { new StringContent(name), "FullName" },
+            { new StringContent(classId.ToString(CultureInfo.InvariantCulture)), "SchoolClassId" }, { new ByteArrayContent(Png), "Photo", "p.png" },
+        };
+        var post = await denied.PostAsync($"/students/edit/{student}", content);
+        Assert.True(post.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.BadRequest, post.StatusCode.ToString());
+        Assert.Null(PhotoStore().Find(student));
+        // The profile opens for them, without the photo / edit / transfer actions.
+        var profile = await (await denied.GetAsync($"/students/profile/{student}")).Content.ReadAsStringAsync();
+        Assert.DoesNotContain("sp-portrait__edit", profile);
+        Assert.DoesNotContain($"/students/edit/{student}", profile);
+        Assert.DoesNotContain("Complete profile", profile);
+    }
+
+    [Fact]
+    public async Task Incident_records_on_the_profile_follow_the_Behavioural_Discipline_rule()
+    {
+        var classId = await fx.NewClassAsync();
+        var (student, _) = await fx.NewStudentAsync(classId);
+        using var scope = fx.Factory.Services.CreateScope();
+        var sp = scope.ServiceProvider;
+        StudentProfileService Service(bool signInOn, bool superAdmin) => new(sp.GetRequiredService<IStudentService>(), sp.GetRequiredService<IClassService>(),
+            sp.GetRequiredService<IClassTeamService>(), PhotoStore(), sp.GetRequiredService<IIncidentService>(), sp.GetRequiredService<IStudentRecordsAccess>(),
+            new AccountsMonitor(new() { RequireAuthentication = signInOn }), new SuperUser(superAdmin));
+
+        Assert.Equal(0, (await Service(signInOn: false, superAdmin: false).HeaderAsync(student))!.IncidentCount);   // sign-in off: open to everyone
+        Assert.Equal(0, (await Service(signInOn: true, superAdmin: true).HeaderAsync(student))!.IncidentCount);     // the Super Admin
+        var staff = (await Service(signInOn: true, superAdmin: false).HeaderAsync(student))!;                      // a staff account: not shown
+        Assert.Null(staff.IncidentCount);
+        Assert.False(staff.CanSeeIncidents);
+    }
+
+    private sealed class AccountsMonitor(SchoolManagement.Web.Services.Accounts.AccountOptions value)
+        : Microsoft.Extensions.Options.IOptionsMonitor<SchoolManagement.Web.Services.Accounts.AccountOptions>
+    {
+        public SchoolManagement.Web.Services.Accounts.AccountOptions CurrentValue => value;
+        public SchoolManagement.Web.Services.Accounts.AccountOptions Get(string? name) => value;
+        public IDisposable? OnChange(Action<SchoolManagement.Web.Services.Accounts.AccountOptions, string?> listener) => null;
+    }
+
+    private sealed class SuperUser(bool superAdmin) : ICurrentUser
+    {
+        public string? Name => "Test runner";
+        public int? StaffId => null;
+        public bool IsVerified => false;
+        public bool IsSuperAdmin => superAdmin;
+    }
+
+    [Theory]
+    [InlineData("G5A", "Grade 5", "A", "Elementary · Upper Elementary")]
+    [InlineData("KG1B", "KG1", "B", "KG Stages · KG1")]
+    [InlineData("G10A", "Grade 10", "A", "High School")]
+    [InlineData("PreK", "Pre-K", null, "KG Stages · Pre-K")]
+    [InlineData("Lab", null, null, null)]
+    public void Grade_section_and_stage_are_read_from_the_class_name(string className, string? grade, string? section, string? stage)
+    {
+        Assert.Equal(grade, StudentProfileRules.Grade(className));
+        Assert.Equal(section, StudentProfileRules.Section(className));
+        Assert.Equal(stage, StudentProfileRules.Stage(className));
     }
 
     [Fact]

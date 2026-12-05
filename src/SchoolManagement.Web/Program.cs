@@ -55,6 +55,8 @@ builder.Services.AddScoped<IStudentService, StudentService>();
 // Who may add / edit / transfer / delete students ("StudentRecords" section; unrestricted until configured).
 builder.Services.Configure<StudentRecordsOptions>(builder.Configuration.GetSection(StudentRecordsOptions.Section));
 builder.Services.AddScoped<IStudentRecordsAccess, StudentRecordsAccess>();
+builder.Services.AddSingleton<IStudentPhotoStore, DiskStudentPhotoStore>();
+builder.Services.AddScoped<IStudentProfileService, StudentProfileService>();
 builder.Services.AddScoped<ITeacherService, TeacherService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<ISettingsService, SettingsService>();

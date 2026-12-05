@@ -178,18 +178,40 @@ public sealed class AttendanceHistoryViewModel
     public GroupAttendanceReport? Group { get; set; }
 }
 
-public sealed class StudentProfileViewModel
+/// <summary>
+/// A student profile page: the shared identity header and tabs (<see cref="StudentHeader"/>) plus the page's own content.
+/// Tabs: Overview · Personal Information · Academic Information · Parent / Guardian · Attendance &amp; Records ·
+/// Discipline &amp; Incidents · Class Transfer History.
+/// </summary>
+public abstract class StudentPageModel
 {
-    public required StudentRow Student { get; init; }
+    public required StudentHeader Header { get; init; }
+    public StudentRow Student => Header.Student;
+}
+
+/// <summary>Overview: identity, quick statistics and a compact summary of the student's information.</summary>
+public sealed class StudentOverviewViewModel : StudentPageModel
+{
+    /// <summary>The whole recorded arrival history's summary (recorded school days only).</summary>
+    public required ArrivalSummary Attendance { get; init; }
+}
+
+/// <summary>Personal Information, Academic Information and Parent / Guardian: the header's data, shown in full.</summary>
+public sealed class StudentInfoViewModel : StudentPageModel;
+
+/// <summary>Attendance &amp; Records: the arrival &amp; attendance history with its statistics and corrections.</summary>
+public sealed class StudentAttendanceViewModel : StudentPageModel
+{
     public required StudentArrivalHistory History { get; init; }
-    public IReadOnlyList<StudentTransferHistoryRow> TransferHistory { get; init; } = [];
-    public ClassRow? CurrentClass { get; init; }
     public string? From { get; init; }
     public string? To { get; init; }
     public bool NewestFirst { get; init; } = true;
+}
 
-    /// <summary>The edit / transfer actions are shown (StudentRecordsAccess; checked again on the server).</summary>
-    public bool CanEdit { get; init; } = true;
+/// <summary>Class Transfer History.</summary>
+public sealed class StudentTransfersViewModel : StudentPageModel
+{
+    public IReadOnlyList<StudentTransferHistoryRow> TransferHistory { get; init; } = [];
 }
 
 public sealed class StudentTransferModel

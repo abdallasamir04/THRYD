@@ -1,0 +1,60 @@
+@model StudentInfoViewModel
+@*
+    Student profile → Parent / Guardian: the parent contact number (with a WhatsApp chat only when the number's country is
+    certain — never an empty or broken button) and the dismissal method.
+*@
+@{
+    var h = Model.Header;
+    var st = h.Student;
+    ViewData["Title"] = $"Parent / guardian · {st.FullName}";
+    ViewData["Nav"] = "Students";
+    ViewData["StudentTab"] = "guardian";
+    ViewData["StudentCrumb"] = "Parent / Guardian";
+    var phone = st.ParentContactNumber;
+    var link = st.ParentWhatsApp;
+}
+
+<partial name="_StudentHeader" model="Model" />
+
+<div class="sp-detail-grid">
+    <section class="card sp-card" aria-labelledby="pg-contact">
+        <div class="sp-card__head">
+            <h2 class="sp-card__title" id="pg-contact"><span class="sp-card__icon sp-tone--green">@Ui.Icon("phone")</span>Parent contact</h2>
+            @if (h.CanEdit) { <a class="btn btn--ghost btn--sm" href="/students/edit/@st.Id" data-modal>@Ui.Icon("pencil", "icon--sm")Edit</a> }
+        </div>
+        <dl class="sp-rows">
+            <div class="sp-row">
+                <dt>Primary contact number</dt>
+                <dd>@if (string.IsNullOrWhiteSpace(phone)) { @StudentFacts.NotRecorded } else { <span class="student-phone" dir="ltr">@phone</span> }</dd>
+            </div>
+            <div class="sp-row">
+                <dt>WhatsApp</dt>
+                <dd>
+                    @if (link is not null)
+                    {
+                        <a class="btn btn--wa btn--sm" href="@link" target="_blank" rel="noopener noreferrer" aria-label="Open WhatsApp chat with the parent (@phone)">@Ui.Icon("message-circle", "icon--sm")Open chat</a>
+                    }
+                    else if (string.IsNullOrWhiteSpace(phone))
+                    {
+                        @StudentFacts.NotApplicable("No contact number recorded")
+                    }
+                    else
+                    {
+                        @StudentFacts.NotApplicable("The number's country is not certain; add the country code (+…) on Edit")
+                    }
+                </dd>
+            </div>
+        </dl>
+        <p class="sp-card__foot-note">The student record holds one parent contact number. Parent / guardian names, relationship and e-mail are not part of the student record in THRYD.</p>
+    </section>
+
+    <section class="card sp-card" aria-labelledby="pg-dismissal">
+        <div class="sp-card__head">
+            <h2 class="sp-card__title" id="pg-dismissal"><span class="sp-card__icon sp-tone--amber">@Ui.Icon("door")</span>Dismissal</h2>
+            @if (h.CanEdit) { <a class="btn btn--ghost btn--sm" href="/students/edit/@st.Id" data-modal>@Ui.Icon("pencil", "icon--sm")Edit</a> }
+        </div>
+        <dl class="sp-rows">
+            <div class="sp-row"><dt>Dismissal method</dt><dd><partial name="~/Views/Students/_Dismissal.cshtml" model="st.DismissalMethod" /></dd></div>
+        </dl>
+    </section>
+</div>
