@@ -1,0 +1,101 @@
+@model SchoolManagement.Web.Controllers.DocumentUploadModel
+@*
+    Upload a staff member's document into one category, or (Replace) a new file for an existing document: the earlier file
+    stays in the history. The category is the one the form was opened from (Upload on a category) and is not chosen here.
+    The upload date and time are recorded by the server. PDF, Word, Excel, PowerPoint and PNG / JPG up to the task attachment
+    size limit, checked again on the server against their content (StaffDocumentService.UploadAsync). hr.js runs the drop zone.
+*@
+@{
+    var modal = Context.Request.IsAjax();
+    if (modal) { Layout = null; } else { ViewData["Title"] = "Upload document"; ViewData["Nav"] = "HR"; }
+    var p = Model.Page;
+    var d = Model.Document;
+    var f = Model.Form;
+    var category = d is null
+        ? p.UploadTypes.FirstOrDefault(t => t.Id == f.TypeId)
+        : p.Slots.Select(s => s.Type).FirstOrDefault(t => t.Id == d.TypeId);
+    var categoryName = category?.Name ?? d?.TypeName ?? "";
+    var action = d is null ? $"/hr/documents/staff/{p.StaffId}/upload" : $"/hr/documents/{d.Id}/replace";
+    var heading = d is null ? "Upload document" : "Replace document";
+    var fileError = ViewData.ModelState["File"]?.Errors.FirstOrDefault()?.ErrorMessage;
+    var expiryError = ViewData.ModelState["ExpiryDate"]?.Errors.FirstOrDefault()?.ErrorMessage;
+    // Errors not tied to a field on this form (a refused category, a document that is no longer current…).
+    var otherErrors = ViewData.ModelState.Where(e => !string.Equals(e.Key, "File", StringComparison.OrdinalIgnoreCase) && !string.Equals(e.Key, "ExpiryDate", StringComparison.OrdinalIgnoreCase))
+        .SelectMany(e => e.Value!.Errors).Select(e => e.ErrorMessage).Where(m => m != fileError && m != expiryError).Distinct().ToList();
+}
+@if (!modal)
+{
+    @section Head { <link rel="stylesheet" href="~/css/hr.css" asp-append-version="true" /> }
+    @section Scripts { <script src="~/js/hr.js" asp-append-version="true"></script> }
+    <div class="page-head"><div class="page-head__text"><ol class="crumbs"><li><a href="/hr/documents/staff/@p.StaffId">@p.StaffName</a></li><li>@heading</li></ol><h1 class="page-title">@heading</h1></div></div>
+}
+<div class="@(modal ? "modal__content" : "card form-page") doc-upload">
+    <form action="@action" method="post" enctype="multipart/form-data" data-ajax-form="@(modal ? "" : null)" data-loading autocomplete="off" style="display:contents">
+        @Html.AntiForgeryToken()
+        @if (d is null) { <input type="hidden" name="TypeId" value="@f.TypeId" /> }
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon("upload", "icon--lg")</span>
+            <div class="doc-upload__head">
+                <h2 class="modal__title">@heading</h2>
+                <p class="modal__sub" dir="auto">@p.StaffName</p>
+                <span class="doc-upload__category" title="Document category">@Ui.Icon("folder", "icon--sm")<span dir="auto">@categoryName</span></span>
+            </div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body form-grid">
+            @if (otherErrors.Count > 0)
+            {
+                <div class="validation-summary-errors" role="alert"><ul>@foreach (var e in otherErrors) { <li>@e</li> }</ul></div>
+            }
+            @if (d is not null)
+            {
+                <p class="notice">@Ui.Icon("info")<span>The current file “@d.FileName” is kept in the history. The new file starts as <strong>awaiting verification</strong>.</span></p>
+            }
+
+            <div class="field">
+                <span class="label" id="doc-file-label">File</span>
+                <div class="doc-drop @(fileError is null ? "" : "is-invalid")" data-doc-drop data-max="@TaskAttachmentRules.MaxBytes" data-accept="@TaskAttachmentRules.Accept"
+                     data-max-label="@TaskAttachmentRules.SizeLabel(TaskAttachmentRules.MaxBytes)">
+                    <div class="doc-drop__area" data-drop-empty>
+                        <input class="doc-drop__input" type="file" id="doc-file" name="file" required accept="@TaskAttachmentRules.Accept"
+                               aria-labelledby="doc-file-label doc-file-title" aria-describedby="doc-file-hint doc-file-error" />
+                        <span class="doc-drop__icon" aria-hidden="true">@Ui.Icon("upload-cloud", "icon--lg")</span>
+                        <span class="doc-drop__title" id="doc-file-title">Drag and drop your file here or <span class="doc-drop__browse">browse</span></span>
+                        <span class="doc-drop__hint" id="doc-file-hint">PDF, Word, Excel, PowerPoint, PNG or JPG · up to @TaskAttachmentRules.SizeLabel(TaskAttachmentRules.MaxBytes)</span>
+                    </div>
+                    <div class="doc-drop__file" data-drop-file hidden>
+                        <span class="doc-drop__thumb" aria-hidden="true" data-drop-thumb>@Ui.Icon("file-text")</span>
+                        <span class="doc-drop__meta">
+                            <span class="doc-drop__name" data-drop-name dir="auto"></span>
+                            <span class="doc-drop__details" data-drop-details></span>
+                        </span>
+                        <label class="btn btn--ghost btn--sm doc-drop__change" for="doc-file">@Ui.Icon("refresh", "icon--sm")<span>Replace</span></label>
+                        <button class="icon-btn doc-drop__remove" type="button" data-drop-remove aria-label="Remove the selected file">@Ui.Icon("x", "icon--sm")</button>
+                    </div>
+                </div>
+                <span class="field-validation-error" id="doc-file-error" role="alert" data-drop-error>@fileError</span>
+            </div>
+
+            @if (category?.TracksExpiry == true)
+            {
+                <div class="field doc-upload__expiry">
+                    <label class="label" for="ExpiryDate">Expiry date <span class="faint">(optional)</span></label>
+                    <input class="input @(expiryError is null ? "" : "input-validation-error")" type="date" id="ExpiryDate" name="ExpiryDate" value="@(f.ExpiryDate is { } e ? SchoolWeek.Iso(e) : "")" />
+                    @if (expiryError is not null) { <span class="field-validation-error">@expiryError</span> }
+                    else { <p class="hint">Leave empty if the document does not expire.</p> }
+                </div>
+            }
+
+            @if (p.Rights.Verify)
+            {
+                <label class="switch"><input type="checkbox" name="Verified" value="true" checked="@f.Verified" /><span class="switch__track" aria-hidden="true"></span><span>Mark as verified now (I have checked the original)</span></label>
+            }
+            <p class="doc-upload__stamp">@Ui.Icon("clock", "icon--sm")<span>The upload date and time are recorded automatically.</span></p>
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Cancel</button> }
+            else { <a class="btn btn--secondary" href="/hr/documents/staff/@p.StaffId">Cancel</a> }
+            <button class="btn btn--primary" type="submit" data-drop-submit disabled>@Ui.Icon("upload")@(d is null ? "Upload" : "Replace file")</button>
+        </div>
+    </form>
+</div>

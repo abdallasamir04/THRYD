@@ -1,0 +1,77 @@
+@model HrDashboard
+@*
+    HR → Overview (/hr/overview): the workforce dashboard, opened from the Overview card on the HR landing page. Read-only;
+    every figure is counted on this request (Services/Hr/HrDashboard.cs over HrOverviewService). The filters reload only
+    #hr-body (app.js data-list-filter → the _Dashboard partial); the URL keeps them.
+*@
+@{
+    ViewData["Title"] = "Overview";
+    ViewData["Nav"] = "HR";
+    var o = Model.Overview;
+    var custom = o.Period == "custom";
+}
+@section Head {
+    <link rel="stylesheet" href="~/css/hr.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/hr-overview.css" asp-append-version="true" />
+}
+
+<div class="page-head">
+    <div class="page-head__text">
+        <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/hr">HR</a></li><li>Overview</li></ol>
+        <h1 class="page-title">Overview</h1>
+        <p class="page-sub">The school's workforce, attendance, teaching load and HR activity.</p>
+    </div>
+</div>
+
+<partial name="~/Views/Hr/_HrNav.cshtml" model="@("overview")" />
+
+<form class="card hr-filters" method="get" action="/hr/overview" data-list-filter="#hr-body" data-hr-filters aria-label="Overview filters">
+    <div class="field">
+        <label class="label" for="hr-period">Period</label>
+        <select class="select" id="hr-period" name="period" data-hr-period>
+            <option value="7" selected="@(o.Period == "7")">Last 7 days</option>
+            <option value="30" selected="@(o.Period == "30")">Last 30 days</option>
+            <option value="90" selected="@(o.Period == "90")">Last 90 days</option>
+            @if (o.YearAvailable) { <option value="year" selected="@(o.Period == "year")">Academic year to date</option> }
+            <option value="custom" selected="@custom">Custom dates</option>
+        </select>
+    </div>
+    <div class="field" data-hr-custom hidden="@(!custom)">
+        <label class="label" for="hr-from">From</label>
+        <input class="input" type="date" id="hr-from" name="from" value="@(custom ? SchoolWeek.Iso(o.From) : null)" max="@SchoolWeek.Iso(o.Today)" disabled="@(!custom)" />
+    </div>
+    <div class="field" data-hr-custom hidden="@(!custom)">
+        <label class="label" for="hr-to">To</label>
+        <input class="input" type="date" id="hr-to" name="to" value="@(custom ? SchoolWeek.Iso(o.To) : null)" max="@SchoolWeek.Iso(o.Today)" disabled="@(!custom)" />
+    </div>
+    <div class="field">
+        <label class="label" for="hr-department">Department</label>
+        <select class="select" id="hr-department" name="department">
+            <option value="">All departments</option>
+            @foreach (var (value, label) in o.Departments) { <option value="@value" selected="@(value == o.Department)">@label</option> }
+        </select>
+    </div>
+    <div class="field">
+        <label class="label" for="hr-category">Staff category</label>
+        <select class="select" id="hr-category" name="category">
+            <option value="">All staff</option>
+            @foreach (var c in StaffCategories.All)
+            {
+                var slug = StaffCategories.Slug(c);
+                <option value="@slug" selected="@(slug == o.Category)">@StaffCategories.Name(c)</option>
+            }
+        </select>
+    </div>
+    <div class="hr-filters__end">
+        <noscript><button class="btn btn--primary btn--sm" type="submit">@Ui.Icon("filter")Apply</button></noscript>
+        <a class="btn btn--ghost btn--sm" href="/hr/overview" data-hr-reset>@Ui.Icon("refresh", "icon--sm")<span>Reset</span></a>
+    </div>
+</form>
+
+<div id="hr-body" class="hr-body" data-ajax-list aria-live="polite">
+    <partial name="_Dashboard" model="Model" />
+</div>
+
+@section Scripts {
+    <script src="~/js/hr-overview.js" asp-append-version="true"></script>
+}

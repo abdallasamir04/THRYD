@@ -1,0 +1,246 @@
+@using SchoolManagement.Web.Services
+@using static SchoolManagement.Web.Services.DisciplinePolicy
+@*
+    Discipline Policy: the Ministry's discipline regulation (Decree No. 150 of 2024) as one full-width document.
+      1. Glass header: title and subtitle on the left; the Ministry's logo alone at the far right.
+      2. The regulation's title and what it covers, across the full width.
+      3. Five sections, each opened by a full-width horizontal glass header (number, title, one-line description, articles),
+         with its content directly underneath: the four degrees of violation, the penalty table with who may impose each
+         penalty, numbered provisions, lead-in points and bullet lists, all across the full width.
+    No side column, no section navigator, no footer (ViewData["HideFooter"]). The text lives in Services/DisciplinePolicy.cs.
+*@
+@{
+    ViewData["Title"] = "Discipline Policy";
+    ViewData["Nav"] = "DisciplinePolicy";
+    ViewData["HideFooter"] = true;
+}
+@section Head {
+    <link rel="stylesheet" href="~/css/discipline-policy.css" asp-append-version="true" />
+}
+
+@* A sub-point; "On repetition, …" opens with its condition in bold so repeated violations stand out. *@
+@functions {
+    private static (string? Condition, string Remainder) SplitCondition(string text)
+    {
+        const string repeat = "On repetition,";
+        return text.StartsWith(repeat, StringComparison.Ordinal) ? (repeat, text[repeat.Length..]) : (null, text);
+    }
+}
+
+<div class="dpz">
+    <header class="dpz-hero">
+        <div class="dpz-hero__titles">
+            <h1 class="dpz-hero__title">Discipline Policy</h1>
+            <p class="dpz-hero__sub">School Rules, Regulations &amp; Disciplinary Decisions</p>
+        </div>
+        <div class="dpz-seal">
+            <img class="dpz-seal__logo" src="~/img/moe-logo.png" asp-append-version="true" width="400" height="398"
+                 alt="Ministry of Education and Technical Education" />
+        </div>
+    </header>
+
+    <section class="dpz-intro" aria-labelledby="dpz-intro-title">
+        <p class="dpz-eyebrow">Official regulation</p>
+        <h2 class="dpz-intro__title" id="dpz-intro-title">@RegulationTitle</h2>
+        <p class="dpz-intro__text">
+            Defines the four degrees of behavioural violation, the graduated penalties and who may impose them, the duties of parents and
+            guardians, the principles that govern every disciplinary measure, and the responsibilities of the school, its principal, social
+            workers, psychologists and teachers.
+        </p>
+    </section>
+
+    @foreach (var s in Sections)
+    {
+        <section class="dpz-section" id="@s.Id" aria-labelledby="@(s.Id)-title">
+            <header class="dpz-band">
+                <span class="dpz-band__num" aria-hidden="true">@s.Number</span>
+                <div class="dpz-band__text">
+                    <h2 class="dpz-band__title" id="@(s.Id)-title"><span class="visually-hidden">@s.Number </span>@s.Title</h2>
+                    <p class="dpz-band__desc">@s.Description</p>
+                </div>
+                <span class="dpz-band__ref">@s.Articles</span>
+            </header>
+
+            <div class="dpz-body">
+                @if (s.Intro is not null)
+                {
+                    <p class="dpz-lede">@s.Intro</p>
+                }
+
+                @foreach (var a in s.Content)
+                {
+                    if (a.Level is { } level)
+                    {
+                        var count = a.Items.Count();
+                        <article class="dpz-degree dpz-sev-@level" id="@a.Id" aria-labelledby="@(a.Id)-title">
+                            <header class="dpz-degree__head">
+                                <span class="dpz-degree__num" aria-hidden="true">@level</span>
+                                <div class="dpz-degree__text">
+                                    <h3 class="dpz-degree__title" id="@(a.Id)-title">@a.Title <span class="dpz-degree__grade">– @a.Descriptor</span></h3>
+                                    <p class="dpz-degree__ref">@a.Label</p>
+                                </div>
+                                @if (count > 0)
+                                {
+                                    <span class="dpz-degree__count">@count violations</span>
+                                }
+                            </header>
+                            @if (a.Intro is not null)
+                            {
+                                <p class="dpz-statement">@a.Intro</p>
+                            }
+                            @foreach (var g in a.Groups)
+                            {
+                                <ol class="dpz-rows">
+                                    @foreach (var i in g.Items)
+                                    {
+                                        <li><span class="dpz-rows__n">@i.Code</span><span class="dpz-rows__t">@i.Text</span></li>
+                                    }
+                                </ol>
+                            }
+                        </article>
+                        continue;
+                    }
+
+                    var leadOnly = a.Groups.Count == 0;
+                    <article class="dpz-article@(leadOnly ? " dpz-article--lead" : "")" id="@a.Id" aria-labelledby="@(a.Id)-title">
+                        <header class="dpz-article__head">
+                            <p class="dpz-article__label">@a.Label</p>
+                            <h3 class="dpz-article__title" id="@(a.Id)-title">@a.Title</h3>
+                        </header>
+                        @if (a.Intro is not null)
+                        {
+                            <p class="dpz-article__intro">@a.Intro</p>
+                        }
+
+                        @foreach (var g in a.Groups)
+                        {
+                            if (g.Heading is not null)
+                            {
+                                <h4 class="dpz-group">@g.Heading</h4>
+                            }
+                            switch (g.Style)
+                            {
+                                case ListStyle.Ladder:
+                                    @* The 13 penalties, with who may impose each one (Article 15) in its own columns. *@
+                                    <div class="dpz-table">
+                                        <table class="dpz-penalties">
+                                            <caption class="visually-hidden">Graduated penalties (Article 13) and who may impose each one (Article 15)</caption>
+                                            <thead>
+                                                <tr>
+                                                    <th scope="col" class="dpz-penalties__n">No.</th>
+                                                    <th scope="col">Penalty</th>
+                                                    @foreach (var au in PenaltyAuthorities)
+                                                    {
+                                                        <th scope="col" class="dpz-penalties__who"><span>@au.Name</span><small>@au.Violations</small><small>Penalties 1–@au.UpTo</small></th>
+                                                    }
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach (var i in g.Items)
+                                                {
+                                                    var n = int.Parse(i.Code!);
+                                                    <tr>
+                                                        <td class="dpz-penalties__n">@i.Code</td>
+                                                        <td class="dpz-penalties__t">@i.Text</td>
+                                                        @foreach (var au in PenaltyAuthorities)
+                                                        {
+                                                            if (n <= au.UpTo)
+                                                            {
+                                                                <td class="dpz-penalties__mark" data-label="@au.Short"><span class="dpz-dot" aria-hidden="true"></span><span class="visually-hidden">@au.Name may impose it</span></td>
+                                                            }
+                                                            else
+                                                            {
+                                                                <td class="dpz-penalties__mark dpz-penalties__mark--no"><span class="visually-hidden">Not imposed by the @au.Short.ToLowerInvariant()</span></td>
+                                                            }
+                                                        }
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <p class="dpz-note">The marks show who may impose each penalty. The conditions are set out in Article 15 below.</p>
+                                    break;
+
+                                case ListStyle.Provisions:
+                                    <ol class="dpz-provisions">
+                                        @foreach (var i in g.Items)
+                                        {
+                                            <li>
+                                                <span class="dpz-provisions__n">@i.Code</span>
+                                                <div class="dpz-provisions__body">
+                                                    @if (i.Lead is not null)
+                                                    {
+                                                        <p class="dpz-provisions__lead">@i.Lead</p>
+                                                    }
+                                                    <p class="dpz-provisions__text">@i.Text</p>
+                                                    @if (i.Sub is { Count: > 0 })
+                                                    {
+                                                        <ul class="dpz-sub">
+                                                            @foreach (var sub in i.Sub)
+                                                            {
+                                                                var (cond, rest) = SplitCondition(sub);
+                                                                if (cond is null)
+                                                                {
+                                                                    <li>@rest</li>
+                                                                }
+                                                                else
+                                                                {
+                                                                    <li><strong>@cond</strong>@rest</li>
+                                                                }
+                                                            }
+                                                        </ul>
+                                                    }
+                                                </div>
+                                            </li>
+                                        }
+                                    </ol>
+                                    break;
+
+                                case ListStyle.Codes:
+                                    <ol class="dpz-rows">
+                                        @foreach (var i in g.Items)
+                                        {
+                                            <li><span class="dpz-rows__n">@i.Code</span><span class="dpz-rows__t">@i.Text</span></li>
+                                        }
+                                    </ol>
+                                    break;
+
+                                default:
+                                    if (g.Items.Any(i => i.Lead is not null))
+                                    {
+                                        <dl class="dpz-points">
+                                            @foreach (var i in g.Items)
+                                            {
+                                                <div><dt>@i.Lead</dt><dd>@i.Text</dd></div>
+                                            }
+                                        </dl>
+                                    }
+                                    else
+                                    {
+                                        <ul class="dpz-bullets">
+                                            @foreach (var i in g.Items)
+                                            {
+                                                <li>
+                                                    @i.Text
+                                                    @if (i.Sub is { Count: > 0 })
+                                                    {
+                                                        <ul class="dpz-sub">
+                                                            @foreach (var sub in i.Sub)
+                                                            {
+                                                                <li>@sub</li>
+                                                            }
+                                                        </ul>
+                                                    }
+                                                </li>
+                                            }
+                                        </ul>
+                                    }
+                                    break;
+                            }
+                        }
+                    </article>
+                }
+            </div>
+        </section>
+    }
+</div>

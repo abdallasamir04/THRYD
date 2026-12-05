@@ -1,0 +1,72 @@
+@model StaffDocumentIndex
+@*
+    HR → Documents Center: the school's nine document categories as folders (counts for the staff in view; a folder opens its
+    category page), a compact status summary, and every staff member in the person's document scope. Each row opens the
+    staff member's own documents. Filters reload only the body (app.js data-list-filter / data-list-link).
+*@
+@{
+    ViewData["Title"] = "Documents Center";
+    ViewData["Nav"] = "HR";
+    var q = Model.Query;
+}
+@section Head { <link rel="stylesheet" href="~/css/hr.css" asp-append-version="true" /> }
+@section Scripts { <script src="~/js/hr.js" asp-append-version="true"></script> }
+
+<div class="page-head">
+    <div class="page-head__text">
+        <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/hr">HR</a></li><li>Documents</li></ol>
+        <h1 class="page-title">Documents Center</h1>
+        <p class="page-sub">Open a category to see every staff member's document of it, or a staff member to see all of theirs.</p>
+    </div>
+    @if (Model.CanManageTypes)
+    {
+        <div class="page-head__actions"><a class="btn btn--secondary" href="/hr/documents/categories">@Ui.Icon("settings")Document categories</a></div>
+    }
+</div>
+
+<partial name="~/Views/Hr/_HrNav.cshtml" model="@("documents")" />
+
+<form class="card hr-toolbar" method="get" action="/hr/documents" data-list-filter="#doc-list" role="search" aria-label="Filter staff documents">
+    <div class="field field--wide">
+        <label class="label" for="doc-search">Staff member</label>
+        <input class="input" type="search" id="doc-search" name="search" value="@q.Search" placeholder="Name or job title…" dir="auto" />
+    </div>
+    <div class="field">
+        <label class="label" for="doc-dept">Department</label>
+        <select class="select" id="doc-dept" name="department">
+            <option value="">All departments</option>
+            @foreach (var (id, name) in Model.Departments)
+            {
+                <option value="@id" selected="@(q.Department == id.ToString())">@name</option>
+            }
+            <option value="none" selected="@(q.Department == "none")">No department</option>
+        </select>
+    </div>
+    <div class="field">
+        <label class="label" for="doc-cat">Staff category</label>
+        <select class="select" id="doc-cat" name="category">
+            <option value="">All staff</option>
+            @foreach (var c in StaffCategories.All)
+            {
+                <option value="@StaffCategories.Slug(c)" selected="@(q.Category == StaffCategories.Slug(c))">@StaffCategories.Name(c)</option>
+            }
+        </select>
+    </div>
+    <div class="field">
+        <label class="label" for="doc-state">Show</label>
+        <select class="select" id="doc-state" name="state">
+            <option value="">Everyone</option>
+            <option value="missing" selected="@(q.State == "missing")">Missing required documents</option>
+            <option value="pending" selected="@(q.State == "pending")">Awaiting verification</option>
+            <option value="rejected" selected="@(q.State == "rejected")">With rejected documents</option>
+            <option value="expiring" selected="@(q.State == "expiring")">Expiring within @StaffDocumentRules.ExpiringWithinDays days</option>
+            <option value="expired" selected="@(q.State == "expired")">With expired documents</option>
+            <option value="none" selected="@(q.State == "none")">No documents yet</option>
+        </select>
+    </div>
+    <div class="hr-toolbar__end"><a class="btn btn--ghost" href="/hr/documents">Reset</a></div>
+</form>
+
+<div id="doc-list" data-ajax-list>
+    <partial name="_DocumentsList" model="Model" />
+</div>

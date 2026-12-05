@@ -1,0 +1,47 @@
+@model IReadOnlyList<StaffDocumentTypeView>
+@*
+    HR → Documents → Categories: the kinds of employee documents, who they apply to, whether the school requires them and
+    whether they carry an expiry date. The nine categories are the school's approved list, in its order (Criminal Record is the
+    last): they are adjusted here, never added to, renamed, reordered or deleted (documents refer to them).
+*@
+@{
+    ViewData["Title"] = "Document categories";
+    ViewData["Nav"] = "HR";
+}
+@section Head { <link rel="stylesheet" href="~/css/hr.css" asp-append-version="true" /> }
+
+<div class="page-head">
+    <div class="page-head__text">
+        <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/hr">HR</a></li><li><a href="/hr/documents">Documents</a></li><li>Categories</li></ol>
+        <h1 class="page-title">Document categories</h1>
+        <p class="page-sub">The school's nine approved categories, in their fixed order. Mark the ones the school requires: “Missing required documents” in the Documents Center and Reports follows these settings.</p>
+    </div>
+</div>
+
+<partial name="~/Views/Hr/_HrNav.cshtml" model="@("documents")" />
+
+@if (!Model.Any(t => t.IsRequired))
+{
+    <p class="notice notice--warning">@Ui.Icon("info")<span>No category is required yet, so no staff member is reported as missing documents. Edit a category to make it required.</span></p>
+}
+
+<section class="card" data-refresh-on-save>
+    <div class="table-wrap">
+        <table class="table table--stack">
+            <thead><tr><th scope="col">Category</th><th scope="col">Applies to</th><th scope="col">Required</th><th scope="col">Expiry date</th><th scope="col">Current documents</th><th scope="col" class="col-actions"><span class="visually-hidden">Edit</span></th></tr></thead>
+            <tbody>
+                @foreach (var t in Model)
+                {
+                    <tr>
+                        <td data-label="Category"><strong dir="auto">@t.Name</strong>@if (t.Description is { } d) { <div class="hr-person__meta" dir="auto">@d</div> }</td>
+                        <td data-label="Applies to">@StaffDocumentRules.AudienceName(t.Audience)</td>
+                        <td data-label="Required">@if (t.IsRequired) { <span class="badge badge--primary">Required</span> } else { <span class="faint">Optional</span> }</td>
+                        <td data-label="Expiry date">@(t.TracksExpiry ? "Asked on upload" : "—")</td>
+                        <td data-label="Current documents" class="num">@t.CurrentDocuments</td>
+                        <td class="col-actions"><a class="btn btn--ghost btn--sm" href="/hr/documents/categories/@t.Id/edit" data-modal>@Ui.Icon("pencil", "icon--sm")Edit</a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

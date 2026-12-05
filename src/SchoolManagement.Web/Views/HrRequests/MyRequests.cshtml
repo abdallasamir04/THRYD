@@ -1,0 +1,59 @@
+@model SchoolManagement.Web.Controllers.MyRequestsModel
+@*
+    My requests: the current staff member's own requests to HR (their staff record: the signed-in account's, or "Working as"
+    while sign-in is off). New requests are submitted from here.
+*@
+@{
+    ViewData["Title"] = "My requests";
+    ViewData["Nav"] = "Me";
+}
+@section Head { <link rel="stylesheet" href="~/css/hr.css" asp-append-version="true" /> }
+@section Scripts { <script src="~/js/hr.js" asp-append-version="true"></script> }
+
+<div class="page-head">
+    <div class="page-head__text">
+        <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/me">My dashboard</a></li><li>My requests</li></ol>
+        <h1 class="page-title">My requests</h1>
+        <p class="page-sub">Requests to HR: administrative matters, employment documents, assignment, schedule, duty and workload changes.</p>
+    </div>
+    @if (Model.HasPerson)
+    {
+        <div class="page-head__actions"><a class="btn btn--primary" href="/hr/requests/new" data-modal>@Ui.Icon("plus")New request</a></div>
+    }
+</div>
+
+@if (!Model.HasPerson)
+{
+    <div class="card"><div class="empty"><span class="empty__icon">@Ui.Icon("user")</span><p class="empty__title">Requests are made by a staff member</p>
+        <p class="empty__text">Choose who you are under “Working as” in Settings (or sign in with your own account) to submit and follow your requests. HR reviews requests under HR → Requests.</p>
+        <div class="empty__actions"><a class="btn btn--secondary" href="/settings#operator">Open Settings</a></div></div></div>
+}
+else
+{
+    <section class="card" aria-labelledby="mine-title" data-refresh-on-save>
+        <div class="card__head"><h2 class="card__title" id="mine-title">@Ui.Icon("list-checks")Your requests</h2></div>
+        @if (Model.Requests.Count == 0)
+        {
+            <div class="empty"><span class="empty__icon">@Ui.Icon("inbox")</span><p class="empty__title">No requests yet</p><p class="empty__text">Use “New request” to ask HR for something; you can follow each step here.</p></div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table table--stack">
+                    <thead><tr><th scope="col">Request</th><th scope="col">Type</th><th scope="col">Submitted</th><th scope="col">Status</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in Model.Requests)
+                        {
+                            <tr>
+                                <td data-label="Request"><a href="/hr/requests/@r.Id" dir="auto"><strong>#@r.Id</strong> @r.Subject</a></td>
+                                <td data-label="Type">@HrRequestRules.TypeName(r.Type)</td>
+                                <td data-label="Submitted" class="nowrap">@HrUi.When(r.SubmittedAt)</td>
+                                <td data-label="Status"><span class="@HrUi.Badge(HrRequestRules.StatusTone(r.Status))">@HrRequestRules.StatusName(r.Status)</span>@if (r.Status == HrRequestStatus.Returned) { <div class="hr-person__meta">Open it to clarify and resubmit</div> }</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+}

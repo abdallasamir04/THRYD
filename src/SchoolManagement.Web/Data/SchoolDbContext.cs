@@ -104,6 +104,7 @@ public partial class SchoolDbContext(DbContextOptions<SchoolDbContext> options) 
         ConfigureFloorMonitoring(b);
         ConfigurePtc(b);
         ConfigurePtcFeedback(b);
+        ConfigureHr(b);
 
         b.Entity<SchoolClass>(e =>
         {
@@ -416,8 +417,10 @@ public partial class SchoolDbContext(DbContextOptions<SchoolDbContext> options) 
             e.Property(x => x.Notes).HasMaxLength(ManagementTask.TextMaxLength);
             e.Property(x => x.CreatedBy).HasMaxLength(150);
             e.Property(x => x.UpdatedBy).HasMaxLength(150);
-            e.Property(x => x.Status).HasDefaultValue(ManagementTaskStatus.ToDo);
-            e.Property(x => x.Priority).HasDefaultValue(TaskPriority.Medium);
+            // A new task is To Do with Medium priority (the entity's initial values and the column defaults agree). Neither
+            // enum has a member 0, so 0 means "not set" and the database default applies; any real value is always sent.
+            e.Property(x => x.Status).HasDefaultValue(ManagementTaskStatus.ToDo).HasSentinel((ManagementTaskStatus)0);
+            e.Property(x => x.Priority).HasDefaultValue(TaskPriority.Medium).HasSentinel((TaskPriority)0);
             // Executor, reviewer and creator are staff records (any kind). A staff member a task refers to cannot be
             // deleted: the services refuse first, and these restrict keys back that up.
             e.HasOne(x => x.AssignedTo).WithMany().HasForeignKey(x => x.AssignedToId).OnDelete(DeleteBehavior.Restrict);
@@ -481,8 +484,12 @@ public partial class SchoolDbContext(DbContextOptions<SchoolDbContext> options) 
     {
         b.Entity<DutyAssignment>(e =>
         {
-            e.Property(x => x.DutyType).HasDefaultValue(DutyType.Morning);
-            e.Property(x => x.Status).HasDefaultValue(DutyStatus.Pending);
+            // DutyType is the duty's main-duty catalog id, taken from its section: there is no business default, so EF always
+            // writes it. The column default (Morning) only backfilled rows that existed when the column was added, and still
+            // covers rows written outside EF.
+            e.Property(x => x.DutyType).HasDefaultValue(DutyType.Morning).ValueGeneratedNever();
+            // A new duty is Pending (initial value and column default agree). No member is 0: 0 means "not set" → the default.
+            e.Property(x => x.Status).HasDefaultValue(DutyStatus.Pending).HasSentinel((DutyStatus)0);
             e.Property(x => x.AuditNotes).HasMaxLength(DutyAssignment.NotesMaxLength);
             e.Property(x => x.IssuesEncountered).HasMaxLength(DutyAssignment.NotesMaxLength);
             e.Property(x => x.CreatedBy).HasMaxLength(150);
@@ -918,7 +925,9 @@ public partial class SchoolDbContext(DbContextOptions<SchoolDbContext> options) 
             e.Property(x => x.ClosedBy).HasMaxLength(150);
             e.Property(x => x.CreatedBy).HasMaxLength(150);
             e.Property(x => x.UpdatedBy).HasMaxLength(150);
-            e.Property(x => x.Approval).HasDefaultValue(IncidentApproval.Pending);
+            // A report awaits approval until it is signed off (initial value and column default agree). No member is 0 (and
+            // CK_Incidents_Approval allows 1–4): 0 means "not set" and the database default applies.
+            e.Property(x => x.Approval).HasDefaultValue(IncidentApproval.Pending).HasSentinel((IncidentApproval)0);
             e.HasOne(x => x.PreparedBy).WithMany().HasForeignKey(x => x.PreparedByStaffId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.ReviewedBy).WithMany().HasForeignKey(x => x.ReviewedByStaffId).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => x.IncidentDate);

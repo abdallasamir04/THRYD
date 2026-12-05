@@ -1,0 +1,329 @@
+@model HrDashboard
+@*
+    HR → Overview dashboard (the body the filters reload). Every figure is counted on this request from existing records:
+    All School Staff, Staff Attendance (automatic absences apart from those recorded by staff), the Workload module and its
+    configured maximum, HR requests and documents, and the organizational structure. A chart with nothing to show explains
+    why instead of drawing an empty or misleading picture. Charts: Views/Hr/Charts; data: HrDashboardCharts.
+*@
+@{
+    var o = Model.Overview;
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    var day = o.AttendanceToday;
+    var c = day.Counts;
+    var load = o.Workload;
+    var weekIso = SchoolWeek.Iso(load.Week);
+    string Ring(double share) => Math.Clamp(share, 0, 100).ToString("0.##", inv);
+    double Share(int part, int whole) => whole == 0 ? 0 : part * 100.0 / whole;
+    string Department() => o.Department is null ? "" : o.Departments.FirstOrDefault(d => d.Value == o.Department).Label ?? "";
+    var filters = new List<string>();
+    if (o.Department is not null) filters.Add(Department());
+    if (StaffCategories.Parse(o.Category) is { } cat) filters.Add(StaffCategories.Name(cat));
+    var bands = HrDashboardCharts.Bands(load);
+    var bandTotal = bands.Sum(b => b.Value);
+    var shownDay = HrDashboardDays.Shown(o);
+    var watch = load.Teachers.Where(t => t.Status is WorkloadStatus.OverLimit or WorkloadStatus.Full or WorkloadStatus.NearCapacity)
+        .OrderByDescending(t => t.Total).ThenBy(t => t.TeacherName).Take(6).ToList();
+}
+<span hidden data-hr-range data-from="@SchoolWeek.Iso(o.From)" data-to="@SchoolWeek.Iso(o.To)"></span>
+@if (filters.Count > 0)
+{
+    <p class="hr-filtered">@Ui.Icon("filter", "icon--sm")<span>Filtered: @string.Join(" · ", filters)</span></p>
+}
+
+@* ---------------------------------------------------------------- key figures *@
+<ul class="hr-stats" aria-label="Key figures">
+    <li>
+        <a class="hr-stat" href="/staff/all@(o.StaffQuery())">
+            <span class="hr-stat__icon tone-violet" aria-hidden="true">@Ui.Icon("users")</span>
+            <span class="hr-stat__body">
+                <span class="hr-stat__label">Active staff</span>
+                <span class="hr-stat__value">@o.Workforce.Total</span>
+                <span class="hr-stat__note">@(o.Workforce.ContractEnded > 0 ? $"{Ui.Plural(o.Workforce.ContractEnded, "record", "records")} with an ended contract not counted" : "Current staff records")</span>
+            </span>
+        </a>
+    </li>
+    <li>
+        <a class="hr-stat" href="/staff/attendance@(o.StaffQuery())">
+            <svg class="hr-ring tone-green" viewBox="0 0 36 36" aria-hidden="true"><circle class="hr-ring__track" cx="18" cy="18" r="15.9155" /><circle class="hr-ring__value" cx="18" cy="18" r="15.9155" stroke-dasharray="@Ring(Share(c.Arrived, c.Expected)) 100" /></svg>
+            <span class="hr-stat__body">
+                <span class="hr-stat__label">Arrived today</span>
+                @if (day.IsSchoolDay)
+                {
+                    <span class="hr-stat__value">@c.Arrived<small> / @c.Expected</small></span>
+                    <span class="hr-stat__note">@(day.RecordingOpen ? $"Recording open until {Arrivals.Time(day.Cutoff)}" : c.AutomaticAbsent > 0 ? $"{Ui.Plural(c.AutomaticAbsent, "automatic absence", "automatic absences")}" : c.NotRecorded > 0 ? $"{c.NotRecorded} not recorded" : "Everyone recorded")</span>
+                }
+                else
+                {
+                    <span class="hr-stat__value">—</span>
+                    <span class="hr-stat__note">@(day.Holiday is { } h ? $"Holiday: {h}" : "Not a school day")</span>
+                }
+            </span>
+        </a>
+    </li>
+    <li>
+        <a class="hr-stat" href="/hr/requests">
+            <svg class="hr-ring tone-blue" viewBox="0 0 36 36" aria-hidden="true"><circle class="hr-ring__track" cx="18" cy="18" r="15.9155" /><circle class="hr-ring__value" cx="18" cy="18" r="15.9155" stroke-dasharray="@Ring(Share(Model.Requests.Submitted, Model.Requests.Total)) 100" /></svg>
+            <span class="hr-stat__body">
+                <span class="hr-stat__label">Pending requests</span>
+                <span class="hr-stat__value">@Model.Requests.Submitted<small> / @Model.Requests.Total</small></span>
+                <span class="hr-stat__note">@(Model.Requests.Total == 0 ? "No requests yet" : $"{Model.Requests.Approved} approved · {Model.Requests.Rejected} rejected · {Model.Requests.Returned} returned")</span>
+            </span>
+        </a>
+    </li>
+    <li>
+        <a class="hr-stat" href="/hr/documents@(Model.Documents.Pending > 0 ? "?state=pending" : "")">
+            <svg class="hr-ring tone-amber" viewBox="0 0 36 36" aria-hidden="true"><circle class="hr-ring__track" cx="18" cy="18" r="15.9155" /><circle class="hr-ring__value" cx="18" cy="18" r="15.9155" stroke-dasharray="@Ring(Share(Model.Documents.Pending, Model.Documents.Current)) 100" /></svg>
+            <span class="hr-stat__body">
+                <span class="hr-stat__label">Documents to verify</span>
+                <span class="hr-stat__value">@Model.Documents.Pending<small> / @Model.Documents.Current</small></span>
+                <span class="hr-stat__note">@(Model.Documents.Current == 0 ? "No documents uploaded yet" : $"{Model.Documents.Verified} verified · {Model.Documents.Expired} expired")</span>
+            </span>
+        </a>
+    </li>
+    <li>
+        <a class="hr-stat" href="/workload?week=@weekIso">
+            <svg class="hr-ring tone-red" viewBox="0 0 36 36" aria-hidden="true"><circle class="hr-ring__track" cx="18" cy="18" r="15.9155" /><circle class="hr-ring__value" cx="18" cy="18" r="15.9155" stroke-dasharray="@Ring(Share(load.Count(WorkloadStatus.OverLimit) + load.Count(WorkloadStatus.Full), load.Teachers.Count)) 100" /></svg>
+            <span class="hr-stat__body">
+                <span class="hr-stat__label">At or over workload limit</span>
+                @if (load.Applicable && load.HasAny)
+                {
+                    <span class="hr-stat__value">@(load.Count(WorkloadStatus.OverLimit) + load.Count(WorkloadStatus.Full))<small> / @load.Teachers.Count</small></span>
+                    <span class="hr-stat__note">@load.Count(WorkloadStatus.OverLimit) over · weekly maximum @load.Max</span>
+                }
+                else
+                {
+                    <span class="hr-stat__value">—</span>
+                    <span class="hr-stat__note">@(load.Applicable ? "No workload recorded this week" : "The Management Team has no workload")</span>
+                }
+            </span>
+        </a>
+    </li>
+</ul>
+
+<div class="hr-dash">
+    @* ------------------------------------------------------------ row 1: composition · attendance · organization (equal thirds) *@
+    <section class="card hr-panel hr-span-4" aria-labelledby="ch-composition">
+        <div class="hr-panel__head">
+            <h2 class="hr-panel__title" id="ch-composition">Workforce composition</h2>
+            <p class="hr-panel__sub">Active staff by category</p>
+        </div>
+        <div class="hr-panel__body">
+            @if (o.Workforce.ByCategory.Values.Sum() == 0)
+            {
+                <p class="hr-panel__empty">No active staff match these filters.</p>
+            }
+            else
+            {
+                <partial name="~/Views/Hr/Charts/_Donut.cshtml" model="HrDashboardCharts.Composition(o)" />
+            }
+        </div>
+    </section>
+
+    <section class="card hr-panel hr-span-4" aria-labelledby="ch-today">
+        <div class="hr-panel__head">
+            <h2 class="hr-panel__title" id="ch-today">@(shownDay?.Date == day.Date ? "Attendance today" : "Attendance")</h2>
+            <p class="hr-panel__sub">
+                @if (shownDay is null) { <span>@(day.IsSchoolDay ? "Today" : day.Holiday is { } hd ? $"No school today ({hd})" : "Not a school day today")</span> }
+                else if (shownDay.Date == day.Date) { <span>@day.Date.ToString("dddd d MMMM", inv) · @Ui.Plural(c.Expected, "staff member", "staff") expected</span> }
+                else { <span>Last school day: @shownDay.Date.ToString("dddd d MMMM", inv) · @(day.Holiday is { } hd2 ? $"no school today ({hd2})" : "today is not a school day")</span> }
+            </p>
+        </div>
+        <div class="hr-panel__body">
+            @if (shownDay is null)
+            {
+                <p class="hr-panel__empty">No school day with expected staff in this period.</p>
+            }
+            else
+            {
+                var sc = shownDay.Counts;
+                <partial name="~/Views/Hr/Charts/_Donut.cshtml" model="HrDashboardCharts.Day(o, shownDay)" />
+                @if (sc.AutomaticAbsent > 0 && sc.RecordedByStaff == 0)
+                {
+                    <p class="hr-chart-note hr-chart-note--warn">Nobody recorded staff attendance that day: the absences are automatic, not confirmed.</p>
+                }
+                else if (shownDay.Date == day.Date && day.RecordingOpen)
+                {
+                    <p class="hr-chart-note">Recording is open until @Arrivals.Time(day.Cutoff); staff without a record are not absent yet.</p>
+                }
+            }
+        </div>
+    </section>
+
+    <section class="card hr-panel hr-span-4" aria-labelledby="ch-org">
+        <div class="hr-panel__head">
+            <h2 class="hr-panel__title" id="ch-org">Organizational structure</h2>
+            <p class="hr-panel__sub">Staff holding a current position, by tier</p>
+        </div>
+        <div class="hr-panel__body">
+            @if (Model.Tiers.Count == 0 || Model.PositionHolders == 0)
+            {
+                <p class="hr-panel__empty">No current positions are recorded for these staff.</p>
+            }
+            else
+            {
+                <partial name="~/Views/Hr/Charts/_Bars.cshtml" model="HrDashboardCharts.Tiers(Model)" />
+                <p class="hr-chart-note">@Model.PositionHolders of @o.Workforce.Total active staff hold a position.</p>
+                @if (Model.OrgChart is { } chart)
+                {
+                    <a class="btn btn--secondary btn--sm hr-panel__action" href="@chart">@Ui.Icon("network", "icon--sm")<span>Organizational chart</span></a>
+                }
+            }
+        </div>
+    </section>
+
+    @* ------------------------------------------------------------ row 2: departments · trend (halves; the trend fills its card) *@
+    <section class="card hr-panel hr-span-6" aria-labelledby="ch-departments">
+        <div class="hr-panel__head">
+            <h2 class="hr-panel__title" id="ch-departments">Staff by department</h2>
+            <p class="hr-panel__sub">Active staff; staff without a department are grouped by category</p>
+        </div>
+        <div class="hr-panel__body">
+            @if (o.Workforce.Groups.Count == 0)
+            {
+                <p class="hr-panel__empty">No active staff match these filters.</p>
+            }
+            else
+            {
+                <partial name="~/Views/Hr/Charts/_Bars.cshtml" model="HrDashboardCharts.Departments(o)" />
+                @if (o.Workforce.EmptyDepartments.Count > 0)
+                {
+                    <p class="hr-chart-note">No active staff in: @string.Join(", ", o.Workforce.EmptyDepartments).</p>
+                }
+            }
+        </div>
+    </section>
+
+    <section class="card hr-panel hr-span-6" aria-labelledby="ch-trend">
+        <div class="hr-panel__head">
+            <h2 class="hr-panel__title" id="ch-trend">Attendance trend</h2>
+            <p class="hr-panel__sub">@o.PeriodLabel · share of each school day's expected staff</p>
+        </div>
+        <div class="hr-panel__body hr-panel__body--fill">
+            @if (o.Trend.DaysWithStaff < 2)
+            {
+                <p class="hr-panel__empty">A trend needs at least two school days with expected staff; choose a longer period.</p>
+            }
+            else
+            {
+                <partial name="~/Views/Hr/Charts/_Line.cshtml" model="HrDashboardCharts.Trend(o)" />
+                @if (o.Trend.DaysWithoutStaffRecords > 0)
+                {
+                    <p class="hr-chart-note hr-chart-note--warn">No staff attendance was taken on @o.Trend.DaysWithoutStaffRecords of @Ui.Plural(o.Trend.DaysWithStaff, "school day", "school days"): absences on those days are automatic, not confirmed.</p>
+                }
+            }
+        </div>
+    </section>
+
+    @* ------------------------------------------------------------ row 3: workload (full width) *@
+    <section class="card hr-panel hr-span-12" aria-labelledby="ch-workload">
+        <div class="hr-panel__head">
+            <h2 class="hr-panel__title" id="ch-workload">Teaching workload</h2>
+            <p class="hr-panel__sub">Week of @load.Week.ToString("d MMM yyyy", inv) · weekly maximum @load.Max periods</p>
+        </div>
+        <div class="hr-panel__body">
+            @if (!load.Applicable || !load.HasAny)
+            {
+                <div class="hr-inline-empty">
+                    <span class="hr-inline-empty__icon" aria-hidden="true">@Ui.Icon("chart")</span>
+                    <p>@(load.Applicable
+                        ? $"No workload is recorded this week: {Ui.Plural(load.Teachers.Count, "teacher has", "teachers have")} 0 periods" + (o.Coverage.Lessons.Unassigned > 0 ? $", and {Ui.Count(o.Coverage.Lessons.Unassigned)} of {Ui.Count(o.Coverage.Lessons.Total)} timetable lessons have no teacher yet." : ".")
+                        : "The Management Team has no teaching workload.")</p>
+                    <a class="btn btn--secondary btn--sm" href="/workload?week=@weekIso">@Ui.Icon("chart", "icon--sm")<span>Open workload</span></a>
+                </div>
+            }
+            else
+            {
+                <div class="hr-split">
+                    <div class="hr-split__part">
+                        <p class="hr-subhead">Teachers by workload band</p>
+                        <div class="hr-stack" role="img" aria-label="@string.Join(", ", bands.Select(b => $"{b.Label} {b.Value}"))">
+                            @foreach (var b in bands.Where(b => b.Value > 0))
+                            {
+                                <a class="hr-stack__part tone-@b.Tone" href="@b.Href" style="flex-grow:@b.Value" data-tip-title="@b.Label" data-tip="@($"{b.Value} of {bandTotal} teachers")" aria-label="@b.Label: @b.Value"></a>
+                            }
+                        </div>
+                        <ul class="hr-keys">
+                            @foreach (var b in bands)
+                            {
+                                <li><a href="@b.Href"><i class="hr-swatch tone-@b.Tone" aria-hidden="true"></i>@b.Label <b>@b.Value</b></a></li>
+                            }
+                        </ul>
+                        @if (watch.Count > 0)
+                        {
+                            <p class="hr-subhead">Approaching or over the limit</p>
+                            <ul class="hr-people">
+                                @foreach (var t in watch)
+                                {
+                                    <li><a href="/workload/teacher/@t.TeacherId?week=@weekIso"><span class="hr-people__name" dir="auto">@t.TeacherName</span><span class="@HrUi.Badge(t.Status == WorkloadStatus.NearCapacity ? "warning" : "danger")">@t.Total / @load.Max · @WorkloadRules.Label(t.Status)</span></a></li>
+                                }
+                            </ul>
+                        }
+                    </div>
+                    <div class="hr-split__part">
+                        <p class="hr-subhead">Average periods per teacher by department</p>
+                        <partial name="~/Views/Hr/Charts/_Bars.cshtml" model="HrDashboardCharts.WorkloadByDepartment(load)" />
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+
+    @* ------------------------------------------------------------ row 4: attention · activity (halves) *@
+    <section class="card hr-panel hr-span-6" aria-labelledby="ch-attention">
+        <div class="hr-panel__head">
+            <h2 class="hr-panel__title" id="ch-attention">Needs attention</h2>
+            <p class="hr-panel__sub">From the school's own rules and records</p>
+        </div>
+        <div class="hr-panel__body">
+            @if (o.Alerts.Count == 0)
+            {
+                <p class="hr-panel__empty">Nothing needs attention.</p>
+            }
+            else
+            {
+                <ul class="hr-alerts">
+                    @foreach (var a in o.Alerts)
+                    {
+                        var tone = a.Severity switch { HrSeverity.Critical => "red", HrSeverity.Warning => "amber", _ => "blue" };
+                        <li>
+                            <a class="hr-alert" href="@a.Href">
+                                <i class="hr-alert__dot tone-@tone" aria-hidden="true"></i>
+                                <span class="hr-alert__text"><span class="hr-alert__title">@a.Title</span><span class="hr-alert__detail">@a.Detail</span></span>
+                                <span class="hr-alert__go">@a.LinkText @Ui.Icon("arrow-right", "icon--sm")</span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </section>
+
+    <section class="card hr-panel hr-span-6" aria-labelledby="ch-activity">
+        <div class="hr-panel__head">
+            <h2 class="hr-panel__title" id="ch-activity">Recent HR activity</h2>
+            <p class="hr-panel__sub">@o.PeriodLabel · records, positions, HODs, corrections, workload</p>
+        </div>
+        <div class="hr-panel__body">
+            @if (o.Activity.Count == 0)
+            {
+                <p class="hr-panel__empty">No staff changes were recorded in this period.</p>
+            }
+            else
+            {
+                <ul class="hr-feed">
+                    @foreach (var a in o.Activity)
+                    {
+                        <li>
+                            <span class="hr-feed__icon" aria-hidden="true">@Ui.Icon(a.Icon, "icon--sm")</span>
+                            <span class="hr-feed__text">
+                                <a href="@a.Href" dir="auto">@a.Person</a>
+                                <span>@a.Text</span>
+                                <small>@HrUi.When(a.AtUtc)@(a.Actor is null ? "" : " · " + a.Actor)</small>
+                            </span>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </section>
+</div>

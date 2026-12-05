@@ -1,0 +1,12 @@
+@model WorkActual
+@{
+    var arrival = Model.Arrival is { } t ? " · " + t.ToString("HH:mm") : "";
+}
+@switch (Model.State)
+{
+    case HrAttendanceState.Present: <span class="badge badge--success">Present@arrival</span> break;
+    case HrAttendanceState.Late: <span class="badge badge--warning">Late@arrival</span> break;
+    case HrAttendanceState.Absent: <span class="badge badge--error">Absent (recorded)</span> break;
+    case HrAttendanceState.AutomaticAbsent: <span class="badge badge--neutral" title="Stored automatically at the attendance cutoff because nobody recorded attendance">Absent (automatic)</span> break;
+    default: <span class="faint">Not recorded</span> break;
+}

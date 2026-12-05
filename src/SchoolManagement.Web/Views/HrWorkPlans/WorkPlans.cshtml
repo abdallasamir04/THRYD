@@ -1,0 +1,62 @@
+@model WorkPlanDay
+@*
+    HR → Work plans: each staff member's plan for a day — working hours, lessons, duties, floor posts and tasks — read from
+    the modules that own them, beside the attendance actually recorded. Nothing is stored here; each item links to where it
+    is changed. Filters reload only the plan (app.js data-list-filter).
+*@
+@{
+    ViewData["Title"] = "Work plans";
+    ViewData["Nav"] = "HR";
+    var q = Model.Query;
+}
+@section Head { <link rel="stylesheet" href="~/css/hr.css" asp-append-version="true" /> }
+
+<div class="page-head">
+    <div class="page-head__text">
+        <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/hr">HR</a></li><li>Work plans</li></ol>
+        <h1 class="page-title">Work plans</h1>
+        <p class="page-sub">Who is planned to do what on a day: working hours, lessons, duties, floor posts and tasks, with the attendance actually recorded.</p>
+    </div>
+</div>
+
+<partial name="~/Views/Hr/_HrNav.cshtml" model="@("work-plans")" />
+
+<form class="card hr-toolbar" method="get" action="/hr/work-plans" data-list-filter="#wp-day" role="search" aria-label="Filter the work plan">
+    <div class="field">
+        <label class="label" for="wp-date">Date</label>
+        <input class="input" type="date" id="wp-date" name="date" value="@SchoolWeek.Iso(Model.Date)" />
+    </div>
+    <div class="field field--wide">
+        <label class="label" for="wp-search">Staff member</label>
+        <input class="input" type="search" id="wp-search" name="search" value="@q.Search" placeholder="Name or job title…" dir="auto" />
+    </div>
+    <div class="field">
+        <label class="label" for="wp-dept">Department</label>
+        <select class="select" id="wp-dept" name="department">
+            <option value="">All departments</option>
+            @foreach (var (id, name) in Model.Departments) { <option value="@id" selected="@(q.Department == id.ToString())">@name</option> }
+            <option value="none" selected="@(q.Department == "none")">No department</option>
+        </select>
+    </div>
+    <div class="field">
+        <label class="label" for="wp-cat">Staff category</label>
+        <select class="select" id="wp-cat" name="category">
+            <option value="">All staff</option>
+            @foreach (var c in StaffCategories.All) { <option value="@StaffCategories.Slug(c)" selected="@(q.Category == StaffCategories.Slug(c))">@StaffCategories.Name(c)</option> }
+        </select>
+    </div>
+    <div class="field">
+        <label class="label" for="wp-show">Show</label>
+        <select class="select" id="wp-show" name="show">
+            <option value="">Everyone</option>
+            <option value="planned" selected="@(q.Show == "planned")">With planned work</option>
+            <option value="unplanned" selected="@(q.Show == "unplanned")">Nothing planned</option>
+            <option value="conflicts" selected="@(q.Show == "conflicts")">Plan conflicts</option>
+        </select>
+    </div>
+    <div class="hr-toolbar__end"><a class="btn btn--ghost" href="/hr/work-plans">Today</a></div>
+</form>
+
+<div id="wp-day" data-ajax-list>
+    <partial name="_WorkPlanDay" model="Model" />
+</div>

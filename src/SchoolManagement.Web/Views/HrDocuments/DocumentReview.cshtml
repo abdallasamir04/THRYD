@@ -1,0 +1,30 @@
+@model SchoolManagement.Web.Controllers.DocumentUploadModel
+@{
+    var modal = Context.Request.IsAjax();
+    if (modal) { Layout = null; } else { ViewData["Title"] = "Verify document"; ViewData["Nav"] = "HR"; }
+    var d = Model.Document!;
+}
+<div class="@(modal ? "modal__content" : "card form-page")">
+    <form action="/hr/documents/@d.Id/review" method="post" data-ajax-form="@(modal ? "" : null)" data-loading autocomplete="off" style="display:contents">
+        @Html.AntiForgeryToken()
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon("file-check", "icon--lg")</span>
+            <div><h2 class="modal__title">Verify or reject</h2><p class="modal__sub" dir="auto">@Model.Page.StaffName · @d.TypeName</p></div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body form-grid">
+            <div asp-validation-summary="All" class="validation-summary-errors"></div>
+            <p>Open the file and compare it with the original before deciding: <a href="/hr/documents/@d.Id/file" target="_blank" rel="noopener" dir="auto">@d.FileName</a> (@d.Kind, @d.Size).</p>
+            <p class="faint">Currently: <span class="@HrUi.Badge(StaffDocumentRules.StatusTone(d.Status))">@StaffDocumentRules.StatusName(d.Status)</span></p>
+            <div class="field">
+                <label class="label" for="note">Note</label>
+                <textarea class="input textarea" id="note" name="note" rows="3" maxlength="@StaffDocument.NotesMaxLength" dir="auto" placeholder="Required when rejecting: say what is wrong so a correct file can be uploaded.">@(ViewData["Note"] as string)</textarea>
+            </div>
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Cancel</button> }
+            <button class="btn btn--danger" type="submit" name="verified" value="false" disabled="@(d.Status == StaffDocumentStatus.Rejected)">@Ui.Icon("file-x")Reject</button>
+            <button class="btn btn--primary" type="submit" name="verified" value="true" disabled="@(d.Status == StaffDocumentStatus.Verified)">@Ui.Icon("check")Verify</button>
+        </div>
+    </form>
+</div>

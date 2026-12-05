@@ -1,0 +1,58 @@
+@model SchoolManagement.Web.Services.Hr.DonutChart
+@*
+    A donut (SVG, a circle of circumference 100 so each share is its own dash) with a legend. Every segment and legend row
+    opens its records; js/hr-overview.js shows the tooltip (data-tip-title / data-tip) on hover and keyboard focus.
+    Colours come from the theme (tone-* in hr-overview.css), so light and dark both read correctly.
+*@
+@{
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    var total = Model.Total;
+    var shown = Model.Slices.Where(s => s.Value > 0).ToList();
+    var gap = shown.Count > 1 ? 0.8 : 0;
+    double start = 0;
+    string Pct(int v) => total == 0 ? "0%" : (v * 100.0 / total).ToString(v * 100.0 / total is > 0 and < 1 ? "0.0" : "0", inv) + "%";
+    string N(double v) => v.ToString("0.###", inv);
+    var summary = string.Join(", ", Model.Slices.Select(s => $"{s.Label} {s.Value} ({Pct(s.Value)})"));
+}
+<div class="hr-donut">
+    <div class="hr-donut__figure">
+        <svg class="hr-donut__svg" viewBox="0 0 42 42" role="img" aria-label="@Model.Label: @summary">
+            <circle class="hr-donut__track" cx="21" cy="21" r="15.9155" />
+            @foreach (var s in shown)
+            {
+                var share = s.Value * 100.0 / total;
+                var dash = Math.Max(share - gap, 0.4);
+                var tip = $"{s.Value} of {total} · {Pct(s.Value)}";
+                if (s.Href is not null)
+                {
+                    <a href="@s.Href" class="hr-donut__link" data-tip-title="@s.Label" data-tip="@tip" aria-label="@s.Label: @s.Value (@Pct(s.Value))">
+                        <circle class="hr-donut__seg tone-@s.Tone" cx="21" cy="21" r="15.9155" stroke-dasharray="@N(dash) @N(100 - dash)" stroke-dashoffset="@N(25 - start - gap / 2)" />
+                    </a>
+                }
+                else
+                {
+                    <g class="hr-donut__link" tabindex="0" data-tip-title="@s.Label" data-tip="@tip" aria-label="@s.Label: @s.Value (@Pct(s.Value))">
+                        <circle class="hr-donut__seg tone-@s.Tone" cx="21" cy="21" r="15.9155" stroke-dasharray="@N(dash) @N(100 - dash)" stroke-dashoffset="@N(25 - start - gap / 2)" />
+                    </g>
+                }
+                start += share;
+            }
+        </svg>
+        <div class="hr-donut__center" aria-hidden="true"><strong>@Model.CenterValue</strong><span>@Model.CenterLabel</span></div>
+    </div>
+    <ul class="hr-legend">
+        @foreach (var s in Model.Slices)
+        {
+            <li>
+                @if (s.Href is not null)
+                {
+                    <a class="hr-legend__item" href="@s.Href"><i class="hr-swatch tone-@s.Tone" aria-hidden="true"></i><span class="hr-legend__label">@s.Label</span><span class="hr-legend__value">@s.Value</span><span class="hr-legend__pct">@Pct(s.Value)</span></a>
+                }
+                else
+                {
+                    <span class="hr-legend__item"><i class="hr-swatch tone-@s.Tone" aria-hidden="true"></i><span class="hr-legend__label">@s.Label</span><span class="hr-legend__value">@s.Value</span><span class="hr-legend__pct">@Pct(s.Value)</span></span>
+                }
+            </li>
+        }
+    </ul>
+</div>

@@ -1,0 +1,83 @@
+@model HrReport
+@*
+    HR → Reports: integrated reports over the existing data (staff, attendance, working hours, duties & assignments,
+    workload, documents, requests) for the staff within the person's "View reports" scope. Filters reload only the report.
+*@
+@{
+    ViewData["Title"] = $"HR Reports · {Model.Title}";
+    ViewData["Nav"] = "HR";
+    var q = Model.Query;
+}
+@section Head { <link rel="stylesheet" href="~/css/hr.css" asp-append-version="true" /> }
+
+<div class="page-head">
+    <div class="page-head__text">
+        <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/hr">HR</a></li><li>Reports</li></ol>
+        <h1 class="page-title">HR Reports</h1>
+        <p class="page-sub">Staff, attendance, hours, duties, workload, documents and requests, counted from the school's own records.</p>
+    </div>
+</div>
+
+<partial name="~/Views/Hr/_HrNav.cshtml" model="@("reports")" />
+
+<nav class="rp-tabs" aria-label="Reports">
+    @foreach (var (key, name, icon) in HrReportQuery.Reports)
+    {
+        <a class="rp-tab" href="/hr/reports?report=@key@(q.Department is null ? "" : "&department=" + q.Department)@(q.Category is null ? "" : "&category=" + q.Category)" aria-current="@(key == q.Report ? "page" : null)">@Ui.Icon(icon, "icon--sm")@name</a>
+    }
+</nav>
+
+<form class="card hr-toolbar" method="get" action="/hr/reports" data-list-filter="#rp-body" aria-label="Report filters">
+    <input type="hidden" name="report" value="@q.Report" />
+    @if (q.UsesDates)
+    {
+        <div class="field"><label class="label" for="rp-from">From</label><input class="input" type="date" id="rp-from" name="from" value="@SchoolWeek.Iso(Model.From)" max="@SchoolWeek.Iso(SchoolWeek.Today)" /></div>
+        <div class="field"><label class="label" for="rp-to">To</label><input class="input" type="date" id="rp-to" name="to" value="@SchoolWeek.Iso(Model.To)" max="@SchoolWeek.Iso(SchoolWeek.Today)" /></div>
+    }
+    <div class="field">
+        <label class="label" for="rp-dept">Department</label>
+        <select class="select" id="rp-dept" name="department">
+            <option value="">All departments</option>
+            @foreach (var (id, name) in Model.Departments) { <option value="@id" selected="@(q.Department == id.ToString())">@name</option> }
+            <option value="none" selected="@(q.Department == "none")">No department</option>
+        </select>
+    </div>
+    <div class="field">
+        <label class="label" for="rp-cat">Staff category</label>
+        <select class="select" id="rp-cat" name="category">
+            <option value="">All staff</option>
+            @foreach (var c in StaffCategories.All) { <option value="@StaffCategories.Slug(c)" selected="@(q.Category == StaffCategories.Slug(c))">@StaffCategories.Name(c)</option> }
+        </select>
+    </div>
+    <div class="field field--wide">
+        <label class="label" for="rp-staff">Staff member</label>
+        <select class="select" id="rp-staff" name="staff" data-searchable>
+            <option value="">Everyone in scope</option>
+            @foreach (var (id, name) in Model.Staff) { <option value="@id" selected="@(q.Staff == id)">@name</option> }
+        </select>
+    </div>
+    @if (q.Report == "requests")
+    {
+        <div class="field">
+            <label class="label" for="rp-status">Status</label>
+            <select class="select" id="rp-status" name="status">
+                <option value="">All statuses</option>
+                @foreach (var s in Enum.GetValues<HrRequestStatus>()) { <option value="@s" selected="@(q.Status == s.ToString())">@HrRequestRules.StatusName(s)</option> }
+            </select>
+        </div>
+    }
+    @if (q.Report == "documents")
+    {
+        <div class="field">
+            <label class="label" for="rp-window">Expiring within</label>
+            <select class="select" id="rp-window" name="window">
+                @foreach (var w in new[] { 30, 60, 90 }) { <option value="@w" selected="@(q.Window == w)">@w days</option> }
+            </select>
+        </div>
+    }
+    <div class="hr-toolbar__end"><a class="btn btn--ghost" href="/hr/reports?report=@q.Report">Reset</a></div>
+</form>
+
+<div id="rp-body" data-ajax-list>
+    <partial name="_Report" model="Model" />
+</div>

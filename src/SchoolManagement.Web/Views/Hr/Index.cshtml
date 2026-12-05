@@ -1,0 +1,58 @@
+@model HrHome
+@*
+    HR landing page (Main sidebar → HR): navigation cards only. Overview, Documents Center, Requests, Work Plans, Reports,
+    Organization and Permissions, each a whole-card link to its own page; only pages the person can open are shown. Every
+    card has the same structure (icon · title and two-line description · arrow) on a grid of equal rows (hr.css .hr-cards).
+*@
+@{
+    ViewData["Title"] = "HR";
+    ViewData["Nav"] = "HR";
+}
+@section Head { <link rel="stylesheet" href="~/css/hr.css" asp-append-version="true" /> }
+
+<div class="page-head">
+    <div class="page-head__text">
+        <ol class="crumbs"><li><a href="/">Dashboard</a></li><li>HR</li></ol>
+        <h1 class="page-title">Human Resources</h1>
+        <p class="page-sub">Choose a section.</p>
+    </div>
+</div>
+
+@if (Model.IsEmpty)
+{
+    <div class="card"><div class="empty"><span class="empty__icon">@Ui.Icon("lock")</span><p class="empty__title">No HR sections yet</p>
+        <p class="empty__text">HR sections open with permissions given by the Super Admin under HR → Permissions.</p></div></div>
+}
+
+@foreach (var g in Model.Groups)
+{
+    <section class="hr-group" aria-labelledby="hr-group-@g.Key">
+        @if (g.Key == "hr")
+        {
+            <h2 class="visually-hidden" id="hr-group-@g.Key">@g.Title</h2>
+        }
+        else
+        {
+            <div class="hr-group__head">
+                <h2 class="hr-group__title" id="hr-group-@g.Key">@g.Title</h2>
+                <p class="hr-group__sub">@g.Description</p>
+            </div>
+        }
+        <ul class="hr-cards">
+            @foreach (var c in g.Cards)
+            {
+                <li>
+                    <a class="hr-card hr-card--@c.Key" href="@c.Href" data-hr-card="@c.Key">
+                        <span class="hr-card__icon" aria-hidden="true">@Ui.Icon(c.Icon)</span>
+                        <span class="hr-card__body">
+                            <span class="hr-card__title">@c.Title</span>
+                            <span class="hr-card__text">@c.Description</span>
+                            @if (c.Meta is not null) { <span class="@HrUi.Badge(c.Tone) hr-card__meta">@c.Meta</span> }
+                        </span>
+                        <span class="hr-card__go" aria-hidden="true">@Ui.Icon("arrow-right", "icon--sm")</span>
+                    </a>
+                </li>
+            }
+        </ul>
+    </section>
+}

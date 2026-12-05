@@ -1,0 +1,68 @@
+@model SchoolManagement.Web.Services.Hr.LineChart
+@*
+    Line chart on a 0–100 % scale. The lines are one SVG stretched to the plot (non-scaling strokes keep them crisp at any
+    width); the points, the day columns and the axis labels are HTML on the same percentages, so text never stretches and
+    each day is a real link (keyboard included). js/hr-overview.js shows a day's figures as a tooltip.
+*@
+@{
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    var n = Model.Points.Count;
+    string F(double v) => v.ToString("0.##", inv);
+    double X(int i) => (i + 0.5) * 1000.0 / n;
+    var every = Math.Max(1, (int)Math.Ceiling(n / 7.0));
+    var dense = n > 31;
+}
+<div class="hr-line @(dense ? "hr-line--dense" : "")" role="figure" aria-label="@Model.Label">
+    <div class="hr-line__frame">
+        <div class="hr-line__y" aria-hidden="true">
+            @foreach (var t in new[] { 100, 75, 50, 25, 0 }) { <span style="bottom:@t%">@t%</span> }
+        </div>
+        <div class="hr-line__plot">
+            <div class="hr-line__grid" aria-hidden="true">@foreach (var t in new[] { 100, 75, 50, 25, 0 }) { <span style="bottom:@t%"></span> }</div>
+            <svg class="hr-line__svg" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                @foreach (var s in Model.Series)
+                {
+                    // A day with no expected staff breaks the line rather than reading as 0 %.
+                    var runs = new List<List<string>>();
+                    var run = new List<string>();
+                    for (var i = 0; i < n; i++)
+                    {
+                        if (s.Values[i] is { } v) run.Add($"{F(X(i))},{F(100 - v)}");
+                        else if (run.Count > 0) { runs.Add(run); run = []; }
+                    }
+                    if (run.Count > 0) runs.Add(run);
+                    foreach (var r in runs.Where(r => r.Count > 1))
+                    {
+                        <polyline class="hr-line__path tone-@s.Tone @(s.Dashed ? "is-dashed" : "")" points="@string.Join(" ", r)" vector-effect="non-scaling-stroke" />
+                    }
+                }
+            </svg>
+            <ol class="hr-line__cols" style="--n:@n">
+                @for (var i = 0; i < n; i++)
+                {
+                    var p = Model.Points[i];
+                    <li>
+                        <a class="hr-line__col" href="@p.Href" data-tip-title="@p.Title" data-tip="@string.Join("\n", p.Tip)" aria-label="@p.Title: @string.Join(", ", p.Tip)">
+                            @foreach (var s in Model.Series)
+                            {
+                                if (s.Values[i] is { } v) { <i class="hr-line__dot tone-@s.Tone" style="bottom:@F(v)%" aria-hidden="true"></i> }
+                            }
+                        </a>
+                    </li>
+                }
+            </ol>
+        </div>
+    </div>
+    <ol class="hr-line__x" style="--n:@n" aria-hidden="true">
+        @for (var i = 0; i < n; i++)
+        {
+            <li>@(i % every == 0 ? Model.Points[i].Axis : "")</li>
+        }
+    </ol>
+    <ul class="hr-series">
+        @foreach (var s in Model.Series)
+        {
+            <li><i class="hr-swatch hr-swatch--line tone-@s.Tone @(s.Dashed ? "is-dashed" : "")" aria-hidden="true"></i>@s.Label <b>@s.Total</b></li>
+        }
+    </ul>
+</div>

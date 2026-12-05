@@ -1,0 +1,24 @@
+@model WorkPlanRow
+@if (Model.Items.Count == 0)
+{
+    <span class="faint">Nothing planned</span>
+}
+else
+{
+    <div class="wp-items">
+        @foreach (var i in Model.Items)
+        {
+            var kind = i.Kind.ToString().ToLowerInvariant();
+            <div class="wp-item">
+                <span class="wp-item__time">@(i.Time.Length > 0 ? i.Time : "All day")</span>
+                <span class="wp-item__title"><span class="wp-kind wp-kind--@kind">@i.Kind</span>@if (i.Href is not null) { <a href="@i.Href" dir="auto">@i.Title</a> } else { <span dir="auto">@i.Title</span> }
+                    @if (i.Detail is not null) { <span class="faint" dir="auto"> · @i.Detail</span> }
+                    @if (i.Status is not null) { <span class="@HrUi.Badge(i.Tone)">@i.Status</span> }</span>
+            </div>
+        }
+    </div>
+}
+@if (Model.Conflicts.Count > 0)
+{
+    <ul class="wp-conflicts">@foreach (var c in Model.Conflicts) { <li dir="auto">@c</li> }</ul>
+}

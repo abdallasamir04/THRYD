@@ -1,0 +1,8 @@
+@model string
+@*
+    The way back from an HR page to the HR landing page (Main sidebar → HR → a card → its page), styled as a button. HR has
+    no submenu: the landing page's cards are its navigation. The model names the current section (kept for the callers).
+*@
+<nav class="hr-back" aria-label="HR">
+    <a class="btn btn--secondary btn--sm hr-back__link" href="/hr">@Ui.Icon("arrow-left", "icon--sm")<span>Back to HR</span></a>
+</nav>

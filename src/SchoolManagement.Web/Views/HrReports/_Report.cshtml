@@ -1,0 +1,121 @@
+@model HrReport
+@{
+    const int MaxRows = 300;
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    var q = Model.Query;
+    var exportQuery = string.Join("&", new (string, string?)[]
+    {
+        ("report", q.Report), ("from", q.UsesDates ? SchoolWeek.Iso(Model.From) : null), ("to", q.UsesDates ? SchoolWeek.Iso(Model.To) : null),
+        ("department", q.Department), ("category", q.Category), ("staff", q.Staff?.ToString()), ("status", q.Status), ("window", q.Window?.ToString()),
+    }.Where(x => !string.IsNullOrEmpty(x.Item2)).Select(x => $"{x.Item1}={Uri.EscapeDataString(x.Item2!)}"));
+    string Cell(object? v, bool percent) => v switch
+    {
+        null => "—",
+        double d when percent => $"{d:0.#}%",
+        double d => d.ToString("0.##", inv),
+        int i => i.ToString("N0", inv),
+        DateOnly date => date.ToString("d MMM yyyy", inv),
+        TimeOnly time => time.ToString("HH:mm", inv),
+        _ => v.ToString() ?? "—",
+    };
+}
+<section class="card" style="margin-bottom:18px">
+    <div class="card__head">
+        <div>
+            <h2 class="card__title">@Ui.Icon("chart")@Model.Title</h2>
+            <p class="card__sub">@Model.Description · <strong>@Model.Scope</strong>@(q.UsesDates ? $" · {Model.From.ToString("d MMM yyyy", inv)} – {Model.To.ToString("d MMM yyyy", inv)}" : "") · generated @HrUi.When(Model.GeneratedAt)</p>
+        </div>
+        @if (Model.CanExport)
+        {
+            <a class="btn btn--secondary" href="/hr/reports/excel?@exportQuery" data-download>@Ui.Icon("download")Download Excel</a>
+        }
+    </div>
+</section>
+
+@if (Model.Unavailable is { } missing)
+{
+    <p class="notice notice--warning" style="margin-bottom:18px">@Ui.Icon("alert-triangle")<span>@missing</span></p>
+}
+
+@if (Model.Tiles.Count > 0)
+{
+    <ul class="hr-tiles" aria-label="Report figures">
+        @foreach (var t in Model.Tiles)
+        {
+            <li><div class="@HrUi.Tile(t.Tone)"><span class="hr-tile__label">@t.Label</span><span class="hr-tile__value">@t.Value</span>@if (t.Note is not null) { <span class="hr-tile__note">@t.Note</span> }</div></li>
+        }
+    </ul>
+}
+
+@if (Model.Charts.Any(c => c.Bars.Count > 0))
+{
+    <div class="rp-charts">
+        @foreach (var chart in Model.Charts.Where(c => c.Bars.Count > 0))
+        {
+            var max = Math.Max(1, chart.Bars.Max(b => b.Value));
+            var total = chart.Total;
+            <section class="card" aria-label="@chart.Title">
+                <div class="card__head"><div><h3 class="card__title">@chart.Title</h3>@if (chart.Note is not null) { <p class="card__sub">@chart.Note</p> }</div></div>
+                <div class="card__body">
+                    @if (total == 0)
+                    {
+                        <p class="faint">No data to show.</p>
+                    }
+                    else
+                    {
+                        <ul class="rp-bars">
+                            @foreach (var b in chart.Bars)
+                            {
+                                <li class="rp-bar">
+                                    <span class="rp-bar__label" title="@b.Label" dir="auto">@if (b.Href is not null) { <a href="@b.Href">@b.Label</a> } else { @b.Label }</span>
+                                    <span class="rp-bar__track" aria-hidden="true"><span class="rp-bar__fill @(b.Value == 0 ? "is-zero" : "")" style="width:@((b.Value * 100.0 / max).ToString("0.#", inv))%"></span></span>
+                                    <span class="rp-bar__value">@b.Value.ToString("N0", inv) <small>@((b.Value * 100.0 / total).ToString("0", inv))%</small></span>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </section>
+        }
+    </div>
+}
+
+@foreach (var table in Model.Tables)
+{
+    <section class="card rp-table" aria-label="@table.Title">
+        <div class="card__head"><div><h3 class="card__title">@table.Title</h3><p class="card__sub">@table.Rows.Count.ToString("N0", inv) @(table.Rows.Count == 1 ? "row" : "rows")</p></div></div>
+        @if (table.Rows.Count == 0)
+        {
+            <div class="empty"><p class="empty__text">@table.Empty</p></div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table table--stack">
+                    <thead><tr>@for (var c = 0; c < table.Columns.Count; c++) { <th scope="col">@table.Columns[c]</th> }</tr></thead>
+                    <tbody>
+                        @foreach (var row in table.Rows.Take(MaxRows))
+                        {
+                            <tr>
+                                @for (var c = 0; c < table.Columns.Count; c++)
+                                {
+                                    var v = c < row.Count ? row[c] : null;
+                                    <td data-label="@table.Columns[c]" class="@(v is int or double ? "num" : "")" dir="auto">@Cell(v, table.IsPercent(c))</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (table.Rows.Count > MaxRows)
+            {
+                <p class="rp-more">Showing the first @MaxRows rows@(Model.CanExport ? "; the Excel download has all of them" : "").</p>
+            }
+        }
+    </section>
+}
+
+@if (Model.Notes.Count > 0)
+{
+    <section class="card"><div class="card__body"><h3 class="pm-area" style="margin-top:0">How these figures are counted</h3><ul class="rp-notes">@foreach (var n in Model.Notes) { <li>@n</li> }</ul></div></section>
+}

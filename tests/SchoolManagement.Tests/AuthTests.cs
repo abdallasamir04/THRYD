@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text.RegularExpressions;
 using ClosedXML.Excel;
 using Microsoft.AspNetCore.DataProtection;
@@ -273,7 +273,7 @@ public class AuthTests(DbFixture fx)
         var (staffId, cred) = await AccountAsync();
         var (otherId, otherName) = await fx.NewTeacherAsync();
         var client = await SignedInAsync(cred.Email, cred.Password);
-        foreach (var page in new[] { "/settings", "/staff", "/staff/accounts", "/ptc", "/students/hub", "/classes", "/timetables", "/timetables/categories", "/import-export", "/duties", "/management/tasks" })
+        foreach (var page in new[] { "/settings", "/staff", "/staff/accounts", "/ptc", "/students/hub", "/classes", "/timetables", "/timetables/categories", "/import-export", "/duties", "/management/tasks", "/hr" })
             Assert.True((await client.GetAsync(page)).StatusCode == HttpStatusCode.Forbidden, page);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/ptc/my")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/me")).StatusCode);
@@ -287,6 +287,33 @@ public class AuthTests(DbFixture fx)
     }
 
     [Fact]
+    public async Task Signed_in_staff_without_hr_permissions_open_only_their_own_documents_and_requests()
+    {
+        var (staffId, cred) = await AccountAsync();
+        var (otherId, _) = await fx.NewTeacherAsync();
+        var client = await SignedInAsync(cred.Email, cred.Password);
+        foreach (var page in new[] { "/hr", "/hr/overview", "/hr/documents", "/hr/documents/categories", "/hr/requests", "/hr/work-plans", "/hr/reports", "/hr/reports/excel", "/hr/permissions", $"/hr/documents/staff/{otherId}", $"/hr/work-plans/staff/{otherId}" })
+            Assert.True((await client.GetAsync(page)).StatusCode == HttpStatusCode.Forbidden, page);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/hr/documents/staff/{staffId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/hr/requests/mine")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/hr/requests/new")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Signed_in_staff_can_read_the_discipline_policy_from_their_sidebar()
+    {
+        var (_, cred) = await AccountAsync();
+        var client = await SignedInAsync(cred.Email, cred.Password);
+        var page = await client.GetAsync("/discipline-policy");
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        var html = await page.Content.ReadAsStringAsync();
+        Assert.Contains("href=\"/discipline-policy\" aria-current=\"page\"", html[..html.IndexOf("</aside>", StringComparison.Ordinal)]);
+        // Anonymous visitors are still sent to sign in.
+        var anonymous = SignInHost.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        Assert.Equal(HttpStatusCode.Redirect, (await anonymous.GetAsync("/discipline-policy")).StatusCode);
+    }
+
+    [Fact]
     public async Task The_super_admin_signs_in_and_opens_everything_without_working_as()
     {
         using var s = Svc();
@@ -297,7 +324,7 @@ public class AuthTests(DbFixture fx)
         Assert.Null(admin.StaffMemberId);                                                         // no restricted employee identity
 
         var client = await SignedInAsync("superadmin@royalkings.com", password);
-        foreach (var page in new[] { "/", "/settings", "/staff", "/staff/accounts", "/ptc", "/students/hub", "/classes", "/timetables", "/timetables/categories", "/duties", "/tasks", "/import-export" })
+        foreach (var page in new[] { "/", "/settings", "/staff", "/staff/accounts", "/ptc", "/students/hub", "/classes", "/timetables", "/timetables/categories", "/duties", "/tasks", "/import-export", "/hr" })
         {
             var r = await client.GetAsync(page);
             Assert.True(r.StatusCode == HttpStatusCode.OK, $"{page}: {r.StatusCode}");

@@ -154,13 +154,22 @@ public sealed class DiskTaskFileStore : ITaskFileStore
     private readonly string _root;
 
     public DiskTaskFileStore(IConfiguration config, IWebHostEnvironment env)
+        : this(RootOf(config["Storage:TaskAttachments"], env, "task-attachments"))
     {
-        var configured = config["Storage:TaskAttachments"];
-        _root = Path.GetFullPath(string.IsNullOrWhiteSpace(configured)
-            ? Path.Combine(env.ContentRootPath, "App_Data", "task-attachments")
-            : Path.IsPathRooted(configured) ? configured : Path.Combine(env.ContentRootPath, configured));
+    }
+
+    /// <summary>A store kept in <paramref name="root"/> (another module's files: same naming and path rules).</summary>
+    public DiskTaskFileStore(string root)
+    {
+        _root = root;
         Directory.CreateDirectory(_root);
     }
+
+    /// <summary>The configured folder (absolute, or relative to the content root), else App_Data/<paramref name="defaultFolder"/>.</summary>
+    public static string RootOf(string? configured, IWebHostEnvironment env, string defaultFolder) =>
+        Path.GetFullPath(string.IsNullOrWhiteSpace(configured)
+            ? Path.Combine(env.ContentRootPath, "App_Data", defaultFolder)
+            : Path.IsPathRooted(configured) ? configured : Path.Combine(env.ContentRootPath, configured));
 
     public async Task SaveAsync(string storedName, Stream content, CancellationToken ct = default)
     {

@@ -10,6 +10,10 @@
         <h1 class="page-title">@Model.Person.FullName</h1>
         <p class="page-sub">Your own profile, tasks, duties, schedule, responsibilities and PTC in THRYD.</p>
     </div>
-    <div class="page-head__actions"><a class="btn btn--secondary" href="/account/password">@Ui.Icon("lock")Change password</a></div>
+    <div class="page-head__actions">
+        @if (Model.Person.StaffId is { } myId) { <a class="btn btn--secondary" href="/hr/documents/staff/@myId">@Ui.Icon("file-text")My documents</a> }
+        <a class="btn btn--secondary" href="/hr/requests/mine">@Ui.Icon("send")My requests</a>
+        <a class="btn btn--secondary" href="/account/password">@Ui.Icon("lock")Change password</a>
+    </div>
 </div>
 <partial name="_PersonSections" model="Model" />

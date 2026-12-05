@@ -1,0 +1,125 @@
+@model HrRequestDetail
+@*
+    One request: what was asked, the decision panel (for someone holding "Decide requests" over the requester, never the
+    requester), the requester's actions (clarify and resubmit, withdraw), comments, and the full history.
+*@
+@inject IHrAccess Access
+@{
+    var r = Model.Row;
+    ViewData["Title"] = $"Request #{r.Id}";
+    ViewData["Nav"] = Model.IsRequester ? "Me" : "HR";
+    var hrList = await Access.HasAsync(HrPermission.RequestsView) || await Access.HasAsync(HrPermission.RequestsReview);
+    var (fulfilText, fulfilHref) = HrRequestRules.Fulfilment(r.Type, r.StaffId);
+}
+@section Head { <link rel="stylesheet" href="~/css/hr.css" asp-append-version="true" /> }
+@section Scripts { <script src="~/js/hr.js" asp-append-version="true"></script> }
+
+<div class="page-head">
+    <div class="page-head__text">
+        <ol class="crumbs">
+            <li><a href="/">Dashboard</a></li>
+            @if (hrList) { <li><a href="/hr">HR</a></li><li><a href="/hr/requests">Requests</a></li> } else { <li><a href="/hr/requests/mine">My requests</a></li> }
+            <li>#@r.Id</li>
+        </ol>
+        <h1 class="page-title" dir="auto">@r.Subject</h1>
+        <p class="page-sub"><span class="@HrUi.Badge(HrRequestRules.StatusTone(r.Status))">@HrRequestRules.StatusName(r.Status)</span> · @HrRequestRules.TypeName(r.Type) · request #@r.Id</p>
+    </div>
+    @if (Model.CanResubmit || Model.CanWithdraw)
+    {
+        <div class="page-head__actions">
+            @if (Model.CanResubmit) { <a class="btn btn--primary" href="/hr/requests/@r.Id/edit" data-modal>@Ui.Icon("pencil")Clarify &amp; resubmit</a> }
+            @if (Model.CanWithdraw)
+            {
+                <form method="post" action="/hr/requests/@r.Id/withdraw" data-confirm="The request will no longer be decided. Its history is kept." data-confirm-title="Withdraw this request?" data-confirm-button="Withdraw">
+                    @Html.AntiForgeryToken()
+                    <button class="btn btn--secondary" type="submit">@Ui.Icon("x-circle")Withdraw</button>
+                </form>
+            }
+        </div>
+    }
+</div>
+
+@if (hrList) { <partial name="~/Views/Hr/_HrNav.cshtml" model="@("requests")" /> }
+
+<div class="hr-detail">
+    <div>
+        <section class="card" aria-labelledby="req-title">
+            <div class="card__head"><h2 class="card__title" id="req-title">@Ui.Icon("file-text")Request</h2></div>
+            <div class="card__body">
+                <dl class="hr-facts">
+                    <dt>Staff member</dt><dd dir="auto"><a href="/staff/@r.StaffId">@r.StaffName</a>@(r.Department is null ? "" : " · " + r.Department)</dd>
+                    <dt>Type</dt><dd>@HrRequestRules.TypeName(r.Type)</dd>
+                    @if (Model.DocumentType is { } dt) { <dt>Document needed</dt><dd>@dt</dd> }
+                    @if (Model.Duty is { } duty) { <dt>Duty</dt><dd>@duty.Label</dd> }
+                    <dt>Submitted</dt><dd>@HrUi.When(r.SubmittedAt)@if (r.LastSubmittedAt != r.SubmittedAt) { <span class="faint"> · resubmitted @HrUi.When(r.LastSubmittedAt)</span> }</dd>
+                    @if (r.DecidedAt is not null) { <dt>Decided</dt><dd>@HrUi.When(r.DecidedAt) by @r.DecidedBy</dd> }
+                    @if (Model.DecisionNote is { } dn) { <dt>Decision note</dt><dd class="hr-text" dir="auto">@dn</dd> }
+                </dl>
+                <h3 class="pm-area">Details</h3>
+                <p class="hr-text" dir="auto">@(Model.Details ?? "No details given.")</p>
+            </div>
+        </section>
+
+        <section class="card" aria-labelledby="hist-title" style="margin-top:20px">
+            <div class="card__head"><div><h2 class="card__title" id="hist-title">@Ui.Icon("activity")History</h2><p class="card__sub">Every step, oldest first. Nothing here is edited or deleted.</p></div></div>
+            <div class="card__body">
+                <ol class="hr-timeline">
+                    @foreach (var e in Model.Events)
+                    {
+                        var tone = e.Action switch { HrRequestAction.Approved => "success", HrRequestAction.Rejected => "danger", HrRequestAction.Returned => "warning", HrRequestAction.Withdrawn or HrRequestAction.Commented => "neutral", _ => "" };
+                        <li>
+                            <span class="hr-timeline__dot hr-timeline__dot--@tone" aria-hidden="true"></span>
+                            <div>
+                                <span class="hr-timeline__what">@HrRequestRules.ActionName(e.Action)</span>
+                                <div class="hr-timeline__meta">@HrUi.When(e.At)@(e.Actor is null ? "" : " · " + e.Actor)</div>
+                                @if (e.Note is { } n) { <p class="hr-timeline__note" dir="auto">@n</p> }
+                            </div>
+                        </li>
+                    }
+                </ol>
+                @if (Model.CanComment)
+                {
+                    <form method="post" action="/hr/requests/@r.Id/comment" class="form-grid" style="margin-top:8px">
+                        @Html.AntiForgeryToken()
+                        <label class="label" for="comment">Add a comment</label>
+                        <textarea class="input textarea" id="comment" name="note" rows="2" maxlength="@HrRequest.NoteMaxLength" dir="auto" required></textarea>
+                        <div><button class="btn btn--secondary btn--sm" type="submit">@Ui.Icon("message-circle", "icon--sm")Comment</button></div>
+                    </form>
+                }
+            </div>
+        </section>
+    </div>
+
+    <aside>
+        @if (Model.CanDecide)
+        {
+            <section class="card" aria-labelledby="decide-title">
+                <div class="card__head"><div><h2 class="card__title" id="decide-title">@Ui.Icon("check-circle")Decision</h2><p class="card__sub">A note is required to reject or return.</p></div></div>
+                <div class="card__body">
+                    <form method="post" action="/hr/requests/@r.Id/decide" class="hr-decide">
+                        @Html.AntiForgeryToken()
+                        <label class="label" for="decision-note">Note to the requester</label>
+                        <textarea class="input textarea" id="decision-note" name="note" rows="4" maxlength="@HrRequest.NoteMaxLength" dir="auto"></textarea>
+                        <div class="hr-decide__buttons">
+                            <button class="btn btn--primary" type="submit" name="decision" value="Approve">@Ui.Icon("check")Approve</button>
+                            <button class="btn btn--secondary" type="submit" name="decision" value="Return">@Ui.Icon("arrow-left")Return for clarification</button>
+                            <button class="btn btn--danger" type="submit" name="decision" value="Reject">@Ui.Icon("x")Reject</button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+        }
+        @if (r.Status == HrRequestStatus.Approved && !Model.IsRequester && Model.CanComment)
+        {
+            <p class="notice notice--success" style="margin-top:@(Model.CanDecide ? "20px" : "0")">@Ui.Icon("info")<span>Approved. The request does not change any record itself: @fulfilText @if (fulfilHref is not null) { <a href="@fulfilHref">Open</a> }</span></p>
+        }
+        <section class="card" aria-labelledby="route-title" style="margin-top:20px">
+            <div class="card__head"><div><h2 class="card__title" id="route-title">@Ui.Icon("users")Who can decide</h2><p class="card__sub">Holders of “Approve or reject requests” whose scope includes @r.StaffName (HR → Permissions). Never the requester.</p></div></div>
+            <div class="card__body">
+                <ul class="rp-notes">
+                    @foreach (var d in Model.Deciders) { <li dir="auto">@d</li> }
+                </ul>
+            </div>
+        </section>
+    </aside>
+</div>

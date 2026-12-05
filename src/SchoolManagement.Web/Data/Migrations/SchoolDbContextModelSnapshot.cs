@@ -3407,6 +3407,188 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.ToTable("FloorTicketEvents", (string)null);
                 });
 
+            modelBuilder.Entity("SchoolManagement.Web.Entities.HrPermissionGrant", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("GrantedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("GranteeKind")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Permission")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RevokedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("RoleType")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Scope")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("StaffMemberId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("StaffPositionId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StaffMemberId");
+
+                    b.HasIndex("StaffPositionId");
+
+                    b.HasIndex("Permission", "RevokedAt");
+
+                    b.ToTable("HrPermissionGrants", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_HrPermissionGrants_Grantee", "([GranteeKind] = 1 AND [StaffMemberId] IS NOT NULL AND [StaffPositionId] IS NULL AND [RoleType] IS NULL) OR ([GranteeKind] = 2 AND [StaffPositionId] IS NOT NULL AND [StaffMemberId] IS NULL AND [RoleType] IS NULL) OR ([GranteeKind] = 3 AND [RoleType] IS NOT NULL AND [StaffMemberId] IS NULL AND [StaffPositionId] IS NULL)");
+
+                            t.HasCheckConstraint("CK_HrPermissionGrants_Scope", "[Scope] BETWEEN 1 AND 3");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.HrRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DecidedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("DecidedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Details")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int?>("DutyAssignmentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("LastSubmittedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("StaffDocumentTypeId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StaffMemberId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DutyAssignmentId");
+
+                    b.HasIndex("StaffDocumentTypeId");
+
+                    b.HasIndex("StaffMemberId", "Status");
+
+                    b.HasIndex("Status", "LastSubmittedAt");
+
+                    b.ToTable("HrRequests", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_HrRequests_Status", "[Status] BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("CK_HrRequests_Type", "[Type] BETWEEN 1 AND 7");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.HrRequestEvent", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Action")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Actor")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ActorStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("FromStatus")
+                        .HasColumnType("int");
+
+                    b.Property<int>("HrRequestId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("ToStatus")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("At");
+
+                    b.HasIndex("HrRequestId", "At");
+
+                    b.ToTable("HrRequestEvents", (string)null);
+                });
+
             modelBuilder.Entity("SchoolManagement.Web.Entities.Incident", b =>
                 {
                     b.Property<int>("Id")
@@ -6147,6 +6329,342 @@ namespace SchoolManagement.Web.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SchoolManagement.Web.Entities.StaffDocument", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DocumentNumber")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<DateOnly?>("ExpiryDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Extension")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateOnly?>("IssueDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("RemoveReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("RemovedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RemovedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ReplacedById")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("StaffDocumentTypeId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StaffMemberId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("StatusAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("StatusBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("StatusNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("StoredName")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UploadedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiryDate")
+                        .HasFilter("[ExpiryDate] IS NOT NULL AND [ReplacedById] IS NULL AND [RemovedAt] IS NULL");
+
+                    b.HasIndex("ReplacedById");
+
+                    b.HasIndex("StaffDocumentTypeId");
+
+                    b.HasIndex("StoredName")
+                        .IsUnique();
+
+                    b.HasIndex("StaffMemberId", "StaffDocumentTypeId");
+
+                    b.ToTable("StaffDocuments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_StaffDocuments_Dates", "[ExpiryDate] IS NULL OR [IssueDate] IS NULL OR [ExpiryDate] >= [IssueDate]");
+
+                            t.HasCheckConstraint("CK_StaffDocuments_Size", "[SizeBytes] > 0");
+
+                            t.HasCheckConstraint("CK_StaffDocuments_Status", "[Status] BETWEEN 1 AND 3");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.StaffDocumentEvent", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Action")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Actor")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ActorStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("StaffDocumentId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("At");
+
+                    b.HasIndex("StaffDocumentId", "At");
+
+                    b.ToTable("StaffDocumentEvents", (string)null);
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.StaffDocumentType", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Audience")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("IsRequired")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("TracksExpiry")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("StaffDocumentTypes", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_StaffDocumentTypes_Approved", "[Id] BETWEEN 1 AND 9");
+
+                            t.HasCheckConstraint("CK_StaffDocumentTypes_Audience", "[Audience] BETWEEN 0 AND 3");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 3,
+                            Audience = 0,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "A recent personal photo of the staff member.",
+                            IsActive = true,
+                            IsRequired = false,
+                            Name = "Avatar",
+                            SortOrder = 10,
+                            TracksExpiry = false,
+                            UpdatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 1,
+                            Audience = 0,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "A copy of the national ID card or passport.",
+                            IsActive = true,
+                            IsRequired = false,
+                            Name = "ID Copy",
+                            SortOrder = 20,
+                            TracksExpiry = true,
+                            UpdatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Audience = 0,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "The signed employment contract and its renewals.",
+                            IsActive = true,
+                            IsRequired = false,
+                            Name = "Contract",
+                            SortOrder = 30,
+                            TracksExpiry = false,
+                            UpdatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Audience = 0,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "University degree or graduation certificate.",
+                            IsActive = true,
+                            IsRequired = false,
+                            Name = "Graduation Certificate",
+                            SortOrder = 40,
+                            TracksExpiry = false,
+                            UpdatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Audience = 0,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "The staff member's birth certificate.",
+                            IsActive = true,
+                            IsRequired = false,
+                            Name = "Birth Certificate",
+                            SortOrder = 50,
+                            TracksExpiry = false,
+                            UpdatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Audience = 0,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Military service status certificate, where applicable.",
+                            IsActive = true,
+                            IsRequired = false,
+                            Name = "Military Certificate",
+                            SortOrder = 60,
+                            TracksExpiry = false,
+                            UpdatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Audience = 0,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "The labor office notice for the staff member.",
+                            IsActive = true,
+                            IsRequired = false,
+                            Name = "Labor Office Notice",
+                            SortOrder = 70,
+                            TracksExpiry = false,
+                            UpdatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 9,
+                            Audience = 0,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "The social insurance print (insurance record).",
+                            IsActive = true,
+                            IsRequired = false,
+                            Name = "Social Insurance Print",
+                            SortOrder = 80,
+                            TracksExpiry = false,
+                            UpdatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Audience = 0,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Criminal record (good conduct) certificate.",
+                            IsActive = true,
+                            IsRequired = false,
+                            Name = "Criminal Record",
+                            SortOrder = 90,
+                            TracksExpiry = true,
+                            UpdatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc)
+                        });
+                });
+
             modelBuilder.Entity("SchoolManagement.Web.Entities.StaffDutyFeedback", b =>
                 {
                     b.Property<int>("Id")
@@ -8356,6 +8874,59 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.Navigation("Ticket");
                 });
 
+            modelBuilder.Entity("SchoolManagement.Web.Entities.HrPermissionGrant", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.StaffMember", "StaffMember")
+                        .WithMany()
+                        .HasForeignKey("StaffMemberId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolManagement.Web.Entities.StaffPosition", "StaffPosition")
+                        .WithMany()
+                        .HasForeignKey("StaffPositionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("StaffMember");
+
+                    b.Navigation("StaffPosition");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.HrRequest", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.DutyAssignment", "DutyAssignment")
+                        .WithMany()
+                        .HasForeignKey("DutyAssignmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolManagement.Web.Entities.StaffDocumentType", "DocumentType")
+                        .WithMany()
+                        .HasForeignKey("StaffDocumentTypeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolManagement.Web.Entities.StaffMember", "StaffMember")
+                        .WithMany()
+                        .HasForeignKey("StaffMemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DocumentType");
+
+                    b.Navigation("DutyAssignment");
+
+                    b.Navigation("StaffMember");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.HrRequestEvent", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.HrRequest", "Request")
+                        .WithMany("Events")
+                        .HasForeignKey("HrRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Request");
+                });
+
             modelBuilder.Entity("SchoolManagement.Web.Entities.Incident", b =>
                 {
                     b.HasOne("SchoolManagement.Web.Entities.StaffMember", "PreparedBy")
@@ -9136,6 +9707,43 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.Navigation("StaffMember");
                 });
 
+            modelBuilder.Entity("SchoolManagement.Web.Entities.StaffDocument", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.StaffDocument", "ReplacedBy")
+                        .WithMany()
+                        .HasForeignKey("ReplacedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolManagement.Web.Entities.StaffDocumentType", "Type")
+                        .WithMany()
+                        .HasForeignKey("StaffDocumentTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.StaffMember", "StaffMember")
+                        .WithMany()
+                        .HasForeignKey("StaffMemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ReplacedBy");
+
+                    b.Navigation("StaffMember");
+
+                    b.Navigation("Type");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.StaffDocumentEvent", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.StaffDocument", "Document")
+                        .WithMany("Events")
+                        .HasForeignKey("StaffDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Document");
+                });
+
             modelBuilder.Entity("SchoolManagement.Web.Entities.StaffDutyFeedback", b =>
                 {
                     b.HasOne("SchoolManagement.Web.Entities.DutyStaffAssignment", "DutyStaffAssignment")
@@ -9591,6 +10199,11 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.Navigation("Events");
                 });
 
+            modelBuilder.Entity("SchoolManagement.Web.Entities.HrRequest", b =>
+                {
+                    b.Navigation("Events");
+                });
+
             modelBuilder.Entity("SchoolManagement.Web.Entities.Incident", b =>
                 {
                     b.Navigation("Actions");
@@ -9691,6 +10304,11 @@ namespace SchoolManagement.Web.Data.Migrations
             modelBuilder.Entity("SchoolManagement.Web.Entities.StaffAttendanceRecord", b =>
                 {
                     b.Navigation("Corrections");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.StaffDocument", b =>
+                {
+                    b.Navigation("Events");
                 });
 
             modelBuilder.Entity("SchoolManagement.Web.Entities.StaffMember", b =>

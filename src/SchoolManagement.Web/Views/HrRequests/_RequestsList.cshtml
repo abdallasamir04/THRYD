@@ -1,0 +1,48 @@
+@model HrRequestList
+@{
+    var q = Model.Query;
+    var c = Model.Counts;
+    string Link(string status) => "/hr/requests?" + string.Join("&", new[] { ("status", status), ("type", q.Type?.ToString()), ("department", q.Department), ("search", q.Search) }
+        .Where(x => !string.IsNullOrEmpty(x.Item2)).Select(x => $"{x.Item1}={Uri.EscapeDataString(x.Item2!)}"));
+    (string Key, string Label, int N, string? Tone)[] tabs =
+    [
+        ("open", "Awaiting decision", c.Open, c.Open > 0 ? "info" : null), ("returned", "Returned", c.Returned, null), ("approved", "Approved", c.Approved, "success"),
+        ("rejected", "Rejected", c.Rejected, null), ("withdrawn", "Withdrawn", c.Withdrawn, null), ("all", "All", c.All, null),
+    ];
+}
+<nav class="hr-tabs" aria-label="Requests by status">
+    @foreach (var t in tabs)
+    {
+        <a class="hr-tabs__tab" href="@Link(t.Key)" data-list-link aria-current="@(q.Status == t.Key ? "page" : null)">@t.Label<span class="hr-tabs__count @(t.Tone is null ? "" : "hr-tabs__count--" + t.Tone)">@t.N</span></a>
+    }
+</nav>
+
+<section class="card" aria-labelledby="req-title">
+    <div class="card__head"><div><h2 class="card__title" id="req-title">@Ui.Icon("list-checks")@(tabs.First(t => t.Key == q.Status).Label)</h2>
+        <p class="card__sub">@(q.Status == "open" ? "Waiting longest first." : "Most recent first.")@(Model.CanReview ? "" : " You can follow these requests; deciding needs the “Approve or reject requests” permission.")</p></div></div>
+    @if (Model.Rows.Count == 0)
+    {
+        <div class="empty"><span class="empty__icon">@Ui.Icon("inbox")</span><p class="empty__title">@(q.Status == "open" ? "Nothing waiting for a decision" : "No requests here")</p><p class="empty__text">Requests appear here when staff submit them from their dashboard or “My requests”.</p></div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table table--stack">
+                <thead><tr><th scope="col">Request</th><th scope="col">Staff member</th><th scope="col">Type</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col" class="col-actions"><span class="visually-hidden">Open</span></th></tr></thead>
+                <tbody>
+                    @foreach (var r in Model.Rows)
+                    {
+                        <tr>
+                            <td data-label="Request"><a href="/hr/requests/@r.Id" dir="auto"><strong>#@r.Id</strong> @r.Subject</a></td>
+                            <td data-label="Staff member"><div class="hr-person"><span class="avatar avatar--sm avatar--@Ui.Tone(r.StaffName)" aria-hidden="true">@Ui.Initials(r.StaffName)</span><div><span dir="auto">@r.StaffName</span><span class="hr-person__meta">@(r.Department ?? "No department")</span></div></div></td>
+                            <td data-label="Type">@HrRequestRules.TypeName(r.Type)</td>
+                            <td data-label="Submitted" class="nowrap">@HrUi.When(r.LastSubmittedAt)@if (r.LastSubmittedAt != r.SubmittedAt) { <div class="hr-person__meta">first @HrUi.When(r.SubmittedAt)</div> }</td>
+                            <td data-label="Status"><span class="@HrUi.Badge(HrRequestRules.StatusTone(r.Status))">@HrRequestRules.StatusName(r.Status)</span>@if (r.DecidedBy is not null) { <div class="hr-person__meta">by @r.DecidedBy</div> }</td>
+                            <td class="col-actions"><a class="btn btn--secondary btn--sm" href="/hr/requests/@r.Id">View</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

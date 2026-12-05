@@ -1,0 +1,163 @@
+@model StaffDocumentsPage
+@*
+    One staff member's documents, organized by category (Documents Center). The owner sees their own; HR sees the staff in
+    its document scope. Uploads by the owner wait for HR to verify them. Replacing or removing a document keeps the earlier
+    file in the history below.
+*@
+@inject IHrAccess Access
+@{
+    ViewData["Title"] = Model.Rights.IsSelf ? "My documents" : $"Documents · {Model.StaffName}";
+    ViewData["Nav"] = Model.Rights.IsSelf ? "Me" : "HR";
+    var r = Model.Rights;
+    var hrList = await Access.HasAsync(HrPermission.DocumentsView) || await Access.HasAsync(HrPermission.DocumentsManage)
+                 || await Access.HasAsync(HrPermission.DocumentsVerify) || await Access.HasAsync(HrPermission.DocumentsRemove);
+}
+@section Head { <link rel="stylesheet" href="~/css/hr.css" asp-append-version="true" /> }
+@section Scripts { <script src="~/js/hr.js" asp-append-version="true"></script> }
+
+<div class="page-head">
+    <div class="page-head__text">
+        <ol class="crumbs">
+            <li><a href="/">Dashboard</a></li>
+            @if (hrList) { <li><a href="/hr">HR</a></li><li><a href="/hr/documents">Documents</a></li> }
+            else if (r.IsSelf) { <li><a href="/me">My dashboard</a></li> }
+            <li>@(r.IsSelf ? "My documents" : Model.StaffName)</li>
+        </ol>
+        <h1 class="page-title" dir="auto">@(r.IsSelf ? "My documents" : Model.StaffName)</h1>
+        <p class="page-sub" dir="auto">
+            @(Model.JobTitle ?? StaffCategories.Name(Model.Category))@(Model.Department is null ? "" : " · " + Model.Department)
+            @if (Model.IsArchived) { <span class="badge badge--neutral">Archived staff record</span> }
+            · <a href="/staff/@Model.StaffId">Staff profile</a>
+        </p>
+    </div>
+</div>
+
+@if (hrList) { <partial name="~/Views/Hr/_HrNav.cshtml" model="@("documents")" /> }
+
+@if (r.IsSelf && !r.Manage)
+{
+    <p class="notice">@Ui.Icon("info")<span>These are your employee documents. Documents you upload wait for HR to verify them; you can replace a document until it is verified.</span></p>
+}
+
+<ul class="hr-tiles" aria-label="Document totals">
+    <li><div class="hr-tile"><span class="hr-tile__label">Current documents</span><span class="hr-tile__value">@Model.CurrentCount</span><span class="hr-tile__note">@Model.Slots.Count(s => s.Current.Count > 0) of @Model.Slots.Count categories</span></div></li>
+    <li><div class="@HrUi.Tile(Model.MissingCount > 0 ? "danger" : null)"><span class="hr-tile__label">Missing required</span><span class="hr-tile__value">@(Model.Slots.Any(s => s.Type.IsRequired) ? Model.MissingCount.ToString() : "—")</span><span class="hr-tile__note">@(Model.Slots.Any(s => s.Type.IsRequired) ? "Required categories without a document" : "No category is marked required")</span></div></li>
+    <li><div class="@HrUi.Tile(Model.PendingCount > 0 ? "warning" : null)"><span class="hr-tile__label">Awaiting verification</span><span class="hr-tile__value">@Model.PendingCount</span></div></li>
+    <li><div class="@HrUi.Tile(Model.ExpiredCount > 0 ? "danger" : Model.ExpiringCount > 0 ? "warning" : null)"><span class="hr-tile__label">Expired / expiring</span><span class="hr-tile__value">@Model.ExpiredCount / @Model.ExpiringCount</span><span class="hr-tile__note">Expiring = within @StaffDocumentRules.ExpiringWithinDays days</span></div></li>
+</ul>
+
+<section class="card" aria-labelledby="slots-title">
+    <div class="card__head"><div><h2 class="card__title" id="slots-title">@Ui.Icon("file-text")Documents by category</h2><p class="card__sub">Categories that apply to @(r.IsSelf ? "you" : "this staff member"), and any other category with a document.</p></div></div>
+    <div class="card__body">
+        <div class="doc-slots">
+            @foreach (var slot in Model.Slots)
+            {
+                <article class="doc-slot @(slot.Missing ? "is-missing" : "")" aria-labelledby="slot-@slot.Type.Id">
+                    <div class="doc-slot__head">
+                        <div>
+                            <h3 class="doc-slot__title" id="slot-@slot.Type.Id">@slot.Type.Name</h3>
+                            @if (slot.Type.Description is { } d) { <p class="doc-slot__desc">@d</p> }
+                        </div>
+                        <div class="hr-counts">
+                            @if (slot.Type.IsRequired) { <span class="badge @(slot.Missing ? "badge--error" : "badge--primary")">@(slot.Missing ? "Required · missing" : "Required")</span> }
+                            @if (!slot.Type.IsActive) { <span class="badge badge--neutral">Category retired</span> }
+                        </div>
+                    </div>
+                    @if (slot.Current.Count == 0)
+                    {
+                        <p class="doc-slot__empty">No document yet.</p>
+                    }
+                    @foreach (var doc in slot.Current)
+                    {
+                        <div class="doc-file">
+                            <span class="doc-file__icon">@Ui.Icon(doc.Icon)</span>
+                            <a class="doc-file__name" href="/hr/documents/@doc.Id/file" target="@(doc.OpensInBrowser ? "_blank" : null)" rel="noopener" dir="auto">@doc.DisplayTitle</a>
+                            <span class="doc-file__meta" dir="auto">@doc.FileName · @doc.Kind · @doc.Size · uploaded @HrUi.When(doc.UploadedAt)@(doc.UploadedBy is null ? "" : " by " + doc.UploadedBy)</span>
+                            <div class="doc-file__badges">
+                                <span class="@HrUi.Badge(StaffDocumentRules.StatusTone(doc.Status))" title="@(doc.StatusBy is null ? null : $"{doc.StatusBy}, {HrUi.When(doc.StatusAt)}")">@StaffDocumentRules.StatusName(doc.Status)</span>
+                                @if (doc.Number is { } n) { <span class="badge badge--neutral">No. @n</span> }
+                                @if (doc.IssueDate is { } issued) { <span class="badge badge--neutral">Issued @HrUi.Date(issued)</span> }
+                                @switch (doc.Expiry)
+                                {
+                                    case DocumentExpiry.Expired: <span class="badge badge--error">Expired @HrUi.Date(doc.ExpiryDate)</span> break;
+                                    case DocumentExpiry.Expiring: <span class="badge badge--warning">Expires @HrUi.Date(doc.ExpiryDate) (@(doc.ExpiryDate!.Value.DayNumber - Model.Today.DayNumber) days)</span> break;
+                                    case DocumentExpiry.Valid: <span class="badge badge--neutral">Expires @HrUi.Date(doc.ExpiryDate)</span> break;
+                                }
+                            </div>
+                            @if (doc.Status == StaffDocumentStatus.Rejected && doc.StatusNote is { } why) { <p class="doc-file__note" dir="auto">Rejected: @why</p> }
+                            @if (doc.Notes is { } notes) { <p class="doc-file__meta" style="grid-column:2" dir="auto">@notes</p> }
+                            <div class="doc-file__actions">
+                                <a class="btn btn--ghost btn--sm" href="/hr/documents/@doc.Id/file?download=true">@Ui.Icon("download", "icon--sm")Download</a>
+                                @if (r.CanReplace(doc))
+                                {
+                                    <a class="btn btn--ghost btn--sm" href="/hr/documents/@doc.Id/replace" data-modal>@Ui.Icon("upload", "icon--sm")Replace</a>
+                                    <a class="btn btn--ghost btn--sm" href="/hr/documents/@doc.Id/edit" data-modal>@Ui.Icon("pencil", "icon--sm")Details</a>
+                                }
+                                @if (r.Verify) { <a class="btn btn--ghost btn--sm" href="/hr/documents/@doc.Id/review" data-modal>@Ui.Icon("file-check", "icon--sm")Verify / reject</a> }
+                                @if (r.Remove) { <a class="btn btn--ghost btn--sm" href="/hr/documents/@doc.Id/remove" data-modal>@Ui.Icon("trash", "icon--sm")Remove</a> }
+                            </div>
+                        </div>
+                    }
+                    @if (r.Upload && slot.Type.IsActive)
+                    {
+                        <div class="doc-slot__foot"><a class="btn btn--secondary btn--sm" href="/hr/documents/staff/@Model.StaffId/upload?type=@slot.Type.Id" data-modal>@Ui.Icon(slot.Current.Count == 0 ? "upload" : "plus", "icon--sm")<span>@(slot.Current.Count == 0 ? "Upload" : "Add another")<span class="visually-hidden"> · @slot.Type.Name</span></span></a></div>
+                    }
+                </article>
+            }
+        </div>
+    </div>
+</section>
+
+<div class="grid-2" style="margin-top:20px">
+    <section class="card" aria-labelledby="hist-title">
+        <div class="card__head"><div><h2 class="card__title" id="hist-title">@Ui.Icon("layers")Earlier files</h2><p class="card__sub">Replaced and removed documents, kept as the record.</p></div></div>
+        @if (Model.History.Count == 0)
+        {
+            <div class="empty"><p class="empty__text">No replaced or removed documents.</p></div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table table--stack">
+                    <thead><tr><th scope="col">Document</th><th scope="col">Uploaded</th><th scope="col">What happened</th></tr></thead>
+                    <tbody>
+                        @foreach (var h in Model.History)
+                        {
+                            <tr>
+                                <td data-label="Document"><a href="/hr/documents/@h.Id/file?download=true" dir="auto">@h.DisplayTitle</a><div class="hr-person__meta">@h.TypeName · @h.FileName</div></td>
+                                <td data-label="Uploaded" class="nowrap">@HrUi.When(h.UploadedAt)</td>
+                                <td data-label="What happened">@(h.RemovedAt is not null ? $"Removed {HrUi.When(h.RemovedAt)} by {h.RemovedBy}: {h.RemoveReason}" : "Replaced by a newer file")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+    <section class="card" aria-labelledby="events-title">
+        <div class="card__head"><div><h2 class="card__title" id="events-title">@Ui.Icon("activity")Document history</h2><p class="card__sub">Uploads, verifications and changes, newest first.</p></div></div>
+        <div class="card__body">
+            @if (Model.Events.Count == 0)
+            {
+                <p class="faint">Nothing yet.</p>
+            }
+            else
+            {
+                <ol class="hr-timeline">
+                    @foreach (var e in Model.Events)
+                    {
+                        var tone = e.Action switch { StaffDocumentAction.Verified => "success", StaffDocumentAction.Rejected or StaffDocumentAction.Removed => "danger", StaffDocumentAction.Replaced => "neutral", _ => "" };
+                        <li>
+                            <span class="hr-timeline__dot hr-timeline__dot--@tone" aria-hidden="true"></span>
+                            <div>
+                                <span class="hr-timeline__what">@StaffDocumentRules.ActionName(e.Action)</span> · <span dir="auto">@e.DocumentTitle</span>
+                                <div class="hr-timeline__meta">@HrUi.When(e.At)@(e.Actor is null ? "" : " · " + e.Actor)</div>
+                                @if (e.Note is { } n) { <p class="hr-timeline__note" dir="auto">@n</p> }
+                            </div>
+                        </li>
+                    }
+                </ol>
+            }
+        </div>
+    </section>
+</div>

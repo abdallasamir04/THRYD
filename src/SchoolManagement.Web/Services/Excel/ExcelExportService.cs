@@ -56,6 +56,9 @@ public interface IExcelExportService
     /// <summary>Floor Audit → Student Access → Excel: the filtered movements with their summary.</summary>
     byte[] StudentMovements(IReadOnlyList<SchoolManagement.Web.ViewModels.MovementRow> rows, SchoolManagement.Web.ViewModels.MovementCounts counts,
         string filterSummary, string schoolName);
+
+    /// <summary>HR → Reports → Download Excel: the report's summary and each of its tables.</summary>
+    byte[] HrReport(Hr.HrReport report, string schoolName);
 }
 
 /// <summary>Builds every downloadable workbook. Contact numbers are always written as text.</summary>

@@ -1,0 +1,101 @@
+@model StaffDocumentIndex
+@*
+    Documents Center body (the part the filters reload): the nine category folders, the status summary and the staff list.
+    A folder opens its own category page (/hr/documents/category/{id}); a staff row opens that person's documents.
+*@
+@{
+    var t = Model.Totals;
+    var q = Model.Query;
+    string Filters(params (string Key, string? Value)[] extra) => string.Join("&", new[] { ("search", q.Search), ("department", q.Department), ("category", q.Category) }
+        .Concat(extra).Where(x => !string.IsNullOrEmpty(x.Item2)).Select(x => $"{x.Item1}={Uri.EscapeDataString(x.Item2!)}"));
+    string Link(string? state) => "/hr/documents?" + Filters(("state", state));
+    string Folder(int id) => $"/hr/documents/category/{id}" + (Filters() is { Length: > 0 } f ? "?" + f : "");
+}
+<div class="doc-center">
+    <section aria-labelledby="doc-folders-title">
+        <div class="doc-center__head">
+            <h2 class="doc-center__title" id="doc-folders-title">Employee profile documents</h2>
+            <span class="faint">@(Model.WholeSchool ? "Whole school" : "Staff in your scope") · @Ui.Plural(t.Staff, "staff member", "staff")</span>
+        </div>
+        <ul class="doc-folders">
+            @foreach (var f in Model.Folders)
+            {
+                <li>
+                    <a class="doc-folder" href="@Folder(f.Id)" data-doc-folder="@f.Id" title="@f.Description">
+                        <span class="doc-folder__icon" aria-hidden="true">@Ui.Icon("folder")</span>
+                        <span class="doc-folder__text">
+                            <span class="doc-folder__name" dir="auto">@f.Name</span>
+                            <span class="doc-folder__meta">@f.Staff of @t.Staff staff · @Ui.Plural(f.Documents, "file", "files")</span>
+                            @if (f.IsRequired || f.Pending > 0 || f.Expired > 0)
+                            {
+                                <span class="doc-folder__flags">
+                                    @if (f.IsRequired) { <span class="badge badge--primary">Required</span> }
+                                    @if (f.Pending > 0) { <span class="badge badge--warning">@f.Pending awaiting</span> }
+                                    @if (f.Expired > 0) { <span class="badge badge--error">@f.Expired expired</span> }
+                                </span>
+                            }
+                        </span>
+                        <span class="doc-folder__go" aria-hidden="true">@Ui.Icon("chevron-right", "icon--sm")</span>
+                    </a>
+                </li>
+            }
+        </ul>
+    </section>
+
+    <aside class="card doc-status" aria-labelledby="doc-status-title">
+        <div class="card__head"><h2 class="card__title" id="doc-status-title">@Ui.Icon("check-circle")Status</h2></div>
+        <ul class="doc-status__list">
+            <li><a href="@Link(null)" data-list-link aria-current="@(q.State is null ? "true" : null)"><span>Staff in view</span><strong>@t.Staff</strong></a></li>
+            <li><div><span><span>Current documents</span><small>@t.Verified verified</small></span><strong>@t.Documents</strong></div></li>
+            <li><a href="@Link("pending")" data-list-link aria-current="@(q.State == "pending" ? "true" : null)"><span>Awaiting verification</span><strong class="@(t.Pending > 0 ? "is-warning" : "")">@t.Pending</strong></a></li>
+            <li><a href="@Link("missing")" data-list-link aria-current="@(q.State == "missing" ? "true" : null)"><span><span>Missing required</span>@if (Model.RequiredTypes == 0) { <small>No category is required yet</small> }</span><strong class="@(t.StaffMissing > 0 ? "is-danger" : "")">@(Model.RequiredTypes == 0 ? "—" : t.StaffMissing.ToString())</strong></a></li>
+            <li><a href="@Link("expired")" data-list-link aria-current="@(q.State == "expired" ? "true" : null)"><span>Expired</span><strong class="@(t.Expired > 0 ? "is-danger" : "")">@t.Expired</strong></a></li>
+            <li><a href="@Link("expiring")" data-list-link aria-current="@(q.State == "expiring" ? "true" : null)"><span><span>Expiring</span><small>within @StaffDocumentRules.ExpiringWithinDays days</small></span><strong class="@(t.Expiring > 0 ? "is-warning" : "")">@t.Expiring</strong></a></li>
+            <li><a href="@Link("none")" data-list-link aria-current="@(q.State == "none" ? "true" : null)"><span>No documents yet</span><strong>@t.StaffWithout</strong></a></li>
+        </ul>
+    </aside>
+</div>
+
+<section class="card" aria-labelledby="doc-list-title">
+    <div class="card__head">
+        <div>
+            <h2 class="card__title" id="doc-list-title">@Ui.Icon("users")Staff documents</h2>
+            <p class="card__sub">@Model.Rows.Count of @t.Staff staff@(Model.WholeSchool ? "" : " in your scope") · open a person to upload, verify or replace.</p>
+        </div>
+    </div>
+    @if (Model.Rows.Count == 0)
+    {
+        <div class="empty"><span class="empty__icon">@Ui.Icon("file-text")</span><p class="empty__title">No staff match</p><p class="empty__text">Change the filters to see more staff.</p></div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table table--stack">
+                <thead><tr><th scope="col">Staff member</th><th scope="col">Department</th><th scope="col">Documents</th><th scope="col">Status</th><th scope="col">Last upload</th><th scope="col" class="col-actions"><span class="visually-hidden">Open</span></th></tr></thead>
+                <tbody>
+                    @foreach (var r in Model.Rows)
+                    {
+                        <tr>
+                            <td data-label="Staff member"><div class="hr-person"><span class="avatar avatar--sm avatar--@Ui.Tone(r.Name)" aria-hidden="true">@Ui.Initials(r.Name)</span><div><a href="/hr/documents/staff/@r.StaffId" dir="auto">@r.Name</a><span class="hr-person__meta" dir="auto">@(r.JobTitle ?? StaffCategories.Name(r.Category))</span></div></div></td>
+                            <td data-label="Department">@(r.Department ?? "—")</td>
+                            <td data-label="Documents" class="num">@r.Current</td>
+                            <td data-label="Status">
+                                <div class="hr-counts">
+                                    @if (r.Current == 0 && r.Missing == 0) { <span class="badge badge--neutral">No documents</span> }
+                                    @if (r.Verified > 0) { <span class="badge badge--success">@r.Verified verified</span> }
+                                    @if (r.Pending > 0) { <span class="badge badge--warning">@r.Pending awaiting</span> }
+                                    @if (r.Rejected > 0) { <span class="badge badge--error">@r.Rejected rejected</span> }
+                                    @if (r.Missing > 0) { <span class="badge badge--error">@r.Missing required missing</span> }
+                                    @if (r.Expired > 0) { <span class="badge badge--error">@r.Expired expired</span> }
+                                    @if (r.Expiring > 0) { <span class="badge badge--warning">@r.Expiring expiring</span> }
+                                </div>
+                            </td>
+                            <td data-label="Last upload" class="nowrap">@HrUi.When(r.LastUpload)</td>
+                            <td class="col-actions"><a class="btn btn--ghost btn--sm" href="/hr/documents/staff/@r.StaffId"><span>View</span>@Ui.Icon("chevron-right", "icon--sm")</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

@@ -1,0 +1,35 @@
+@model SchoolManagement.Web.Controllers.DocumentUploadModel
+@{
+    var modal = Context.Request.IsAjax();
+    if (modal) { Layout = null; } else { ViewData["Title"] = "Document details"; ViewData["Nav"] = "HR"; }
+    var d = Model.Document!;
+    var f = Model.Form;
+    var tracks = Model.Page.Slots.FirstOrDefault(s => s.Type.Id == d.TypeId)?.Type.TracksExpiry == true;
+}
+<div class="@(modal ? "modal__content" : "card form-page")">
+    <form action="/hr/documents/@d.Id/edit" method="post" data-ajax-form="@(modal ? "" : null)" data-loading autocomplete="off" style="display:contents">
+        @Html.AntiForgeryToken()
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon("pencil", "icon--lg")</span>
+            <div><h2 class="modal__title">Document details</h2><p class="modal__sub" dir="auto">@Model.Page.StaffName · @d.TypeName · @d.FileName</p></div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body form-grid">
+            <div asp-validation-summary="All" class="validation-summary-errors"></div>
+            <div class="form-grid form-grid--2">
+                <div class="field"><label class="label" for="Title">Title</label><input class="input" id="Title" name="Title" value="@f.Title" maxlength="@StaffDocument.TitleMaxLength" dir="auto" /></div>
+                <div class="field"><label class="label" for="DocumentNumber">Document number</label><input class="input" id="DocumentNumber" name="DocumentNumber" value="@f.DocumentNumber" maxlength="@StaffDocument.NumberMaxLength" dir="auto" /></div>
+                <div class="field"><label class="label" for="IssueDate">Issue date</label><input class="input" type="date" id="IssueDate" name="IssueDate" value="@(f.IssueDate is { } i ? SchoolWeek.Iso(i) : "")" max="@SchoolWeek.Iso(Model.Page.Today)" /></div>
+                @if (tracks)
+                {
+                    <div class="field"><label class="label" for="ExpiryDate">Expiry date</label><input class="input" type="date" id="ExpiryDate" name="ExpiryDate" value="@(f.ExpiryDate is { } e ? SchoolWeek.Iso(e) : "")" /></div>
+                }
+            </div>
+            <div class="field"><label class="label" for="Notes">Notes</label><textarea class="input textarea" id="Notes" name="Notes" rows="2" maxlength="@StaffDocument.NotesMaxLength" dir="auto">@f.Notes</textarea></div>
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Cancel</button> }
+            <button class="btn btn--primary" type="submit">@Ui.Icon("check")Save details</button>
+        </div>
+    </form>
+</div>

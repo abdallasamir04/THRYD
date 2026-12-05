@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
@@ -39,6 +39,8 @@ public sealed class DbFixture : IAsyncLifetime
         Environment.SetEnvironmentVariable("StaffAttendance__AutoFinalize", "false");
         // Task attachments of the test run go to a temporary folder, never the development App_Data.
         Environment.SetEnvironmentVariable("Storage__TaskAttachments", AttachmentRoot);
+        // Staff document files (HR → Documents) likewise.
+        Environment.SetEnvironmentVariable("Storage__StaffDocuments", Path.Combine(Path.GetTempPath(), "thryd-tests", "staff-documents"));
         await using (var db = NewContext()) await db.Database.EnsureDeletedAsync();
         Factory = new WebApplicationFactory<Program>();
         _ = Factory.Server; // starts the app: applies both migrations to the empty test database

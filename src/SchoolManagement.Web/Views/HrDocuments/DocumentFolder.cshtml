@@ -1,0 +1,77 @@
+@model StaffDocumentCategoryPage
+@*
+    HR → Documents Center → one category (e.g. ID Copy): every staff member in the person's document scope with their
+    document of this category — the file, its status, expiry and last change — and the actions the person may take
+    (upload, verify, replace). A name opens that staff member's documents (all categories, details and history). The
+    filters reload only #cat-list (app.js data-list-filter); uploads and reviews open in a modal and reload the list.
+*@
+@{
+    var f = Model.Folder;
+    var q = Model.Query;
+    ViewData["Title"] = f.Name;
+    ViewData["Nav"] = "HR";
+}
+@section Head { <link rel="stylesheet" href="~/css/hr.css" asp-append-version="true" /> }
+@section Scripts { <script src="~/js/hr.js" asp-append-version="true"></script> }
+
+<div class="page-head">
+    <div class="page-head__text">
+        <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/hr">HR</a></li><li><a href="/hr/documents">Documents</a></li><li dir="auto">@f.Name</li></ol>
+        <h1 class="page-title" dir="auto">@f.Name</h1>
+        <p class="page-sub" dir="auto">@(f.Description ?? "Employee documents of this category.")@(f.TracksExpiry ? " Documents carry an expiry date." : "")</p>
+    </div>
+</div>
+
+<nav class="hr-back" aria-label="Documents Center">
+    <a class="btn btn--secondary btn--sm hr-back__link" href="/hr/documents">@Ui.Icon("arrow-left", "icon--sm")<span>Documents Center</span></a>
+</nav>
+
+<form class="card hr-toolbar" method="get" action="/hr/documents/category/@f.Id" data-list-filter="#cat-list" role="search" aria-label="Filter staff">
+    <div class="field field--wide">
+        <label class="label" for="cat-search">Staff member</label>
+        <input class="input" type="search" id="cat-search" name="search" value="@q.Search" placeholder="Name or job title…" dir="auto" />
+    </div>
+    <div class="field">
+        <label class="label" for="cat-dept">Department</label>
+        <select class="select" id="cat-dept" name="department">
+            <option value="">All departments</option>
+            @foreach (var (id, name) in Model.Departments)
+            {
+                <option value="@id" selected="@(q.Department == id.ToString())">@name</option>
+            }
+            <option value="none" selected="@(q.Department == "none")">No department</option>
+        </select>
+    </div>
+    <div class="field">
+        <label class="label" for="cat-staff">Staff category</label>
+        <select class="select" id="cat-staff" name="category">
+            <option value="">All staff</option>
+            @foreach (var c in StaffCategories.All)
+            {
+                <option value="@StaffCategories.Slug(c)" selected="@(q.Category == StaffCategories.Slug(c))">@StaffCategories.Name(c)</option>
+            }
+        </select>
+    </div>
+    <div class="field">
+        <label class="label" for="cat-state">Status</label>
+        <select class="select" id="cat-state" name="state">
+            <option value="">Everyone</option>
+            <option value="uploaded" selected="@(q.State == "uploaded")">Uploaded</option>
+            <option value="none" selected="@(q.State == "none")">Not uploaded</option>
+            <option value="pending" selected="@(q.State == "pending")">Awaiting verification</option>
+            <option value="verified" selected="@(q.State == "verified")">Verified</option>
+            <option value="rejected" selected="@(q.State == "rejected")">Rejected</option>
+            @if (f.TracksExpiry)
+            {
+                <option value="expiring" selected="@(q.State == "expiring")">Expiring within @StaffDocumentRules.ExpiringWithinDays days</option>
+                <option value="expired" selected="@(q.State == "expired")">Expired</option>
+            }
+            @if (f.IsRequired) { <option value="missing" selected="@(q.State == "missing")">Missing (required)</option> }
+        </select>
+    </div>
+    <div class="hr-toolbar__end"><a class="btn btn--ghost" href="/hr/documents/category/@f.Id">Reset</a></div>
+</form>
+
+<div id="cat-list" data-ajax-list>
+    <partial name="_CategoryList" model="Model" />
+</div>

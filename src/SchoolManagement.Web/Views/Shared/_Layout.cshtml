@@ -41,6 +41,10 @@
         {
             ("Staff", "/staff", "Staff", "users", counts.Teachers + counts.Management),
             ("Students", "/students/hub", "Students", "graduation-cap", counts.Students),
+            // HR: one entry, no submenu. Its landing page's section cards lead to every HR page.
+            ("HR", "/hr", "HR", "briefcase", null),
+            // Discipline Policy: the Ministry's discipline regulation in English (read-only reference).
+            ("DisciplinePolicy", "/discipline-policy", "Discipline Policy", "scale", null),
         }),
         ("Academics", new (string, string?, string, string, int?)[]
         {
@@ -77,11 +81,16 @@
     {
         // A signed-in staff member: their own pages, plus the modules they hold a specific grant for.
         var mine = new List<(string, string?, string, string, int?)> { ("Me", "/me", "My dashboard", "dashboard", null) };
+        // HR self-service: the person's own documents and requests (always theirs, no grant needed).
+        if (CurrentUser.StaffId is { } myId) { mine.Add(("MyDocuments", $"/hr/documents/staff/{myId}", "My documents", "file-text", null)); mine.Add(("MyRequests", "/hr/requests/mine", "My requests", "send", null)); }
         if (myPtc) mine.Add(("MyPtc", "/ptc/my", "My PTC interviews", "clock", null));
+        // The discipline regulation applies to every member of staff: a read-only reference, no school records.
+        mine.Add(("DisciplinePolicy", "/discipline-policy", "Discipline Policy", "scale", null));
         var modules = new List<(string, string?, string, string, int?)>();
         if (access!.FloorTeam) modules.Add(("FloorAudit", "/floor-management", "Floor Management", "school", null));
         if (access.DutyAudit) modules.Add(("DutyAudit", "/duties", "Duties", "shield-check", null));
         if (access.OrgStructure) modules.Add(("Management", "/management", "Management", "briefcase", null));
+        if (access.Hr) modules.Add(("HR", "/hr", "HR", "briefcase", null));
         if (access.StudentRecords) { modules.Add(("Students", "/students/hub", "Students", "graduation-cap", null)); modules.Add(("Classes", "/classes", "Classes", "door", null)); }
         groups = modules.Count == 0
             ? [("You", mine.ToArray())]
@@ -263,9 +272,13 @@
                 @RenderBody()
             </main>
 
-            <footer class="footer">
-                @profile.SchoolName · School Management · © @SchoolTime.Now.Year
-            </footer>
+            @* A page may set ViewData["HideFooter"] = true to end with its own content (the Discipline Policy document does). *@
+            @if (ViewData["HideFooter"] is not true)
+            {
+                <footer class="footer">
+                    @profile.SchoolName · School Management · © @SchoolTime.Now.Year
+                </footer>
+            }
         </div>
     </div>
 

@@ -1,0 +1,28 @@
+@model SchoolManagement.Web.Controllers.DocumentUploadModel
+@{
+    var modal = Context.Request.IsAjax();
+    if (modal) { Layout = null; } else { ViewData["Title"] = "Remove document"; ViewData["Nav"] = "HR"; }
+    var d = Model.Document!;
+}
+<div class="@(modal ? "modal__content" : "card form-page")">
+    <form action="/hr/documents/@d.Id/remove" method="post" data-ajax-form="@(modal ? "" : null)" data-loading autocomplete="off" style="display:contents">
+        @Html.AntiForgeryToken()
+        <div class="modal__head">
+            <span class="modal__icon modal__icon--danger">@Ui.Icon("trash", "icon--lg")</span>
+            <div><h2 class="modal__title">Remove document</h2><p class="modal__sub" dir="auto">@Model.Page.StaffName · @d.DisplayTitle</p></div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body form-grid">
+            <div asp-validation-summary="All" class="validation-summary-errors"></div>
+            <p>The document leaves the current documents. The file and its history are kept under “Earlier files”; nothing is deleted.</p>
+            <div class="field">
+                <label class="label" for="reason">Reason <span class="req" aria-hidden="true">*</span></label>
+                <textarea class="input textarea" id="reason" name="reason" rows="2" required maxlength="@StaffDocument.NotesMaxLength" dir="auto" placeholder="e.g. uploaded to the wrong staff member">@(ViewData["Reason"] as string)</textarea>
+            </div>
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Cancel</button> }
+            <button class="btn btn--danger" type="submit">@Ui.Icon("trash")Remove</button>
+        </div>
+    </form>
+</div>

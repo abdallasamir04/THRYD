@@ -1,0 +1,124 @@
+@model StaffDocumentCategoryPage
+@*
+    One category's staff table (the part the filters reload): a summary that filters the table, then one row per staff
+    member with their newest current document of the category. Rights come per row from the person's HR document
+    permissions (StaffDocumentRights): upload, verify (never one's own), replace.
+*@
+@{
+    var f = Model.Folder;
+    var q = Model.Query;
+    string Link(string? state) => $"/hr/documents/category/{f.Id}?" + string.Join("&", new[] { ("search", q.Search), ("department", q.Department), ("category", q.Category), ("state", state) }
+        .Where(x => !string.IsNullOrEmpty(x.Item2)).Select(x => $"{x.Item1}={Uri.EscapeDataString(x.Item2!)}"));
+    string? Current(string? state) => q.State == state ? "true" : null;
+}
+<ul class="doc-sum" aria-label="@f.Name summary">
+    <li><a class="doc-sum__item" href="@Link(null)" data-list-link aria-current="@Current(null)"><span class="doc-sum__label">Staff in view</span><span class="doc-sum__value">@Model.StaffInView</span></a></li>
+    <li><a class="doc-sum__item" href="@Link("uploaded")" data-list-link aria-current="@Current("uploaded")"><span class="doc-sum__label">Uploaded</span><span class="doc-sum__value">@Model.WithDocument</span><span class="doc-sum__note">@(Model.StaffInView - Model.WithDocument) without</span></a></li>
+    <li><a class="doc-sum__item @(Model.Pending > 0 ? "is-warning" : "")" href="@Link("pending")" data-list-link aria-current="@Current("pending")"><span class="doc-sum__label">Awaiting verification</span><span class="doc-sum__value">@Model.Pending</span></a></li>
+    <li><a class="doc-sum__item" href="@Link("verified")" data-list-link aria-current="@Current("verified")"><span class="doc-sum__label">Verified</span><span class="doc-sum__value">@Model.Verified</span>@if (Model.Rejected > 0) { <span class="doc-sum__note">@Model.Rejected rejected</span> }</a></li>
+    @if (f.TracksExpiry)
+    {
+        <li><a class="doc-sum__item @(Model.Expired > 0 ? "is-danger" : Model.Expiring > 0 ? "is-warning" : "")" href="@Link(Model.Expired > 0 || Model.Expiring == 0 ? "expired" : "expiring")" data-list-link aria-current="@(q.State is "expired" or "expiring" ? "true" : null)"><span class="doc-sum__label">Expired / expiring</span><span class="doc-sum__value">@Model.Expired / @Model.Expiring</span><span class="doc-sum__note">within @StaffDocumentRules.ExpiringWithinDays days</span></a></li>
+    }
+    else if (f.IsRequired)
+    {
+        <li><a class="doc-sum__item @(Model.Missing > 0 ? "is-danger" : "")" href="@Link("missing")" data-list-link aria-current="@Current("missing")"><span class="doc-sum__label">Missing (required)</span><span class="doc-sum__value">@Model.Missing</span></a></li>
+    }
+</ul>
+
+<section class="card" aria-labelledby="cat-list-title">
+    <div class="card__head">
+        <div>
+            <h2 class="card__title" id="cat-list-title">@Ui.Icon("users")Staff</h2>
+            <p class="card__sub">@Model.Rows.Count of @Model.StaffInView staff@(Model.WholeSchool ? "" : " in your scope") · a name opens all of that person's documents and their history.</p>
+        </div>
+    </div>
+    @if (Model.Rows.Count == 0)
+    {
+        <div class="empty"><span class="empty__icon">@Ui.Icon("folder")</span><p class="empty__title">No staff match</p><p class="empty__text">Change the filters to see more staff.</p></div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table table--stack doc-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Staff member</th>
+                        <th scope="col">File</th>
+                        <th scope="col">Status</th>
+                        @if (f.TracksExpiry) { <th scope="col">Expiry date</th> }
+                        <th scope="col">Last modified</th>
+                        <th scope="col" class="col-actions"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model.Rows)
+                    {
+                        var d = r.Latest;
+                        <tr>
+                            <td data-label="Staff member">
+                                <div class="hr-person">
+                                    <span class="avatar avatar--sm avatar--@Ui.Tone(r.Name)" aria-hidden="true">@Ui.Initials(r.Name)</span>
+                                    <div><a href="/hr/documents/staff/@r.StaffId" dir="auto">@r.Name</a><span class="hr-person__meta" dir="auto">@(r.JobTitle ?? StaffCategories.Name(r.Category))@(r.Department is null ? "" : " · " + r.Department)</span></div>
+                                </div>
+                            </td>
+                            <td data-label="File">
+                                @if (d is null)
+                                {
+                                    <span class="faint">Not uploaded</span>
+                                }
+                                else
+                                {
+                                    <div class="doc-cell">
+                                        <span class="doc-cell__icon" aria-hidden="true">@Ui.Icon(d.Icon, "icon--sm")</span>
+                                        <span class="doc-cell__text">
+                                            <a class="doc-cell__name" href="/hr/documents/@d.Id/file" target="@(d.OpensInBrowser ? "_blank" : null)" rel="noopener" dir="auto" title="@d.FileName">@d.FileName</a>
+                                            <span class="doc-cell__meta">@d.Kind · @d.Size@if (r.Documents.Count > 1) { <span> · </span><a href="/hr/documents/staff/@r.StaffId">+@(r.Documents.Count - 1) more</a> }</span>
+                                        </span>
+                                    </div>
+                                }
+                            </td>
+                            <td data-label="Status">
+                                @if (d is null)
+                                {
+                                    if (r.Missing(f.IsRequired)) { <span class="badge badge--error">Required · missing</span> }
+                                    else { <span class="badge badge--neutral">None</span> }
+                                }
+                                else
+                                {
+                                    <span class="@HrUi.Badge(StaffDocumentRules.StatusTone(d.Status))">@StaffDocumentRules.StatusName(d.Status)</span>
+                                }
+                            </td>
+                            @if (f.TracksExpiry)
+                            {
+                                <td data-label="Expiry date" class="nowrap">
+                                    @if (d?.ExpiryDate is { } exp)
+                                    {
+                                        <span>@exp.ToString("d MMM yyyy")</span>
+                                        if (d.Expiry == DocumentExpiry.Expired) { <span class="badge badge--error">Expired</span> }
+                                        else if (d.Expiry == DocumentExpiry.Expiring) { <span class="badge badge--warning">Expiring</span> }
+                                    }
+                                    else { <span class="faint">—</span> }
+                                </td>
+                            }
+                            <td data-label="Last modified" class="nowrap">@(d is null ? "—" : HrUi.When(d.UploadedAt))</td>
+                            <td class="col-actions">
+                                <div class="doc-actions">
+                                    @if (d is null)
+                                    {
+                                        if (r.Rights.Upload) { <a class="btn btn--primary btn--sm" href="/hr/documents/staff/@r.StaffId/upload?type=@f.Id" data-modal>@Ui.Icon("upload", "icon--sm")<span>Upload</span></a> }
+                                    }
+                                    else
+                                    {
+                                        if (d.Status == StaffDocumentStatus.Pending && r.Rights.Verify) { <a class="btn btn--secondary btn--sm" href="/hr/documents/@d.Id/review" data-modal>@Ui.Icon("check-circle", "icon--sm")<span>Verify</span></a> }
+                                        if (r.Rights.CanReplace(d)) { <a class="btn btn--ghost btn--sm" href="/hr/documents/@d.Id/replace" data-modal>@Ui.Icon("refresh", "icon--sm")<span>Replace</span></a> }
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

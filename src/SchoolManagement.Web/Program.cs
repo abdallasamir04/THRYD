@@ -143,6 +143,19 @@ builder.Services.AddScoped<IClassTeamService, ClassTeamService>();
 builder.Services.AddScoped<IStaffDirectoryService, StaffDirectoryService>();
 builder.Services.AddScoped<IStaffDirectoryExportService, StaffDirectoryExportService>();
 builder.Services.AddScoped<IStaffAttendanceService, StaffAttendanceService>();
+// HR Overview: a read-only summary of Staff, Staff Attendance, Workload, Timetables and Duties (no data of its own).
+builder.Services.AddScoped<IHrOverviewService, HrOverviewService>();
+// HR (Phase 2): one permission model (grants to positions / role types / staff, with a scope), documents, requests,
+// work plans and reports — all over the existing staff, organizational structure and module data.
+builder.Services.AddScoped<SchoolManagement.Web.Services.Hr.IHrAccess, SchoolManagement.Web.Services.Hr.HrAccess>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.Hr.IHrPermissionService, SchoolManagement.Web.Services.Hr.HrPermissionService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.Hr.IHrHomeService, SchoolManagement.Web.Services.Hr.HrHomeService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.Hr.IHrDashboardService, SchoolManagement.Web.Services.Hr.HrDashboardService>();
+builder.Services.AddSingleton<SchoolManagement.Web.Services.Hr.IStaffDocumentStore, SchoolManagement.Web.Services.Hr.DiskStaffDocumentStore>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.Hr.IStaffDocumentService, SchoolManagement.Web.Services.Hr.StaffDocumentService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.Hr.IHrRequestService, SchoolManagement.Web.Services.Hr.HrRequestService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.Hr.IWorkPlanService, SchoolManagement.Web.Services.Hr.WorkPlanService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.Hr.IHrReportService, SchoolManagement.Web.Services.Hr.HrReportService>();
 builder.Services.AddScoped<IStaffEmploymentService, StaffEmploymentService>();
 builder.Services.AddScoped<IClassRosterService, ClassRosterService>();
 builder.Services.AddScoped<IAttendanceReportService, AttendanceReportService>();

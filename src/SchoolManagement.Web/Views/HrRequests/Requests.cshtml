@@ -1,0 +1,57 @@
+@model HrRequestList
+@*
+    HR → Requests: staff requests within the person's request permissions, oldest waiting first. Deciding happens on a
+    request's page (approve, reject or return for clarification); the history of every step is kept there.
+*@
+@{
+    ViewData["Title"] = "Requests";
+    ViewData["Nav"] = "HR";
+    var q = Model.Query;
+}
+@section Head { <link rel="stylesheet" href="~/css/hr.css" asp-append-version="true" /> }
+@section Scripts { <script src="~/js/hr.js" asp-append-version="true"></script> }
+
+<div class="page-head">
+    <div class="page-head__text">
+        <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/hr">HR</a></li><li>Requests</li></ol>
+        <h1 class="page-title">Requests</h1>
+        <p class="page-sub">Staff requests to HR: decide them, return them for clarification, and follow their history.</p>
+    </div>
+    <div class="page-head__actions"><a class="btn btn--secondary" href="/hr/requests/mine">@Ui.Icon("user")My requests</a></div>
+</div>
+
+<partial name="~/Views/Hr/_HrNav.cshtml" model="@("requests")" />
+
+<form class="card hr-toolbar" method="get" action="/hr/requests" data-list-filter="#req-list" role="search" aria-label="Filter requests">
+    <input type="hidden" name="status" value="@q.Status" />
+    <div class="field field--wide">
+        <label class="label" for="req-search">Search</label>
+        <input class="input" type="search" id="req-search" name="search" value="@q.Search" placeholder="Subject or staff member…" dir="auto" />
+    </div>
+    <div class="field">
+        <label class="label" for="req-type">Type</label>
+        <select class="select" id="req-type" name="type">
+            <option value="">All types</option>
+            @foreach (var t in Enum.GetValues<HrRequestType>())
+            {
+                <option value="@t" selected="@(q.Type == t)">@HrRequestRules.TypeName(t)</option>
+            }
+        </select>
+    </div>
+    <div class="field">
+        <label class="label" for="req-dept">Department</label>
+        <select class="select" id="req-dept" name="department">
+            <option value="">All departments</option>
+            @foreach (var (id, name) in Model.Departments)
+            {
+                <option value="@id" selected="@(q.Department == id.ToString())">@name</option>
+            }
+            <option value="none" selected="@(q.Department == "none")">No department</option>
+        </select>
+    </div>
+    <div class="hr-toolbar__end"><a class="btn btn--ghost" href="/hr/requests">Reset</a></div>
+</form>
+
+<div id="req-list" data-ajax-list>
+    <partial name="_RequestsList" model="Model" />
+</div>

@@ -1,0 +1,88 @@
+@model SchoolManagement.Web.Controllers.RequestFormModel
+@*
+    A new request, or a returned one being clarified and resubmitted. The requester is always the current staff member
+    (their staff record), never a field of the form.
+*@
+@{
+    var modal = Context.Request.IsAjax();
+    var f = Model.Form;
+    var existing = Model.Existing;
+    var heading = existing is null ? "New request" : $"Clarify request #{existing.Row.Id}";
+    if (modal) { Layout = null; } else { ViewData["Title"] = heading; ViewData["Nav"] = "Me"; }
+    var action = existing is null ? "/hr/requests/new" : $"/hr/requests/{existing.Row.Id}/edit";
+}
+@if (!modal)
+{
+    @section Head { <link rel="stylesheet" href="~/css/hr.css" asp-append-version="true" /> }
+    @section Scripts { <script src="~/js/hr.js" asp-append-version="true"></script> }
+    <div class="page-head"><div class="page-head__text"><ol class="crumbs"><li><a href="/me">My dashboard</a></li><li><a href="/hr/requests/mine">My requests</a></li><li>@heading</li></ol><h1 class="page-title">@heading</h1></div></div>
+}
+<div class="@(modal ? "modal__content" : "card form-page")">
+    <form action="@action" method="post" data-ajax-form="@(modal ? "" : null)" data-loading autocomplete="off" style="display:contents">
+        @Html.AntiForgeryToken()
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon("send", "icon--lg")</span>
+            <div><h2 class="modal__title">@heading</h2><p class="modal__sub">Sent to the people authorized to decide requests for you.</p></div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body form-grid">
+            <div asp-validation-summary="All" class="validation-summary-errors"></div>
+            @if (!Model.HasPerson)
+            {
+                <p class="notice notice--warning">@Ui.Icon("info")<span>Requests are made by a staff member for themselves. Choose who you are under “Working as” in Settings, or sign in with your account.</span></p>
+            }
+            @if (existing?.DecisionNote is null && existing?.Events.LastOrDefault(e => e.Action == HrRequestAction.Returned) is { } returned)
+            {
+                <p class="notice notice--warning">@Ui.Icon("message-circle")<span><strong>Returned by @returned.Actor:</strong> @returned.Note</span></p>
+            }
+            <div class="field">
+                <label class="label" for="Type">Type of request <span class="req" aria-hidden="true">*</span></label>
+                <select class="select" id="Type" name="Type" data-request-type>
+                    @foreach (var t in Enum.GetValues<HrRequestType>())
+                    {
+                        <option value="@t" selected="@(t == f.Type)" data-hint="@HrRequestRules.TypeHint(t)">@HrRequestRules.TypeName(t)</option>
+                    }
+                </select>
+                <p class="hr-type-hint" data-type-hint>@HrRequestRules.TypeHint(f.Type)</p>
+            </div>
+            <div class="field" data-for-type="EmploymentDocument" hidden="@(f.Type != HrRequestType.EmploymentDocument)">
+                <label class="label" for="DocumentTypeId">Document needed <span class="req" aria-hidden="true">*</span></label>
+                <select class="select" id="DocumentTypeId" name="DocumentTypeId" disabled="@(f.Type != HrRequestType.EmploymentDocument)">
+                    <option value="">Choose…</option>
+                    @foreach (var d in Model.DocumentTypes)
+                    {
+                        <option value="@d.Id" selected="@(d.Id == f.DocumentTypeId)">@d.Name</option>
+                    }
+                </select>
+                <span class="field-validation-error">@Html.ValidationMessage("DocumentTypeId")</span>
+            </div>
+            <div class="field" data-for-type="DutyAssignment" hidden="@(f.Type != HrRequestType.DutyAssignment)">
+                <label class="label" for="DutyAssignmentId">Duty concerned</label>
+                <select class="select" id="DutyAssignmentId" name="DutyAssignmentId" disabled="@(f.Type != HrRequestType.DutyAssignment)">
+                    <option value="">@(Model.Duties.Count == 0 ? "You have no upcoming duties" : "Not a specific duty")</option>
+                    @foreach (var d in Model.Duties)
+                    {
+                        <option value="@d.Id" selected="@(d.Id == f.DutyAssignmentId)">@d.Label</option>
+                    }
+                </select>
+                <p class="hint">Swapping with a backup is done in Duties; use this to ask for a change to the assignment itself.</p>
+                <span class="field-validation-error">@Html.ValidationMessage("DutyAssignmentId")</span>
+            </div>
+            <div class="field">
+                <label class="label" for="Subject">Subject <span class="req" aria-hidden="true">*</span></label>
+                <input class="input" id="Subject" name="Subject" value="@f.Subject" required maxlength="@HrRequest.SubjectMaxLength" dir="auto" data-autofocus />
+                <span class="field-validation-error">@Html.ValidationMessage("Subject")</span>
+            </div>
+            <div class="field">
+                <label class="label" for="Details">Details</label>
+                <textarea class="input textarea" id="Details" name="Details" rows="5" maxlength="@HrRequest.DetailsMaxLength" dir="auto" placeholder="What you are asking for, and why.">@f.Details</textarea>
+                <span class="field-validation-error">@Html.ValidationMessage("Details")</span>
+            </div>
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Cancel</button> }
+            else { <a class="btn btn--secondary" href="/hr/requests/mine">Cancel</a> }
+            <button class="btn btn--primary" type="submit" disabled="@(!Model.HasPerson)">@Ui.Icon("send")@(existing is null ? "Submit request" : "Resubmit")</button>
+        </div>
+    </form>
+</div>

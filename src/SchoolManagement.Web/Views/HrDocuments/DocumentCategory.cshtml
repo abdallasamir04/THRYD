@@ -1,0 +1,39 @@
+@model StaffDocumentTypeForm
+@{
+    var modal = Context.Request.IsAjax();
+    if (modal) { Layout = null; } else { ViewData["Title"] = "Document category"; ViewData["Nav"] = "HR"; }
+    const string heading = "Edit document category";
+}
+<div class="@(modal ? "modal__content" : "card form-page")">
+    <form action="/hr/documents/categories/save" method="post" data-ajax-form="@(modal ? "" : null)" data-loading autocomplete="off" style="display:contents">
+        @Html.AntiForgeryToken()
+        @if (Model.Id is { } id) { <input type="hidden" name="Id" value="@id" /> }
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon("file-text", "icon--lg")</span>
+            <div><h2 class="modal__title">@heading</h2><p class="modal__sub" dir="auto">@Model.Name — one of the school's nine approved categories. Its name and place in the list are fixed.</p></div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body form-grid">
+            <div asp-validation-summary="All" class="validation-summary-errors"></div>
+            <div class="field">
+                <label class="label" for="Description">Description</label>
+                <input class="input" id="Description" name="Description" value="@Model.Description" maxlength="@StaffDocumentType.DescriptionMaxLength" dir="auto" />
+            </div>
+            <div class="field">
+                <label class="label" for="Audience">Applies to</label>
+                <select class="select" id="Audience" name="Audience">
+                    @foreach (var a in Enum.GetValues<StaffDocumentAudience>())
+                    {
+                        <option value="@a" selected="@(a == Model.Audience)">@StaffDocumentRules.AudienceName(a)</option>
+                    }
+                </select>
+            </div>
+            <label class="switch"><input type="checkbox" name="IsRequired" value="true" checked="@Model.IsRequired" /><span class="switch__track" aria-hidden="true"></span><span>Required: staff it applies to should have one</span></label>
+            <label class="switch"><input type="checkbox" name="TracksExpiry" value="true" checked="@Model.TracksExpiry" /><span class="switch__track" aria-hidden="true"></span><span>Documents carry an expiry date</span></label>
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Cancel</button> }
+            <button class="btn btn--primary" type="submit">@Ui.Icon("check")Save</button>
+        </div>
+    </form>
+</div>

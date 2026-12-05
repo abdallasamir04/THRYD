@@ -1,0 +1,57 @@
+@model SchoolManagement.Web.Services.Hr.BarChart
+@*
+    Horizontal bar chart: a label column that wraps (never clipped), a bar on a shared scale with a value axis, and the
+    value. Each row opens its records; a limit (the weekly workload maximum) is drawn as a dashed line across the bars.
+    js/hr-overview.js shows the tooltip lines on hover and keyboard focus.
+*@
+@{
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    var scale = Model.Scale;
+    string W(double v) => Math.Clamp(v / scale * 100, 0, 100).ToString("0.##", inv);
+    string T(double v) => v.ToString(v % 1 == 0 ? "0" : "0.#", inv);
+}
+<div class="hr-hbars" role="figure" aria-label="@Model.Label">
+    <ol class="hr-hbars__rows">
+        @foreach (var r in Model.Rows)
+        {
+            <li>
+                @if (r.Href is not null)
+                {
+                    <a class="hr-hbar @(r.Selected ? "is-selected" : "")" href="@r.Href" data-tip-title="@r.Label" data-tip="@string.Join("\n", r.Tip)">
+                        <span class="hr-hbar__label" dir="auto">@r.Label</span>
+                        <span class="hr-hbar__track">
+                            <span class="hr-hbar__fill tone-@r.Tone" style="width:@W(r.Value)%"></span>
+                            @if (Model.Limit is { } limit) { <span class="hr-hbar__limit" style="inset-inline-start:@W(limit)%" aria-hidden="true"></span> }
+                        </span>
+                        <span class="hr-hbar__value">@r.ValueText</span>
+                    </a>
+                }
+                else
+                {
+                    <div class="hr-hbar" tabindex="0" data-tip-title="@r.Label" data-tip="@string.Join("\n", r.Tip)">
+                        <span class="hr-hbar__label" dir="auto">@r.Label</span>
+                        <span class="hr-hbar__track">
+                            <span class="hr-hbar__fill tone-@r.Tone" style="width:@W(r.Value)%"></span>
+                            @if (Model.Limit is { } limit) { <span class="hr-hbar__limit" style="inset-inline-start:@W(limit)%" aria-hidden="true"></span> }
+                        </span>
+                        <span class="hr-hbar__value">@r.ValueText</span>
+                    </div>
+                }
+            </li>
+        }
+    </ol>
+    <div class="hr-hbars__axis" aria-hidden="true">
+        <span></span>
+        <span class="hr-hbars__ticks">
+            @foreach (var t in Model.Ticks)
+            {
+                <span style="inset-inline-start:@W(t)%">@T(t)</span>
+            }
+        </span>
+        <span></span>
+    </div>
+    @if (Model.Limit is { } l && Model.LimitLabel is { } ll)
+    {
+        <p class="hr-chart-note"><i class="hr-limit-key" aria-hidden="true"></i>@ll</p>
+    }
+</div>

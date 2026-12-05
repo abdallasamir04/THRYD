@@ -1,0 +1,245 @@
+@model HrPermissionsPage
+@*
+    HR → Permissions (Super Admin only). The page is the permission catalog: every HR permission, grouped by the part of
+    HR it opens, with a plain name, one line on what it allows, the kind of action, and who holds it now (each grant can be
+    taken away in place). Permissions are selected in the catalog and given from the "Give access" panel — to an
+    organizational position (whoever holds it), every holder of a role type, or a named staff member — with a scope.
+    Search and the group filter work in the browser (hr.js, [data-pm-*]); without scripts every permission is listed.
+    Display only: the permission keys, grants and checks are those of HrPermissionService / HrAccess.
+*@
+@{
+    ViewData["Title"] = "HR Permissions";
+    ViewData["Nav"] = "HR";
+    var byPermission = Model.Active.ToLookup(g => g.Permission);
+    var givenCount = HrPermissions.All.Count(i => byPermission[i.Permission].Any());
+    string KindLabel(HrGranteeKind k) => k switch { HrGranteeKind.Position => "Position", HrGranteeKind.RoleType => "Role type", _ => "Staff member" };
+    string ActionCss(HrPermissionAction a) => "pm-action pm-action--" + a.ToString().ToLowerInvariant();
+}
+@section Head { <link rel="stylesheet" href="~/css/hr.css" asp-append-version="true" /> }
+@section Scripts { <script src="~/js/hr.js" asp-append-version="true"></script> }
+
+<div class="page-head">
+    <div class="page-head__text">
+        <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/hr">HR</a></li><li>Permissions</li></ol>
+        <h1 class="page-title">HR Permissions</h1>
+        <p class="page-sub">Decide who can open each part of HR and what they can do there.</p>
+    </div>
+</div>
+
+<partial name="~/Views/Hr/_HrNav.cshtml" model="@("permissions")" />
+
+<section class="pm-basics" aria-label="How HR access works">
+    <div class="pm-basics__item">
+        <span class="pm-basics__icon">@Ui.Icon("users")</span>
+        <div><h2 class="pm-basics__title">Who gets a permission</h2><p>A position (whoever holds it now), every holder of a role type, or a named staff member.</p></div>
+    </div>
+    <div class="pm-basics__item">
+        <span class="pm-basics__icon">@Ui.Icon("layers")</span>
+        <div><h2 class="pm-basics__title">Whose records it covers</h2><p>The whole school, their department, or the people who report to them.</p></div>
+    </div>
+    <div class="pm-basics__item">
+        <span class="pm-basics__icon">@Ui.Icon("shield-check")</span>
+        <div><h2 class="pm-basics__title">Always true</h2><p>The Super Admin has every permission. Everyone sees their own documents and requests. Nothing is given by default.</p></div>
+    </div>
+</section>
+
+<div class="pm-layout">
+    <div class="pm-main">
+        <div class="card pm-tools" data-pm-tools hidden>
+            <div class="pm-tools__search">
+                <label class="label" for="pm-find">Find a permission</label>
+                <span class="pm-search">
+                    @Ui.Icon("search")
+                    <input class="input" type="search" id="pm-find" placeholder="Search by name or what it allows…" autocomplete="off" data-pm-search aria-describedby="pm-found" />
+                </span>
+            </div>
+            <div class="pm-filters" role="group" aria-label="Show a part of HR">
+                <button type="button" class="pm-filter" data-pm-filter="" aria-pressed="true">All <span class="pm-filter__count">@HrPermissions.All.Count</span></button>
+                @foreach (var group in HrPermissions.Groups)
+                {
+                    <button type="button" class="pm-filter" data-pm-filter="@group.Key" aria-pressed="false">@group.Title <span class="pm-filter__count">@HrPermissions.All.Count(i => i.GroupKey == group.Key)</span></button>
+                }
+            </div>
+            <p class="pm-found" id="pm-found" aria-live="polite" data-pm-found>@HrPermissions.All.Count permissions · @givenCount given to someone</p>
+        </div>
+
+        @foreach (var group in HrPermissions.Groups)
+        {
+            var items = HrPermissions.All.Where(i => i.GroupKey == group.Key).ToList();
+            var given = items.Count(i => byPermission[i.Permission].Any());
+            <section class="card pm-group" id="pm-@group.Key" data-pm-group="@group.Key" aria-labelledby="pm-@group.Key-title">
+                <header class="pm-group__head">
+                    <span class="pm-group__icon">@Ui.Icon(group.Icon)</span>
+                    <div class="pm-group__text">
+                        <h2 class="pm-group__title" id="pm-@group.Key-title">@group.Title</h2>
+                        <p class="pm-group__desc">@group.Description</p>
+                    </div>
+                    <p class="pm-group__count">@Ui.Plural(items.Count, "permission", "permissions")<span>@given given</span></p>
+                </header>
+                <ul class="pm-list">
+                    @foreach (var i in items)
+                    {
+                        var grants = byPermission[i.Permission].ToList();
+                        var id = "pm-perm-" + (int)i.Permission;
+                        <li class="pm-row" data-pm-row data-pm-text="@($"{i.Name} {i.Description} {i.Includes} {group.Title} {HrPermissions.ActionName(i.Action)}")">
+                            <input class="pm-row__check" type="checkbox" id="@id" name="Permissions" value="@i.Permission" form="pm-grant"
+                                   data-pm-pick data-pm-name="@i.Name" data-pm-whole="@(i.WholeSchoolOnly ? "true" : "false")" aria-describedby="@id-desc" />
+                            <div class="pm-row__body">
+                                <div class="pm-row__title">
+                                    <label for="@id">@i.Name</label>
+                                    <span class="@ActionCss(i.Action)">@HrPermissions.ActionName(i.Action)</span>
+                                    @if (i.WholeSchoolOnly) { <span class="pm-flag">Whole school only</span> }
+                                </div>
+                                <p class="pm-row__desc" id="@id-desc">@i.Description</p>
+                                @if (i.Includes is not null) { <p class="pm-row__note">@Ui.Icon("info", "icon--sm")<span>@i.Includes</span></p> }
+                            </div>
+                            <div class="pm-row__state">
+                                @if (grants.Count == 0) { <span class="pm-state">Not given</span> }
+                                else { <span class="pm-state pm-state--on">@Ui.Icon("check", "icon--sm")Given · @grants.Count</span> }
+                            </div>
+                            @if (grants.Count > 0)
+                            {
+                                <ul class="pm-grants" aria-label="Who holds “@i.Name”">
+                                    @foreach (var g in grants)
+                                    {
+                                        <li class="pm-grant">
+                                            <div class="pm-grant__who">
+                                                <strong dir="auto">@g.Grantee</strong>
+                                                <span class="pm-grant__meta">@KindLabel(g.Kind)@if (g.GranteeDetail is not null && g.Kind == HrGranteeKind.Position) { <text> · </text><span dir="auto">@g.GranteeDetail</span> } · @HrPermissions.ScopeName(g.Scope)</span>
+                                                @if (g.Holders.Count == 0) { <span class="pm-grant__holders pm-grant__holders--none">Nobody holds this now</span> }
+                                                else if (g.Kind != HrGranteeKind.StaffMember) { <span class="pm-grant__holders" dir="auto">Now: @string.Join(", ", g.Holders.Take(4))@(g.Holders.Count > 4 ? $" +{g.Holders.Count - 4} more" : "")</span> }
+                                            </div>
+                                            <span class="pm-grant__when">@HrUi.When(g.GrantedAt)</span>
+                                            <form method="post" action="/hr/permissions/@g.Id/revoke" data-confirm="@g.Grantee loses “@i.Name”. The record of the permission is kept." data-confirm-title="Take this permission away?" data-confirm-button="Take away">
+                                                @Html.AntiForgeryToken()
+                                                <button class="btn btn--ghost btn--sm" type="submit" aria-label="Take “@i.Name” away from @g.Grantee">@Ui.Icon("x", "icon--sm")Take away</button>
+                                            </form>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+        <div class="card empty pm-none" data-pm-none hidden>
+            <span class="empty__icon">@Ui.Icon("search")</span>
+            <p class="empty__title">No permission matches</p>
+            <p class="empty__text">Try another word, or show all parts of HR.</p>
+        </div>
+    </div>
+
+    <aside class="pm-side">
+        <section class="card pm-give" id="pm-give" aria-labelledby="give-title">
+            <div class="card__head"><div><h2 class="card__title" id="give-title">@Ui.Icon("plus")Give access</h2><p class="card__sub">Tick permissions in the list, then choose who gets them and whose records they cover.</p></div></div>
+            <div class="card__body">
+                <form method="post" action="/hr/permissions/grant" class="form-grid" id="pm-grant" data-loading>
+                    @Html.AntiForgeryToken()
+                    <div class="pm-picked" data-pm-picked>
+                        <p class="pm-picked__count" data-pm-picked-count>No permissions selected</p>
+                        <ul class="pm-picked__list" data-pm-picked-list hidden></ul>
+                        <button type="button" class="btn btn--ghost btn--sm" data-pm-clear hidden>@Ui.Icon("x", "icon--sm")Clear</button>
+                    </div>
+                    <div class="field">
+                        <label class="label" for="pm-kind">Give to</label>
+                        <select class="select" id="pm-kind" name="Kind" data-request-type>
+                            <option value="Position">A position (whoever holds it)</option>
+                            <option value="RoleType">Every holder of a role type</option>
+                            <option value="StaffMember">A named staff member</option>
+                        </select>
+                    </div>
+                    <div class="field" data-for-type="Position">
+                        <label class="label" for="pm-position">Position</label>
+                        <select class="select" id="pm-position" name="StaffPositionId" data-searchable>
+                            <option value="">Choose a position…</option>
+                            @foreach (var p in Model.Positions) { <option value="@p.Id" data-note="@p.Unit · @(p.Holders == 1 ? "1 holder" : $"{p.Holders} holders")">@p.Title</option> }
+                        </select>
+                    </div>
+                    <div class="field" data-for-type="RoleType" hidden>
+                        <label class="label" for="pm-role">Role type</label>
+                        <select class="select" id="pm-role" name="RoleType" disabled>
+                            @foreach (var (type, holders) in Model.RoleTypes) { <option value="@type">@HrPermissions.RoleTypeName(type) (@holders)</option> }
+                        </select>
+                    </div>
+                    <div class="field" data-for-type="StaffMember" hidden>
+                        <label class="label" for="pm-staff">Staff member</label>
+                        <select class="select" id="pm-staff" name="StaffMemberId" data-searchable disabled>
+                            <option value="">Choose a staff member…</option>
+                            @foreach (var (id, name) in Model.Staff) { <option value="@id">@name</option> }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label class="label" for="pm-scope">Covers the records of</label>
+                        <select class="select" id="pm-scope" name="Scope" data-pm-scope aria-describedby="pm-scope-hint">
+                            @foreach (var s in Enum.GetValues<HrScope>()) { <option value="@s" data-hint="@HrPermissions.ScopeDescription(s)">@HrPermissions.ScopeName(s)</option> }
+                        </select>
+                        <p class="hint" id="pm-scope-hint" data-pm-scope-hint>@HrPermissions.ScopeDescription(HrScope.WholeSchool)</p>
+                        <p class="pm-warn" data-pm-scope-warn hidden>@Ui.Icon("alert-triangle", "icon--sm")<span></span></p>
+                    </div>
+                    <div><button class="btn btn--primary" type="submit" data-pm-submit>@Ui.Icon("check")<span>Give permissions</span></button></div>
+                </form>
+            </div>
+        </section>
+
+        <section class="card" aria-labelledby="check-title">
+            <div class="card__head"><div><h2 class="card__title" id="check-title">@Ui.Icon("search")Check a staff member</h2><p class="card__sub">Everything one person holds today, from every grant that applies to them.</p></div></div>
+            <div class="card__body">
+                <form method="get" action="/hr/permissions" class="form-grid">
+                    <select class="select" name="person" data-searchable aria-label="Staff member" onchange="this.form.submit()">
+                        <option value="">Choose a staff member…</option>
+                        @foreach (var (id, name) in Model.Staff) { <option value="@id" selected="@(Model.Person?.StaffId == id)">@name</option> }
+                    </select>
+                    <noscript><button class="btn btn--secondary btn--sm" type="submit">Check</button></noscript>
+                </form>
+                @if (Model.Person is { } who)
+                {
+                    <h3 class="pm-side__name" dir="auto">@who.Name</h3>
+                    @if (who.Held.Count == 0)
+                    {
+                        <p class="faint">No HR permissions. They see only their own documents and requests.</p>
+                    }
+                    else
+                    {
+                        <ul class="pm-held">
+                            @foreach (var (info, reach) in who.Held)
+                            {
+                                <li><span class="@ActionCss(info.Action)">@HrPermissions.ActionName(info.Action)</span><span><strong>@info.Name</strong><small>@info.Group.Title · @reach</small></span></li>
+                            }
+                        </ul>
+                    }
+                }
+            </div>
+        </section>
+
+        <section class="card" aria-labelledby="mod-title">
+            <div class="card__head"><div><h2 class="card__title" id="mod-title">@Ui.Icon("lock")Access set in other modules</h2><p class="card__sub">Not HR permissions: each module keeps its own rule. Listed so all access is visible in one place.</p></div></div>
+            <div class="card__body pm-modules">
+                @foreach (var m in Model.Modules)
+                {
+                    <div class="pm-module">
+                        <a href="@m.Href"><strong>@m.Module</strong></a>
+                        <div class="hr-person__meta">Set in: @m.Rule</div>
+                        @if (m.Configured.Count == 0) { <div class="faint">Nobody configured: Super Admin only when sign-in is on.</div> }
+                        else { <ul class="rp-notes">@foreach (var c in m.Configured) { <li dir="auto">@c</li> }</ul> }
+                    </div>
+                }
+            </div>
+        </section>
+
+        @if (Model.Revoked.Count > 0)
+        {
+            <details class="card pm-history">
+                <summary class="pm-history__summary">@Ui.Icon("layers")<span>Recently taken away</span><span class="pm-filter__count">@Model.Revoked.Count</span></summary>
+                <ul class="pm-history__list">
+                    @foreach (var g in Model.Revoked) { <li><strong>@HrPermissions.Of(g.Permission).Name</strong><span dir="auto">@g.Grantee · @HrPermissions.ScopeName(g.Scope)</span><small>@HrUi.When(g.RevokedAt) by @g.RevokedBy</small></li> }
+                </ul>
+            </details>
+        }
+    </aside>
+</div>
+
+<div class="pm-dock" data-pm-dock hidden>
+    <span data-pm-dock-count></span>
+    <a class="btn btn--primary btn--sm" href="#pm-give"><span>Give access</span>@Ui.Icon("arrow-down", "icon--sm")</a>
+</div>

@@ -28,6 +28,9 @@ public enum StaffAccessRule
 
     /// <summary>Students and Classes: the configured Student Records grant ("StudentRecords" section).</summary>
     StudentRecords = 5,
+
+    /// <summary>The HR area: any HR permission (HR → Permissions). Each HR page still checks its own permission.</summary>
+    Hr = 6,
 }
 
 /// <summary>
@@ -42,7 +45,7 @@ public sealed class StaffAccessAttribute(StaffAccessRule rule) : Attribute
 }
 
 /// <summary>Which modules the current staff member may open (for the filter and the navigation).</summary>
-public sealed record StaffAccessSummary(bool FloorTeam, bool DutyAudit, bool OrgStructure, bool StudentRecords);
+public sealed record StaffAccessSummary(bool FloorTeam, bool DutyAudit, bool OrgStructure, bool StudentRecords, bool Hr = false);
 
 public interface IStaffAccessEvaluator
 {
@@ -51,7 +54,7 @@ public interface IStaffAccessEvaluator
 }
 
 public sealed class StaffAccessEvaluator(SchoolDbContext db, ICurrentUser user, IDutyAuditAccess dutyAudit, IOrgStructureAccess orgStructure,
-    IStudentRecordsAccess studentRecords, IOptionsMonitor<StudentRecordsOptions> studentRecordsOptions) : IStaffAccessEvaluator
+    IStudentRecordsAccess studentRecords, IOptionsMonitor<StudentRecordsOptions> studentRecordsOptions, Hr.IHrAccess? hr = null) : IStaffAccessEvaluator
 {
     public async Task<bool> AllowsAsync(StaffAccessRule rule, CancellationToken ct = default)
     {
@@ -67,13 +70,14 @@ public sealed class StaffAccessEvaluator(SchoolDbContext db, ICurrentUser user, 
             // Least privilege: Student Records is "open until configured" for its own edit checks, but a staff account opens
             // Students / Classes only when the grant is actually configured and includes them.
             StaffAccessRule.StudentRecords => studentRecordsOptions.CurrentValue.IsRestricted && await studentRecords.CanEditAsync(ct),
+            StaffAccessRule.Hr => hr is not null && await hr.AnyAsync(ct),
             _ => false,
         };
     }
 
     public async Task<StaffAccessSummary> SummaryAsync(CancellationToken ct = default) => new(
         await AllowsAsync(StaffAccessRule.FloorTeam, ct), await AllowsAsync(StaffAccessRule.DutyAudit, ct),
-        await AllowsAsync(StaffAccessRule.OrgStructure, ct), await AllowsAsync(StaffAccessRule.StudentRecords, ct));
+        await AllowsAsync(StaffAccessRule.OrgStructure, ct), await AllowsAsync(StaffAccessRule.StudentRecords, ct), await AllowsAsync(StaffAccessRule.Hr, ct));
 }
 
 /// <summary>

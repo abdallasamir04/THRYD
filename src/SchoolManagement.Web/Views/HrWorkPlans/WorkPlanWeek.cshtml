@@ -1,0 +1,58 @@
+@model WorkPlanWeek
+@*
+    One staff member's week: the plan of each school day (hours, lessons, duties, floor posts, tasks) and what attendance
+    recorded, with this week's workload from Workload.
+*@
+@{
+    ViewData["Title"] = $"Work plan · {Model.Name}";
+    ViewData["Nav"] = "HR";
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    var wl = Model.Workload;
+}
+@section Head { <link rel="stylesheet" href="~/css/hr.css" asp-append-version="true" /> }
+
+<div class="page-head">
+    <div class="page-head__text">
+        <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/hr">HR</a></li><li><a href="/hr/work-plans">Work plans</a></li><li dir="auto">@Model.Name</li></ol>
+        <h1 class="page-title" dir="auto">@Model.Name</h1>
+        <p class="page-sub" dir="auto">@(Model.JobTitle ?? "")@(Model.Department is null ? "" : " · " + Model.Department) · <a href="/staff/@Model.StaffId">Staff profile</a></p>
+    </div>
+    <div class="page-head__actions">
+        <a class="btn btn--ghost" href="?week=@SchoolWeek.Iso(Model.WeekStart.AddDays(-7))">@Ui.Icon("chevron-left")Previous week</a>
+        <span class="chip">@SchoolWeek.Label(Model.WeekStart)</span>
+        <a class="btn btn--ghost" href="?week=@SchoolWeek.Iso(Model.WeekStart.AddDays(7))"><span>Next week</span>@Ui.Icon("chevron-right")</a>
+    </div>
+</div>
+
+<partial name="~/Views/Hr/_HrNav.cshtml" model="@("work-plans")" />
+
+<ul class="hr-tiles" aria-label="Week totals">
+    <li><div class="@HrUi.Tile(Model.Hours.HasHours ? null : "warning")"><span class="hr-tile__label">Working hours</span><span class="hr-tile__value" style="font-size:1.2rem">@Model.Hours.Label</span>
+        <span class="hr-tile__note">@(Model.Hours.Employment switch { EmploymentType.PartTime => "Part-time", EmploymentType.FullTime => "Full-time", _ => "Employment type not set" })</span></div></li>
+    <li><div class="hr-tile"><span class="hr-tile__label">Lessons this week</span><span class="hr-tile__value">@Model.Days.Sum(d => d.Row.Count(WorkItemKind.Lesson))</span></div></li>
+    <li><div class="hr-tile"><span class="hr-tile__label">Duties this week</span><span class="hr-tile__value">@Model.Days.Sum(d => d.Row.Count(WorkItemKind.Duty))</span></div></li>
+    @if (wl is not null)
+    {
+        <li><a class="@HrUi.Tile(wl.Status == WorkloadStatus.OverLimit ? "danger" : wl.Status == WorkloadStatus.Full ? "warning" : null)" href="/workload?week=@SchoolWeek.Iso(Model.WeekStart)"><span class="hr-tile__label">Workload</span><span class="hr-tile__value">@wl.Total / @wl.Max</span><span class="hr-tile__note">@WorkloadRules.Label(wl.Status) · periods (Workload)</span></a></li>
+    }
+    <li><div class="@HrUi.Tile(Model.Days.Any(d => d.Row.Conflicts.Count > 0) ? "danger" : null)"><span class="hr-tile__label">Plan conflicts</span><span class="hr-tile__value">@Model.Days.Sum(d => d.Row.Conflicts.Count)</span></div></li>
+</ul>
+
+<div class="wp-week">
+    @foreach (var d in Model.Days)
+    {
+        <section class="wp-day @(d.Date == Model.Today ? "is-today" : "") @(d.IsSchoolDay ? "" : "is-off")" aria-label="@d.Date.ToString("dddd d MMMM", inv)">
+            <div class="wp-day__head"><span class="wp-day__date">@d.Date.ToString("ddd d MMM", inv)</span>@if (d.Date == Model.Today) { <span class="badge badge--primary">Today</span> }</div>
+            @if (!d.IsSchoolDay)
+            {
+                <p class="faint">@(d.Holiday is { } h ? $"School holiday: {h}" : "Not a school day")</p>
+            }
+            else if (d.Row.Works == false)
+            {
+                <p class="faint">Not a working day for this staff member.</p>
+            }
+            <partial name="_WorkPlanItems" model="d.Row" />
+            <div class="wp-actual"><div class="wp-actual__label">Actual</div><partial name="_Actual" model="d.Row.Actual" /></div>
+        </section>
+    }
+</div>

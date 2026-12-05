@@ -1,0 +1,51 @@
+@model WorkPlanDay
+@{
+    var t = Model.Totals;
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    var when = Model.Date == Model.Today ? "Today" : Model.Date < Model.Today ? "Past day" : "Upcoming day";
+}
+<p class="faint" style="margin:0 0 12px"><strong>@Model.Date.ToString("dddd, d MMMM yyyy", inv)</strong> · @when@(Model.IsSchoolDay ? "" : Model.Holiday is { } h ? $" · school holiday: {h}" : " · not a school day")</p>
+
+<ul class="hr-tiles" aria-label="Plan totals">
+    <li><div class="hr-tile"><span class="hr-tile__label">Staff</span><span class="hr-tile__value">@t.Staff</span><span class="hr-tile__note">@t.Planned with planned work</span></div></li>
+    <li><div class="hr-tile"><span class="hr-tile__label">Lessons</span><span class="hr-tile__value">@t.Lessons</span><span class="hr-tile__note">@(t.UnassignedLessons > 0 ? $"{t.UnassignedLessons} more with no teacher (unassigned, not missed)" : "From the timetable")</span></div></li>
+    <li><div class="hr-tile"><span class="hr-tile__label">Duties</span><span class="hr-tile__value">@t.Duties</span><span class="hr-tile__note">Staff duty placements</span></div></li>
+    <li><div class="hr-tile"><span class="hr-tile__label">Floor team / tasks due</span><span class="hr-tile__value">@t.Floor / @t.Tasks</span></div></li>
+    <li><div class="@HrUi.Tile(t.Conflicts > 0 ? "danger" : null)"><span class="hr-tile__label">Plan conflicts</span><span class="hr-tile__value">@t.Conflicts</span><span class="hr-tile__note">Overlaps, outside hours, day off</span></div></li>
+    <li><div class="@HrUi.Tile(t.HoursSet == 0 ? "warning" : null)"><span class="hr-tile__label">Working hours set</span><span class="hr-tile__value">@t.HoursSet</span><span class="hr-tile__note">of @t.Staff staff records</span></div></li>
+</ul>
+
+@if (t.Staff > 0 && t.HoursSet == 0)
+{
+    <p class="notice notice--warning">@Ui.Icon("info")<span>No staff record in this view has working hours yet, so hours and “outside working hours” checks are not shown. Hours are entered on each staff record (Employment details).</span></p>
+}
+
+<section class="card" aria-labelledby="wp-title">
+    <div class="card__head"><div><h2 class="card__title" id="wp-title">@Ui.Icon("calendar")Plan for the day</h2><p class="card__sub">Planned work is read from Timetable, Duties, Floor Management and Tasks. “Actual” is Staff Attendance and is never filled in from the plan.</p></div></div>
+    @if (Model.Rows.Count == 0)
+    {
+        <div class="empty"><span class="empty__icon">@Ui.Icon("calendar")</span><p class="empty__title">No staff match</p><p class="empty__text">Change the filters to see more staff.</p></div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table table--stack">
+                <thead><tr><th scope="col">Staff member</th><th scope="col">Working hours</th><th scope="col">Planned</th><th scope="col">Actual</th></tr></thead>
+                <tbody>
+                    @foreach (var r in Model.Rows)
+                    {
+                        <tr>
+                            <td data-label="Staff member"><div class="hr-person"><a href="/hr/work-plans/staff/@r.StaffId?week=@SchoolWeek.Iso(SchoolWeek.StartOf(Model.Date))" dir="auto">@r.Name</a><span class="hr-person__meta" dir="auto">@(r.JobTitle ?? StaffCategories.Name(r.Category))@(r.Department is null ? "" : " · " + r.Department)</span></div></td>
+                            <td data-label="Working hours" class="nowrap">
+                                @if (r.Hours.HasHours) { <span>@r.Hours.Label</span> } else { <span class="faint">Not set</span> }
+                                @if (r.Works == false && Model.IsSchoolDay) { <div class="hr-person__meta">Not a working day</div> }
+                            </td>
+                            <td data-label="Planned"><partial name="_WorkPlanItems" model="r" /></td>
+                            <td data-label="Actual"><partial name="_Actual" model="r.Actual" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

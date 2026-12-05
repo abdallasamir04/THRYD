@@ -1,0 +1,16 @@
+@*
+    An HR page or record the person may not open (403). Always inside the application: with sign-in off the person is
+    "Working as" a staff member, and signed-in users are inside it too.
+*@
+@{
+    ViewData["Title"] = "Access needed";
+    var message = ViewData["Message"] as string ?? HrAccess.DeniedMessage;
+}
+<section class="card">
+    <div class="empty">
+        <span class="empty__icon">@Ui.Icon("lock")</span>
+        <p class="empty__title">Access needed</p>
+        <p class="empty__text">@message</p>
+        <div class="empty__actions"><a class="btn btn--primary" href="/">@Ui.Icon("dashboard")My dashboard</a></div>
+    </div>
+</section>

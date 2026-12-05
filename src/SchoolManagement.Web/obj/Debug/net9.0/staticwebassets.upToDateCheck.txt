@@ -1,9 +1,12 @@
 wwwroot\css\academic-belongings.css
 wwwroot\css\app.css
 wwwroot\css\belongings.css
+wwwroot\css\discipline-policy.css
 wwwroot\css\floor-audit.css
 wwwroot\css\floor-management.css
 wwwroot\css\floor-monitoring.css
+wwwroot\css\hr-overview.css
+wwwroot\css\hr.css
 wwwroot\css\operations.css
 wwwroot\css\org-structure.css
 wwwroot\css\ptc-portal.css
@@ -23,6 +26,7 @@ wwwroot\fonts\OFL-NotoSansArabic.txt
 wwwroot\img\logo-dark.png
 wwwroot\img\logo-light.png
 wwwroot\img\logo-mark.png
+wwwroot\img\moe-logo.png
 wwwroot\js\app.js
 wwwroot\js\arrivals.js
 wwwroot\js\attendance.js
@@ -31,6 +35,8 @@ wwwroot\js\dashboard-chart.js
 wwwroot\js\duties.js
 wwwroot\js\floor-audit.js
 wwwroot\js\floor-monitoring.js
+wwwroot\js\hr-overview.js
+wwwroot\js\hr.js
 wwwroot\js\incidents.js
 wwwroot\js\operations.js
 wwwroot\js\org-structure.js
@@ -114,3 +120,8 @@ E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\js\ptc-live.js
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\floor-monitoring.css
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\js\floor-monitoring.js
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\academic-belongings.css
+E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\hr-overview.css
+E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\hr.css
+E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\js\hr-overview.js
+E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\js\hr.js
+E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\discipline-policy.css

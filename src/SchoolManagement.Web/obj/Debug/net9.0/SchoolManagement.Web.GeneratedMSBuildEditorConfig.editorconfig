@@ -364,6 +364,10 @@ build_metadata.AdditionalFiles.CssScope =
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRGVwYXJ0bWVudHNcX01lbWJlcnMuY3NodG1s
 build_metadata.AdditionalFiles.CssScope = 
 
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/DisciplinePolicy/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRGlzY2lwbGluZVBvbGljeVxJbmRleC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
 [E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/Duties/Audit.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRHV0aWVzXEF1ZGl0LmNzaHRtbA==
 build_metadata.AdditionalFiles.CssScope = 
@@ -710,6 +714,134 @@ build_metadata.AdditionalFiles.CssScope =
 
 [E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/Home/Index.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSG9tZVxJbmRleC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/HrDocuments/DocumentCategories.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJEb2N1bWVudHNcRG9jdW1lbnRDYXRlZ29yaWVzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/HrDocuments/DocumentCategory.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJEb2N1bWVudHNcRG9jdW1lbnRDYXRlZ29yeS5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/HrDocuments/DocumentEdit.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJEb2N1bWVudHNcRG9jdW1lbnRFZGl0LmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/HrDocuments/DocumentFolder.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJEb2N1bWVudHNcRG9jdW1lbnRGb2xkZXIuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/HrDocuments/DocumentRemove.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJEb2N1bWVudHNcRG9jdW1lbnRSZW1vdmUuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/HrDocuments/DocumentReview.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJEb2N1bWVudHNcRG9jdW1lbnRSZXZpZXcuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/HrDocuments/Documents.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJEb2N1bWVudHNcRG9jdW1lbnRzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/HrDocuments/DocumentUpload.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJEb2N1bWVudHNcRG9jdW1lbnRVcGxvYWQuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/HrDocuments/StaffDocuments.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJEb2N1bWVudHNcU3RhZmZEb2N1bWVudHMuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/HrDocuments/_CategoryList.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJEb2N1bWVudHNcX0NhdGVnb3J5TGlzdC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/HrDocuments/_DocumentsList.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJEb2N1bWVudHNcX0RvY3VtZW50c0xpc3QuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/HrPermissions/Permissions.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJQZXJtaXNzaW9uc1xQZXJtaXNzaW9ucy5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/HrReports/Reports.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJSZXBvcnRzXFJlcG9ydHMuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/HrReports/_Report.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJSZXBvcnRzXF9SZXBvcnQuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/HrRequests/MyRequests.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJSZXF1ZXN0c1xNeVJlcXVlc3RzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/HrRequests/RequestDetails.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJSZXF1ZXN0c1xSZXF1ZXN0RGV0YWlscy5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/HrRequests/RequestForm.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJSZXF1ZXN0c1xSZXF1ZXN0Rm9ybS5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/HrRequests/Requests.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJSZXF1ZXN0c1xSZXF1ZXN0cy5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/HrRequests/_RequestsList.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJSZXF1ZXN0c1xfUmVxdWVzdHNMaXN0LmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/HrWorkPlans/WorkPlans.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJXb3JrUGxhbnNcV29ya1BsYW5zLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/HrWorkPlans/WorkPlanWeek.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJXb3JrUGxhbnNcV29ya1BsYW5XZWVrLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/HrWorkPlans/_Actual.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJXb3JrUGxhbnNcX0FjdHVhbC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/HrWorkPlans/_WorkPlanDay.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJXb3JrUGxhbnNcX1dvcmtQbGFuRGF5LmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/HrWorkPlans/_WorkPlanItems.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJXb3JrUGxhbnNcX1dvcmtQbGFuSXRlbXMuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/Hr/Charts/_Bars.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJcQ2hhcnRzXF9CYXJzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/Hr/Charts/_Donut.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJcQ2hhcnRzXF9Eb251dC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/Hr/Charts/_Line.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJcQ2hhcnRzXF9MaW5lLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/Hr/Denied.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJcRGVuaWVkLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/Hr/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJcSW5kZXguY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/Hr/Overview.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJcT3ZlcnZpZXcuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/Hr/_Dashboard.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJcX0Rhc2hib2FyZC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/Hr/_HrNav.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSHJcX0hyTmF2LmNzaHRtbA==
 build_metadata.AdditionalFiles.CssScope = 
 
 [E:/noo/SchoolManagement/src/SchoolManagement.Web/Views/ImportExport/Choose.cshtml]

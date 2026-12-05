@@ -1,5 +1,7 @@
 ﻿@model StaffProfileViewModel
 @inject SchoolManagement.Web.Services.IDutyAuditAccess DutyAudit
+@inject IStaffDocumentService HrDocuments
+@inject IHrAccess HrAccess
 @*
     Staff profile → Duty History: one row per assignment (primary or backup), the person's own
     outcome (an absent person never counts as having covered the duty; a declined backup request
@@ -67,6 +69,15 @@
         @if (await DutyAudit.CanAccessAsync())
         {
             <a class="btn btn--secondary" href="/duties/audit?staffId=@st.Id">@Ui.Icon("clipboard-check")Duty audit</a>
+        }
+        @* HR: the person's documents and work plan, for whoever holds those permissions over them (or the person themselves). *@
+        @if ((await HrDocuments.RightsAsync(st.Id)).View)
+        {
+            <a class="btn btn--secondary" href="/hr/documents/staff/@st.Id">@Ui.Icon("file-text")Documents</a>
+        }
+        @if ((await HrAccess.ReachAsync(HrPermission.WorkPlansView)).Covers(st.Id))
+        {
+            <a class="btn btn--secondary" href="/hr/work-plans/staff/@st.Id">@Ui.Icon("calendar-days")Work plan</a>
         }
     </div>
 </div>
