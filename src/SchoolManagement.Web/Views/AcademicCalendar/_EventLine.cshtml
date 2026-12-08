@@ -53,11 +53,12 @@
             {
                 <span class="sc-ev__meta">@Model.ContinuationText</span>
             }
-            @if (e.NeedsConfirmation || e.IsHidden)
+            @if (e.NeedsConfirmation || e.IsHidden || e.HiddenFromStudents)
             {
                 <span class="sc-ev__flags">
                     @if (e.NeedsConfirmation) { <span class="sc-flag sc-flag--confirm">@Ui.Icon("alert-circle", "icon--sm")To confirm</span> }
                     @if (e.IsHidden) { <span class="sc-flag">Hidden</span> }
+                    @if (e.HiddenFromStudents && !e.IsHidden) { <span class="sc-flag">Hidden from students</span> }
                 </span>
             }
         </span>

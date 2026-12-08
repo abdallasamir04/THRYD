@@ -249,13 +249,17 @@ public sealed class BelongingsService(SchoolDbContext db, ITimetableService time
 
     // ------------------------------------------------------------------ students
 
-    /// <summary>Students of the classes whose name belongs to the grade (existing classes and students).</summary>
-    public async Task<IReadOnlyList<StudentOption>> StudentsAsync(string? grade, CancellationToken ct = default)
+    /// <summary>Current (Active) students of the classes whose name belongs to the grade: leavers are not offered for new records.</summary>
+    public Task<IReadOnlyList<StudentOption>> StudentsAsync(string? grade, CancellationToken ct = default) =>
+        GradeStudentsAsync(grade, q => q.CurrentlyActive(), ct);
+
+    /// <summary>Students of the grade's classes, narrowed by <paramref name="eligible"/> (status eligibility only).</summary>
+    private async Task<IReadOnlyList<StudentOption>> GradeStudentsAsync(string? grade, Func<IQueryable<Student>, IQueryable<Student>> eligible, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(grade)) return [];
         var classIds = (await db.Classes.AsNoTracking().Select(c => new { c.Id, c.Name }).ToListAsync(ct))
             .Where(c => GradeCatalog.KeyOf(c.Name) == grade).Select(c => c.Id).ToList();
-        return await db.Students.AsNoTracking().Where(s => classIds.Contains(s.SchoolClassId))
+        return await eligible(db.Students.AsNoTracking()).Where(s => classIds.Contains(s.SchoolClassId))
             .OrderBy(s => s.FullName).Select(s => new StudentOption(s.Id, s.FullName, s.SchoolClass.Name)).ToListAsync(ct);
     }
 
@@ -336,8 +340,10 @@ public sealed class BelongingsService(SchoolDbContext db, ITimetableService time
     /// <summary>Student in the selected grade, date a school day of a configured quarter.</summary>
     private async Task<((int ClassId, int QuarterId)?, ServiceResult?)> ContextAsync(int studentId, DateOnly date, string? grade, CancellationToken ct)
     {
-        var student = await db.Students.AsNoTracking().Where(s => s.Id == studentId).Select(s => new { s.SchoolClassId, ClassName = s.SchoolClass.Name }).FirstOrDefaultAsync(ct);
-        if (student is null) return (null, ServiceResult.Fail("StudentId", "Choose a student from the list."));
+        var student = await db.Students.AsNoTracking().ActiveOn(db, date).Where(s => s.Id == studentId).Select(s => new { s.SchoolClassId, ClassName = s.SchoolClass.Name }).FirstOrDefaultAsync(ct);
+        if (student is null)
+            return (null, ServiceResult.Fail("StudentId", await db.Students.AnyAsync(s => s.Id == studentId, ct)
+                ? "This student was not active on that date." : "Choose a student from the list."));
         if (string.IsNullOrEmpty(grade) || GradeCatalog.KeyOf(student.ClassName) != grade)
             return (null, ServiceResult.Fail("StudentId", $"This student is in {student.ClassName}, not in {GradeCatalog.Label(grade)}. Choose a student of the selected grade."));
         if (!ScheduleRules.IsSchoolDay(date.DayOfWeek)) return (null, ServiceResult.Fail("Date", "Choose a school day (Sunday–Thursday)."));
@@ -430,9 +436,12 @@ public sealed class BelongingsService(SchoolDbContext db, ITimetableService time
 
     public async Task<IReadOnlyList<StudentWeekRow>> GradeWeekAsync(string grade, QuarterView quarter, int week, CancellationToken ct = default)
     {
-        var students = await StudentsAsync(grade, ct);
         var days = quarter.Weeks.FirstOrDefault(w => w.Number == week)?.Days ?? [];
-        if (students.Count == 0 || days.Count == 0) return [];
+        if (days.Count == 0) return [];
+        // Students Active at the start or the end of that week: a leaver keeps the weeks they attended.
+        var (first, last) = (days[0], days[^1]);
+        var students = await GradeStudentsAsync(grade, q => q.ActiveOnEither(db, first, last), ct);
+        if (students.Count == 0) return [];
         var ids = students.Select(s => s.Id).ToList();
         var (from, to) = (days[0], days[^1]);
         var rows = await db.BelongingsRecords.AsNoTracking().Where(r => ids.Contains(r.StudentId) && r.Date >= from && r.Date <= to)

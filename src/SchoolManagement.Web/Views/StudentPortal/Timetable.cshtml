@@ -1,0 +1,32 @@
+@model PortalTimetable?
+@{
+    ViewData["Title"] = "My timetable";
+    var today = SchoolTime.Today;
+}
+<h1 class="sp-title">My timetable</h1>
+@if (Model is null) { <p class="sp-muted">No timetable.</p> }
+else
+{
+    <p class="sp-sub">Week of @Model.Week.ToString("d MMM yyyy")</p>
+    <div class="sp-weeknav">
+        <a class="btn btn--secondary" href="/student/timetable?week=@SchoolWeek.Iso(Model.Week.AddDays(-7))">@Ui.Icon("chevron-left", "icon--sm")Previous week</a>
+        <a class="btn btn--secondary" href="/student/timetable">This week</a>
+        <a class="btn btn--secondary" href="/student/timetable?week=@SchoolWeek.Iso(Model.Week.AddDays(7))"><span>Next week</span>@Ui.Icon("chevron-right", "icon--sm")</a>
+    </div>
+    <div class="sp-days">
+        @foreach (var d in Model.Days)
+        {
+            <section class="sp-card sp-day@(d.Date == today ? " is-today" : "")">
+                <h2>@d.Date.ToString("dddd d MMM")</h2>
+                @if (d.Periods.Count == 0) { <p class="sp-muted">No lessons.</p> }
+                else
+                {
+                    <ul class="sp-list">@foreach (var p in d.Periods)
+                    {
+                        <li class="sp-period@(p.IsBreak ? " sp-period--break" : "")"><span>@(p.IsBreak ? p.Name : p.Subject)@(p.Cancelled ? " (cancelled)" : "")@(p.Teacher is null ? "" : " · " + p.Teacher)</span><span class="sp-muted">@p.Times</span></li>
+                    }</ul>
+                }
+            </section>
+        }
+    </div>
+}

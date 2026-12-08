@@ -154,6 +154,7 @@ public sealed class AccountProvisioningService(SchoolDbContext db, UserManager<A
         if (!currentUser.IsSuperAdmin) return (ServiceResult.Fail("", "Only the Super Admin can reset passwords."), null);
         var user = await users.FindByIdAsync(userId);
         if (user is null) return (ServiceResult.Fail("", "This account does not exist."), null);
+        if (user.StudentId is not null) return (ServiceResult.Fail("", StudentAccountsElsewhere), null);
         var password = PasswordGenerator.New();
         var token = await users.GeneratePasswordResetTokenAsync(user);
         var result = await users.ResetPasswordAsync(user, token, password);   // also renews the security stamp: open sessions end
@@ -172,6 +173,7 @@ public sealed class AccountProvisioningService(SchoolDbContext db, UserManager<A
         if (!currentUser.IsSuperAdmin) return ServiceResult.Fail("", "Only the Super Admin can disable or reactivate accounts.");
         var user = await users.FindByIdAsync(userId);
         if (user is null) return ServiceResult.Fail("", "This account does not exist.");
+        if (user.StudentId is not null) return ServiceResult.Fail("", StudentAccountsElsewhere);
         if (user.IsDisabled == disabled) return ServiceResult.Ok();
         if (disabled && await IsLastSuperAdminAsync(user)) return ServiceResult.Fail("", "The last active Super Admin account cannot be disabled.");
         if (!disabled && user.StaffMemberId is { } sid && await db.StaffMembers.AnyAsync(s => s.Id == sid && s.ArchivedAt != null, ct))
@@ -184,12 +186,17 @@ public sealed class AccountProvisioningService(SchoolDbContext db, UserManager<A
         return ServiceResult.Ok();
     }
 
+    /// <summary>Student accounts are managed only under Students → Student Accounts (passwords only in the Excel export).</summary>
+    public const string StudentAccountsElsewhere = "This is a student account. Manage it under Students → Student Accounts.";
+
     public async Task<ServiceResult> SetRoleAsync(string userId, string role, CancellationToken ct = default)
     {
         if (!currentUser.IsSuperAdmin) return ServiceResult.Fail("", "Only the Super Admin can change roles.");
-        if (!AppRoles.All.Contains(role)) return ServiceResult.Fail("Role", "Choose an existing role.");
+        // Student is never assignable here: only student provisioning links an account to a student.
+        if (!AppRoles.StaffAssignable.Contains(role)) return ServiceResult.Fail("Role", "Choose an existing role.");
         var user = await users.FindByIdAsync(userId);
         if (user is null) return ServiceResult.Fail("", "This account does not exist.");
+        if (user.StudentId is not null) return ServiceResult.Fail("", StudentAccountsElsewhere);
         var current = await users.GetRolesAsync(user);
         if (current.Count == 1 && current[0] == role) return ServiceResult.Ok();
         if (role != AppRoles.SuperAdmin && await IsLastSuperAdminAsync(user)) return ServiceResult.Fail("", "The last active Super Admin keeps the Super Admin role.");

@@ -230,36 +230,8 @@ public class ManagementController(IManagementService members, IManagementTaskSer
         return FormView("MemberForm", model);
     }
 
-    [HttpGet("members/{id:int}")]
-    public async Task<IActionResult> Profile(int id, [FromQuery] TaskListQuery query, CancellationToken ct)
-    {
-        var member = await members.GetAsync(id, ct);
-        if (member is null) return NotFoundResult("This Management Team member no longer exists.");
-        query.MemberId = id;
-        var counts = await tasks.CountsAsync(id, ct);
-        var list = new TaskIndexViewModel
-        {
-            Query = query,
-            Result = await tasks.ListAsync(query, ct),
-            Counts = counts,
-            BaseUrl = $"/management/members/{id}",
-        };
-        if (IsAjax) return PartialView("~/Views/ManagementTasks/_TaskList.cshtml", list);
-        return View(new ManagementProfileViewModel
-        {
-            Member = member,
-            Counts = counts,
-            Tasks = list,
-            History = await tasks.HistoryAsync(id, 40, ct),
-            Positions = await members.PositionHistoryAsync(id, ct),
-            Org = await org.StaffAsync(id, ct),
-            CanManageOrg = await orgAccess.CanManageAsync(ct),
-            Roster = await HttpContext.RequestServices.GetRequiredService<Services.TeachingRoster.IStaffRosterQuery>().ProfileAsync(id, ct),
-        });
-    }
-
     [HttpGet("members/{id:int}/edit")]
-    public async Task<IActionResult> Edit(int id, CancellationToken ct)
+    public async Task<IActionResult> Edit(int id, [FromServices] ICurrentUser user, [FromServices] Services.StaffRecords.IStaffRecordsService records, CancellationToken ct)
     {
         var m = await members.GetAsync(id, ct);
         if (m is null) return NotFoundResult("This Management Team member no longer exists.");
@@ -271,6 +243,9 @@ public class ManagementController(IManagementService members, IManagementTaskSer
             PositionChoice = PositionChoices.Of(m.Position, m.CustomPositionId),
             ContactNumber = m.ContactNumber,
             Email = m.Email,
+            // The second phone number is part of the restricted staff record: the Super Admin edits it here.
+            CanEditSecondPhone = user.IsSuperAdmin,
+            SecondaryContactNumber = user.IsSuperAdmin ? await records.SecondaryPhoneAsync(id, ct) : null,
             AppointedOn = m.AppointedOn,
             Holders = await members.PositionHoldersAsync(id, ct),
             CustomPositions = await members.CustomPositionsAsync(id, ct),
@@ -278,14 +253,20 @@ public class ManagementController(IManagementService members, IManagementTaskSer
     }
 
     [HttpPost("members/{id:int}/edit"), ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int id, ManagementMemberFormModel model, CancellationToken ct)
+    public async Task<IActionResult> Edit(int id, ManagementMemberFormModel model, [FromServices] ICurrentUser user,
+        [FromServices] Services.StaffRecords.IStaffRecordsService records, CancellationToken ct)
     {
         model.Id = id;
+        model.CanEditSecondPhone = user.IsSuperAdmin;
         var input = model.ToInput();
         if (input is null) ModelState.AddModelError(nameof(model.Position), "Choose a position from the list.");
+        if (model.CanEditSecondPhone && Services.StaffRecords.StaffRecordsService.CheckSecondaryPhone(model.SecondaryContactNumber, model.ContactNumber, out _) is { } phoneError)
+            ModelState.AddModelError(nameof(model.SecondaryContactNumber), phoneError);
         if (ModelState.IsValid && input is not null)
         {
             var result = await members.UpdateAsync(id, input, ct);
+            if (result.Succeeded && model.CanEditSecondPhone)
+                result = await records.SaveSecondaryPhoneAsync(id, model.SecondaryContactNumber, "Edit profile", ct);
             if (result.Succeeded)
                 return Saved($"{model.FullName.Trim()} was updated.", IsAjax ? null : (await members.GetAsync(id, ct)) is { } saved ? ManagementTeams.Href(saved) : null);
             AddErrors(result);

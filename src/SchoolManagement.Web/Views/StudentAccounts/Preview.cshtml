@@ -1,0 +1,69 @@
+@model ProvisionPreview
+@*
+    Dry run of "create all student accounts": what would happen for every student and the address each would get. Nothing is
+    created until the Super Admin confirms. No passwords exist yet (they are generated during the run, only into the workbook).
+*@
+@{
+    ViewData["Title"] = "Create student accounts";
+    ViewData["Nav"] = "StudentAccounts";
+    var rows = Model.Rows;
+}
+<div class="page-head">
+    <div class="page-head__text">
+        <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/students/accounts">Student accounts</a></li><li><span aria-current="page">Create accounts</span></li></ol>
+        <h1 class="page-title">Create student accounts — dry run</h1>
+        <p class="page-sub">Nothing has been created yet. Check the addresses below, then confirm. The passwords are generated during the run and appear only in the Excel workbook.</p>
+    </div>
+</div>
+
+<ul class="kpis" aria-label="Dry run">
+    <li><div class="kpi kpi--blue"><span class="kpi__icon">@Ui.Icon("users")</span><p class="kpi__label">Students considered</p><p class="kpi__value">@Model.Considered</p><p class="kpi__meta">@Model.Active active</p></div></li>
+    <li><div class="kpi kpi--ok"><span class="kpi__icon">@Ui.Icon("user-plus")</span><p class="kpi__label">Accounts to create</p><p class="kpi__value">@Model.ToCreate</p><p class="kpi__meta">@Model.Existing already exist</p></div></li>
+    <li><div class="kpi kpi--orange"><span class="kpi__icon">@Ui.Icon("hash")</span><p class="kpi__label">Numbered addresses</p><p class="kpi__value">@Model.Numbered</p><p class="kpi__meta">@Model.StaffConflicts because of a staff address · @Model.Compound compound names</p></div></li>
+    <li><div class="kpi kpi--warn"><span class="kpi__icon">@Ui.Icon("alert-triangle")</span><p class="kpi__label">Not included</p><p class="kpi__value">@(Model.Skipped + Model.NeedsReview)</p><p class="kpi__meta">@Model.Skipped not active · @Model.NeedsReview need review</p></div></li>
+</ul>
+
+@if (Model.ToCreate > 0)
+{
+    <form class="card" method="post" action="/students/accounts/provision" aria-labelledby="confirm-title"
+          onsubmit="return confirm('Create @Model.ToCreate student accounts now? The workbook with their passwords will be stored under Exports.');">
+        @Html.AntiForgeryToken()
+        <div class="card__head"><h2 class="card__title" id="confirm-title">@Ui.Icon("user-plus")Confirm</h2></div>
+        <div class="card__body">
+            <label class="switch"><input type="checkbox" name="confirmed" value="true" required /><span class="switch__track" aria-hidden="true"></span><span>I have checked the dry run. Create the @Model.ToCreate accounts.</span></label>
+        </div>
+        <div class="card__foot results-bar__actions">
+            <button class="btn btn--primary" type="submit">@Ui.Icon("user-plus", "icon--sm")Create @Model.ToCreate accounts</button>
+            <a class="btn btn--secondary" href="/students/accounts">Cancel</a>
+        </div>
+    </form>
+}
+else
+{
+    <div class="notice notice--success">@Ui.Icon("check-circle")<div class="notice__body"><strong>Nothing to create.</strong>Every active student already has an account or needs review.</div></div>
+}
+
+<section class="card table-card">
+    <div class="card__head"><h2 class="card__title">@Ui.Icon("list")Students (@rows.Count)</h2></div>
+    <div class="table-wrap"><table class="table table--stack">
+        <thead><tr><th scope="col">Student</th><th scope="col">Class</th><th scope="col">Outcome</th><th scope="col">Login e-mail</th><th scope="col">Note</th></tr></thead>
+        <tbody>
+            @foreach (var r in rows.OrderBy(r => r.Outcome == "Create" ? 1 : 0).ThenBy(r => r.ClassName).ThenBy(r => r.FullName))
+            {
+                <tr>
+                    <td data-label="Student">@r.FullName</td>
+                    <td data-label="Class">@r.ClassName</td>
+                    <td data-label="Outcome">@switch (r.Outcome)
+                    {
+                        case "Create": <span class="badge badge--success">Create</span> break;
+                        case "Existing": <span class="badge badge--neutral">Existing</span> break;
+                        case "Needs review": <span class="badge badge--warning">Needs review</span> break;
+                        default: <span class="badge badge--neutral">@r.Outcome</span> break;
+                    }</td>
+                    <td data-label="Login e-mail">@(r.Email ?? "—")</td>
+                    <td data-label="Note">@(r.Reason ?? string.Join(" · ", new[] { r.Compound ? "compound name" : null, r.Numbered ? (r.StaffConflict ? "numbered (staff address)" : "numbered") : null }.Where(x => x is not null)))</td>
+                </tr>
+            }
+        </tbody>
+    </table></div>
+</section>

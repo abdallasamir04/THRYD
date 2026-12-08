@@ -30,6 +30,36 @@ public sealed class AccountOptions
 
     /// <summary>The dedicated Super Admin account (no staff record).</summary>
     public string SuperAdminEmail { get; set; } = "superadmin@royalkings.com";
+
+    /// <summary>
+    /// Since the owner's later decision of 2026-12-06 appsettings.json sets this false: one sign-in page for every role (Super
+    /// Admin, staff, students), each landing on its own side. The code default stays true (the safe choice). True: the
+    /// sign-in page is the Super Admin portal: only an account in the
+    /// <see cref="Entities.AppRoles.SuperAdmin"/> role can sign in, and any other account's open session is ended on its next
+    /// request. Staff accounts stay in the database unchanged. False restores staff sign-in with least-privilege access.
+    /// </summary>
+    public bool SuperAdminOnly { get; set; } = true;
+
+    /// <summary>
+    /// The Student Portal (default off until the school opens it): students in the <see cref="Entities.AppRoles.Student"/>
+    /// role may sign in (even while <see cref="SuperAdminOnly"/> keeps staff out) and see only their own records at /student.
+    /// Off: student accounts are refused at sign-in and their open sessions end, exactly like staff accounts in the
+    /// Super-Admin-only portal. Student accounts can be created by the Super Admin either way.
+    /// </summary>
+    public bool StudentPortalEnabled { get; set; }
+}
+
+/// <summary>
+/// Who may hold a session (one rule for the sign-in form and for open sessions): the Super Admin always; a student account
+/// only while the Student Portal is open; a staff account only when the portal is not Super-Admin-only.
+/// </summary>
+public static class SignInPolicy
+{
+    public static bool Allows(AccountOptions options, bool isSuperAdmin, bool isStudent) =>
+        isSuperAdmin || (isStudent ? options.StudentPortalEnabled : !options.SuperAdminOnly);
+
+    public static bool Allows(AccountOptions options, ClaimsPrincipal user) =>
+        Allows(options, user.IsInRole(Entities.AppRoles.SuperAdmin), user.IsInRole(Entities.AppRoles.Student));
 }
 
 /// <summary>Claims added to a signed-in account (read by <see cref="HttpCurrentUser"/>): the linked staff record and display name.</summary>
@@ -37,6 +67,9 @@ public static class AccountClaims
 {
     public const string StaffId = "thryd:staff_id";
     public const string DisplayName = "thryd:display_name";
+
+    /// <summary>The linked student (student accounts only); set from <see cref="Entities.AppUser.StudentId"/>, never from the browser.</summary>
+    public const string StudentId = "thryd:student_id";
 }
 
 /// <summary>Puts the account's linked staff record (server-side, never from the browser) and display name in the sign-in cookie.</summary>
@@ -48,6 +81,7 @@ public sealed class ThrydClaimsFactory(UserManager<AppUser> users, RoleManager<I
         var identity = await base.GenerateClaimsAsync(user);
         identity.AddClaim(new Claim(AccountClaims.DisplayName, user.DisplayName));
         if (user.StaffMemberId is { } staffId) identity.AddClaim(new Claim(AccountClaims.StaffId, staffId.ToString(CultureInfo.InvariantCulture)));
+        if (user.StudentId is { } studentId) identity.AddClaim(new Claim(AccountClaims.StudentId, studentId.ToString(CultureInfo.InvariantCulture)));
         return identity;
     }
 }
@@ -127,7 +161,7 @@ public interface IAccountAudit
 {
     /// <summary>Adds an event to the context; the caller's SaveChanges writes it (with <paramref name="save"/>, saved now).</summary>
     Task AddAsync(AccountAuditAction action, AppUser? target, string? oldValue = null, string? newValue = null, string? detail = null, bool save = false,
-        CancellationToken ct = default, string? targetName = null);
+        CancellationToken ct = default, string? targetName = null, int? targetStudentId = null);
 }
 
 public sealed class AccountAudit(SchoolDbContext db, IHttpContextAccessor http) : IAccountAudit
@@ -135,7 +169,7 @@ public sealed class AccountAudit(SchoolDbContext db, IHttpContextAccessor http) 
     private static string? Cut(string? s) => s is null ? null : s.Length <= AccountAuditEvent.TextMaxLength ? s : s[..AccountAuditEvent.TextMaxLength];
 
     public async Task AddAsync(AccountAuditAction action, AppUser? target, string? oldValue = null, string? newValue = null, string? detail = null, bool save = false,
-        CancellationToken ct = default, string? targetName = null)
+        CancellationToken ct = default, string? targetName = null, int? targetStudentId = null)
     {
         var principal = http.HttpContext?.User;
         var signedIn = principal?.Identity?.IsAuthenticated == true;
@@ -147,6 +181,7 @@ public sealed class AccountAudit(SchoolDbContext db, IHttpContextAccessor http) 
             ActorName = Cut(signedIn ? principal!.FindFirstValue(AccountClaims.DisplayName) ?? principal.Identity!.Name : http.HttpContext is null ? "System command" : null),
             TargetUserId = target?.Id,
             TargetStaffMemberId = target?.StaffMemberId,
+            TargetStudentId = target?.StudentId ?? targetStudentId,
             TargetName = Cut(target?.DisplayName ?? targetName),
             OldValue = Cut(oldValue),
             NewValue = Cut(newValue),

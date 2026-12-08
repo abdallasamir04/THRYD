@@ -1,0 +1,176 @@
+@model QualificationEditor
+@*
+    The qualification editor: (1) the official English record, (2) the Arabic text — editable, while the wording exactly as
+    extracted from the source stays read-only — and (3) verification. Verified needs a supporting document or a written reference
+    to the document that was checked; a translation is never evidence.
+*@
+@{
+    var modal = Context.Request.IsAjax();
+    if (modal) { Layout = null; }
+    var x = Model.Input;
+    var editing = x.Id is not null;
+    ViewData["Title"] = (editing ? "Edit qualification · " : "Record qualification · ") + Model.StaffName;
+    ViewData["Nav"] = "Staff";
+    var maxYear = SchoolWeek.Today.Year + 1;
+    var q = Model.Record;
+    string[] degreeTypes = ["Bachelor's degree", "Licence (Bachelor's degree)", "Diploma", "Higher diploma", "Master's degree", "Doctorate", "Secondary technical diploma", "Secondary school certificate", "Not stated"];
+    var back = Context.Request.Headers.Referer.ToString() is { Length: > 0 } referer && Uri.TryCreate(referer, UriKind.Absolute, out var u) ? u.PathAndQuery : "/staff/records";
+}
+@section Head { <link rel="stylesheet" href="~/css/staff-records.css" asp-append-version="true" /> }
+<div class="@(modal ? "modal__content" : "card form-page") srx-qedit" data-modal-wide>
+    <form action="/staff/records/@Model.StaffId/qualification" method="post" data-ajax-form="@(modal ? "" : null)" data-loading autocomplete="off" style="display:contents">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="back" value="@back" />
+        @if (editing) { <input type="hidden" name="Input.Id" value="@x.Id" /> }
+        @if (!editing && x.SourceValueId is { } sv) { <input type="hidden" name="Input.SourceValueId" value="@sv" /> }
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon("graduation-cap", "icon--lg")</span>
+            <div>
+                <h2 class="modal__title">@(editing ? "Edit qualification" : "Record qualification")</h2>
+                <p class="modal__sub" dir="auto">@Model.StaffName</p>
+            </div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body">
+            <div asp-validation-summary="All" class="validation-summary-errors"></div>
+            @if (Model.Guidance is { } guidance) { <p class="notice notice--info">@Ui.Icon("info", "icon--sm")@guidance</p> }
+
+            <fieldset class="srx-part">
+                <legend class="srx-part__title"><span class="srx-part__n">1</span>Qualification in English</legend>
+                <div class="field">
+                    <label class="label" for="q-title">Official English title <span class="req" aria-hidden="true">*</span></label>
+                    <input class="input" id="q-title" name="Input.Title" value="@x.Title" maxlength="@StaffQualification.TitleMaxLength" required data-autofocus
+                           data-val="true" data-val-required="Enter the English qualification." placeholder="e.g. Bachelor of Arts and Education" />
+                    <span data-valmsg-for="Input.Title" class="field-validation-error"></span>
+                    <span class="hint">Use the title the awarding university uses in English. Do not add a faculty, university or grade the documents do not state.</span>
+                </div>
+                <div class="form-grid form-grid--2">
+                    <div class="field">
+                        <label class="label" for="q-degree">Degree type</label>
+                        <input class="input" id="q-degree" name="Input.DegreeType" value="@x.DegreeType" maxlength="@StaffQualification.DegreeTypeMaxLength" list="q-degree-types" />
+                        <datalist id="q-degree-types">@foreach (var d in degreeTypes) { <option value="@d"></option> }</datalist>
+                        <span data-valmsg-for="Input.DegreeType" class="field-validation-error"></span>
+                    </div>
+                    <div class="field">
+                        <label class="label" for="q-faculty">Faculty</label>
+                        <input class="input" id="q-faculty" name="Input.Faculty" value="@x.Faculty" maxlength="@StaffQualification.FacultyMaxLength" placeholder="Only if a document names it" />
+                        <span data-valmsg-for="Input.Faculty" class="field-validation-error"></span>
+                    </div>
+                    <div class="field">
+                        <label class="label" for="q-spec">Specialization</label>
+                        <input class="input" id="q-spec" name="Input.Specialization" value="@x.Specialization" maxlength="@StaffQualification.SpecializationMaxLength" />
+                        <span data-valmsg-for="Input.Specialization" class="field-validation-error"></span>
+                    </div>
+                    <div class="field">
+                        <label class="label" for="q-inst">University / institution</label>
+                        <input class="input" id="q-inst" name="Input.Institution" value="@x.Institution" maxlength="@StaffQualification.InstitutionMaxLength" placeholder="Only if a document names it" />
+                        <span data-valmsg-for="Input.Institution" class="field-validation-error"></span>
+                    </div>
+                    <div class="field">
+                        <label class="label" for="q-year">Graduation year</label>
+                        <input class="input" type="number" id="q-year" name="Input.GraduationYear" value="@x.GraduationYear" min="@StaffQualification.MinYear" max="@maxYear" step="1" inputmode="numeric" />
+                        <span data-valmsg-for="Input.GraduationYear" class="field-validation-error"></span>
+                    </div>
+                    <div class="field">
+                        <label class="label" for="q-grade">Grade</label>
+                        <input class="input" id="q-grade" name="Input.Grade" value="@x.Grade" maxlength="@StaffQualification.GradeMaxLength" placeholder="e.g. Good (Jayyid)" />
+                        <span data-valmsg-for="Input.Grade" class="field-validation-error"></span>
+                    </div>
+                </div>
+            </fieldset>
+
+            <fieldset class="srx-part">
+                <legend class="srx-part__title"><span class="srx-part__n">2</span>Arabic text</legend>
+                @if (Model.Extracted is { } extracted)
+                {
+                    <div class="srx-extracted">
+                        <span class="srx-extracted__label">@Ui.Icon("lock", "icon--xs")As extracted from the source — kept unchanged</span>
+                        <bdi class="srx-extracted__text" dir="auto">@extracted</bdi>
+                    </div>
+                }
+                @if (Model.Wordings.Count > 0)
+                {
+                    <div class="srx-wordings">
+                        <p class="srx-extracted__label">@Ui.Icon("database", "icon--xs")What the source workbooks say</p>
+                        <ul>
+                            @foreach (var (where, text) in Model.Wordings)
+                            {
+                                <li><span class="srx-muted">@where</span><bdi dir="auto">@text</bdi></li>
+                            }
+                        </ul>
+                    </div>
+                }
+                <div class="field">
+                    <label class="label" for="q-ar">Arabic wording</label>
+                    <textarea class="input srx-textarea srx-textarea--ar" id="q-ar" name="Input.ArabicText" rows="2" maxlength="@StaffQualification.OriginalTextMaxLength" dir="rtl" lang="ar">@x.ArabicText</textarea>
+                    <span data-valmsg-for="Input.ArabicText" class="field-validation-error"></span>
+                    <span class="hint">Correct the Arabic here if the source has a typo; the extracted wording above is preserved as evidence.</span>
+                </div>
+            </fieldset>
+
+            <fieldset class="srx-part">
+                <legend class="srx-part__title"><span class="srx-part__n">3</span>Verification</legend>
+                <div class="srx-status-pick" role="radiogroup" aria-label="Verification status">
+                    @foreach (var st in StaffRecordsLabels.Statuses)
+                    {
+                        <label class="srx-status-pick__opt">
+                            <input type="radio" name="Input.Status" value="@st" checked="@(x.Status == st)" />
+                            <span><span class="srx-status srx-status--@StaffRecordsLabels.Tone(st)">@StaffRecordsLabels.Status(st)</span><small>@StaffRecordsLabels.StatusHint(st)</small></span>
+                        </label>
+                    }
+                </div>
+                <span data-valmsg-for="Input.Status" class="field-validation-error"></span>
+                <dl class="srx-dl srx-dl--compact">
+                    <div><dt>Source</dt><dd>@(Model.SourceReference ?? "Entered in THRYD")</dd></div>
+                    @if (q is not null)
+                    {
+                        <div><dt>Last updated</dt><dd>@(q.UpdatedBy ?? q.CreatedBy ?? "Import") · @Ui.DateTime(q.UpdatedAt)</dd></div>
+                        @if (q.VerifiedAt is { } va) { <div><dt>Verified</dt><dd>@(q.VerifiedBy ?? "Super Admin") · @Ui.DateTime(va)</dd></div> }
+                    }
+                </dl>
+                <div class="form-grid form-grid--2">
+                    <div class="field">
+                        <label class="label" for="q-doc">Supporting document</label>
+                        <select class="input" id="q-doc" name="Input.SupportingDocumentId">
+                            <option value="">@(Model.Documents.Count == 0 ? "No graduation certificate uploaded" : "None selected")</option>
+                            @foreach (var d in Model.Documents)
+                            {
+                                <option value="@d.Id" selected="@(x.SupportingDocumentId == d.Id)">@d.Label</option>
+                            }
+                        </select>
+                        <span data-valmsg-for="Input.SupportingDocumentId" class="field-validation-error"></span>
+                    </div>
+                    <div class="field">
+                        <label class="label" for="q-ref">Document reference</label>
+                        <input class="input" id="q-ref" name="Input.DocumentReference" value="@x.DocumentReference" maxlength="@StaffQualification.DocumentReferenceMaxLength" dir="auto" placeholder="e.g. original certificate seen 8 Dec 2026" />
+                        <span data-valmsg-for="Input.DocumentReference" class="field-validation-error"></span>
+                    </div>
+                </div>
+                <div class="field">
+                    <label class="label" for="q-vnote">Verification note</label>
+                    <textarea class="input srx-textarea" id="q-vnote" name="Input.VerificationNote" rows="2" maxlength="@StaffQualification.VerificationNoteMaxLength" dir="auto">@x.VerificationNote</textarea>
+                    <span data-valmsg-for="Input.VerificationNote" class="field-validation-error"></span>
+                </div>
+                <p class="hint">Verified requires a supporting document or a reference to the document you checked. An English translation alone never makes a qualification Verified.</p>
+            </fieldset>
+
+            <div class="field">
+                <label class="label" for="q-reason">Reason for the change (optional)</label>
+                <input class="input" id="q-reason" name="Input.Reason" value="@x.Reason" maxlength="@StaffChangeLog.ReasonMaxLength" dir="auto" placeholder="e.g. corrected after seeing the certificate" />
+                <span data-valmsg-for="Input.Reason" class="field-validation-error"></span>
+            </div>
+
+            @if (Model.History.Count > 0)
+            {
+                <details class="srx-versions">
+                    <summary>@Ui.Icon("clock", "icon--sm")Change history <span class="srx-count">@Model.History.Count</span></summary>
+                    <partial name="_HistoryList" model="Model.History" />
+                </details>
+            }
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Cancel</button> } else { <a class="btn btn--secondary" href="/staff/records">Cancel</a> }
+            <button class="btn btn--primary" type="submit">@Ui.Icon("check")Save qualification</button>
+        </div>
+    </form>
+</div>

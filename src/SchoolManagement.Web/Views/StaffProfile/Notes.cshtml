@@ -1,0 +1,107 @@
+@model StaffRecordPage
+@*
+    Staff profile → HR Notes & History (Super Admin): restricted HR notes (append-only; a removed note stays, marked removed),
+    and the change history of the profile fields: who changed what, the old and new value, when, and through which page or import.
+*@
+@{
+    var h = Model.Header;
+    ViewData["Title"] = h.FullName;
+    ViewData["Nav"] = "StaffMembers";
+    var active = Model.Notes.Where(n => n.RemovedAt is null).ToList();
+    var removed = Model.Notes.Where(n => n.RemovedAt is not null).ToList();
+}
+
+<partial name="_StaffHeader" model="Model" />
+
+<div class="stp-stack">
+    <section class="card sp-card" aria-labelledby="nt-title">
+        <div class="sp-card__head">
+            <h2 class="sp-card__title" id="nt-title"><span class="sp-card__icon sp-tone--amber">@Ui.Icon("message-circle")</span>HR notes <span class="stp-count">@active.Count</span></h2>
+            <span class="badge badge--neutral">@Ui.Icon("lock", "icon--sm")Super Admin only</span>
+        </div>
+        <form class="stp-note-form" action="@h.Href(StaffTab.Notes)/add" method="post" data-ajax-form data-loading>
+            @Html.AntiForgeryToken()
+            <label class="visually-hidden" for="note-text">New note</label>
+            <textarea class="input" id="note-text" name="text" rows="3" maxlength="@StaffNote.TextMaxLength" dir="auto" placeholder="Write a note…" required></textarea>
+            <div class="stp-note-form__row">
+                <label class="visually-hidden" for="note-cat">Category</label>
+                <select class="input select" id="note-cat" name="category">
+                    <option value="General">General</option>
+                    <option value="HiringPaperwork">Hiring paperwork</option>
+                </select>
+                <button class="btn btn--primary btn--sm" type="submit">@Ui.Icon("plus", "icon--sm")Add note</button>
+            </div>
+        </form>
+        @if (active.Count == 0)
+        {
+            <p class="stp-empty">No HR notes.</p>
+        }
+        else
+        {
+            <ul class="stp-notes">
+                @foreach (var n in active)
+                {
+                    <li class="stp-note">
+                        <div class="stp-note__head">
+                            <span class="badge @(n.Category == StaffNoteCategory.HiringPaperwork ? "badge--warning" : "badge--neutral")">@StaffSourceLabels.Category(n.Category)</span>
+                            <span class="stp-note__meta">@Ui.DateTime(n.CreatedAt)@(n.CreatedBy is null ? "" : " · " + n.CreatedBy)</span>
+                            <form action="@h.Href(StaffTab.Notes)/@n.Id/remove" method="post" data-ajax-form data-confirm="The note will be marked as removed. It stays in the record." data-confirm-title="Remove this note?" data-confirm-button="Remove">
+                                @Html.AntiForgeryToken()
+                                <button class="icon-btn icon-btn--danger" type="submit" title="Remove" aria-label="Remove note">@Ui.Icon("trash", "icon--sm")</button>
+                            </form>
+                        </div>
+                        <p class="stp-note__text" dir="auto">@n.Text</p>
+                    </li>
+                }
+            </ul>
+        }
+        @if (removed.Count > 0)
+        {
+            <details class="stp-removed">
+                <summary>@Ui.Plural(removed.Count, "removed note", "removed notes")</summary>
+                <ul class="stp-notes">
+                    @foreach (var n in removed)
+                    {
+                        <li class="stp-note is-removed">
+                            <p class="stp-note__text" dir="auto">@n.Text</p>
+                            <p class="stp-note__meta">Added @Ui.DateTime(n.CreatedAt)@(n.CreatedBy is null ? "" : " by " + n.CreatedBy) · removed @Ui.DateTime(n.RemovedAt!.Value)@(n.RemovedBy is null ? "" : " by " + n.RemovedBy)</p>
+                        </li>
+                    }
+                </ul>
+            </details>
+        }
+    </section>
+
+    <section class="card sp-card" aria-labelledby="ch-title">
+        <div class="sp-card__head">
+            <div>
+                <h2 class="sp-card__title" id="ch-title"><span class="sp-card__icon sp-tone--rose">@Ui.Icon("clock")</span>Change history</h2>
+                <p class="card__sub">Profile field changes, newest first@(Model.Changes.Count == 200 ? " (latest 200)" : "").</p>
+            </div>
+        </div>
+        @if (Model.Changes.Count == 0)
+        {
+            <p class="stp-empty">No changes recorded yet. Changes made from now on are recorded here.</p>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table table--stack stp-history">
+                    <thead><tr><th scope="col">When</th><th scope="col">Field</th><th scope="col">Old value</th><th scope="col">New value</th><th scope="col">By</th></tr></thead>
+                    <tbody>
+                        @foreach (var c in Model.Changes)
+                        {
+                            <tr>
+                                <td data-label="When" class="nowrap">@Ui.DateTime(c.ChangedAt)</td>
+                                <td data-label="Field"><strong>@c.Field</strong></td>
+                                <td data-label="Old value" dir="auto">@if (c.OldValue is null) { <span class="faint">(empty)</span> } else { <span class="stp-value">@c.OldValue</span> }</td>
+                                <td data-label="New value" dir="auto">@if (c.NewValue is null) { <span class="faint">(empty)</span> } else { <span class="stp-value">@c.NewValue</span> }</td>
+                                <td data-label="By" dir="auto">@(c.ChangedBy ?? "—")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>

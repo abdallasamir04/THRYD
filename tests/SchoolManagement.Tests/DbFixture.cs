@@ -164,6 +164,29 @@ public sealed class DbFixture : IAsyncLifetime
     }
 
     /// <summary>A unique, letters-only suffix (names must contain letters; digits are fine too).</summary>
+    /// <summary>
+    /// For tests that edit a school-wide period: such an edit is checked against every class's own periods, and other tests
+    /// leave timed class-only periods on their classes (e.g. 12:00–12:45) that would overlap it or break its display order.
+    /// Switches those off until the returned handle is disposed, then restores exactly those (the "db" collection runs one
+    /// test at a time).
+    /// </summary>
+    public async Task<IAsyncDisposable> SchoolWidePeriodsOnlyAsync()
+    {
+        await using var db = NewContext();
+        var others = await db.TimeSlots.Where(s => s.SchoolClassId != null && s.IsActive && s.ArchivedAt == null).Select(s => s.Id).ToListAsync();
+        await db.TimeSlots.Where(s => others.Contains(s.Id)).ExecuteUpdateAsync(u => u.SetProperty(s => s.IsActive, false));
+        return new Restore(async () =>
+        {
+            await using var reset = NewContext();
+            await reset.TimeSlots.Where(s => others.Contains(s.Id)).ExecuteUpdateAsync(u => u.SetProperty(s => s.IsActive, true));
+        });
+    }
+
+    private sealed class Restore(Func<Task> restore) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync() => await restore();
+    }
+
     public static string Unique() => new string(Guid.NewGuid().ToString("N").Take(10).Select(c => char.IsDigit(c) ? (char)('g' + (c - '0')) : c).ToArray());
 
     /// <summary>Where the test run's student photos are kept (never the development App_Data).</summary>

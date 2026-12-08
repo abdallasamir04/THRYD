@@ -16,7 +16,7 @@
     <div class="page-head__text">
         <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><span aria-current="page">Staff accounts</span></li></ol>
         <h1 class="page-title">Staff accounts</h1>
-        <p class="page-sub">Every non-student person with their sign-in account, role and responsibilities. Students never get accounts.</p>
+        <p class="page-sub">Every non-student person with their sign-in account, role and responsibilities. Student accounts are under Students → Student accounts.</p>
     </div>
 </div>
 
@@ -34,7 +34,7 @@
     <div class="field"><label class="label" for="setup">Setup</label><select class="select" id="setup" name="setup">
         <option value="">All</option><option value="account" selected="@(Model.Setup == "account")">Has account</option><option value="none" selected="@(Model.Setup == "none")">No account</option><option value="review" selected="@(Model.Setup == "review")">Needs review</option></select></div>
     <div class="field"><label class="label" for="role">Role</label><select class="select" id="role" name="role">
-        <option value="">All</option>@foreach (var r in AppRoles.All.Append("None")) { <option value="@r" selected="@(Model.Role == r)">@r</option> }</select></div>
+        <option value="">All</option>@foreach (var r in AppRoles.StaffAssignable.Append("None")) { <option value="@r" selected="@(Model.Role == r)">@r</option> }</select></div>
     <div class="field"><label class="label" for="department">Department</label><select class="select" id="department" name="department">
         <option value="">All</option>@foreach (var x in departments) { <option value="@x" selected="@(Model.Department == x)">@x</option> }</select></div>
     <div class="field"><label class="label" for="category">Category</label><select class="select" id="category" name="category">

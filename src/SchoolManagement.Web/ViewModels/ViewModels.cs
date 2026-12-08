@@ -139,6 +139,14 @@ public sealed class TeacherFormModel
         ErrorMessage = "Use digits, spaces or dashes, with an optional + at the start.")]
     public string? ContactNumber { get; set; }
 
+    /// <summary>The second phone number (Super Admin only: shown and saved only when <see cref="CanEditSecondPhone"/>).</summary>
+    [Display(Name = "Second phone number")]
+    [StringLength(StaffMember.ContactMaxLength, ErrorMessage = "Use {1} characters or fewer.")]
+    [RegularExpression(@"^\s*\+?[0-9٠-٩۰-۹][0-9٠-٩۰-۹ ()\-.]*[0-9٠-٩۰-۹]\s*$",
+        ErrorMessage = "Use digits, spaces or dashes, with an optional + at the start.")]
+    public string? SecondaryContactNumber { get; set; }
+    public bool CanEditSecondPhone { get; set; }
+
     public IReadOnlyList<Department> Departments { get; set; } = [];
     public IReadOnlyList<JobTitleCount> JobTitleSuggestions { get; set; } = [];
     public bool IsEdit => Id is > 0;

@@ -414,20 +414,49 @@ public sealed partial class PdfExportService(ISettingsService settings, IWebHost
                         });
                 });
 
-            // One outer row per day / period, each drawn whole (never split over two pages); the column
-            // headers repeat on every page.
-            col.Item().Table(outer =>
+            // A grid wider than MaxGridColumns (e.g. a whole-school timetable whose classes use many different periods) is
+            // drawn as consecutive blocks of columns, each with the row headers, so no column becomes too narrow to draw
+            // (which made the whole document fail). Grids up to MaxGridColumns are drawn exactly as before, in one block.
+            IReadOnlyList<PdfGrid> blocks = grid.Columns.Count <= MaxGridColumns ? [grid] : SplitColumns(grid);
+            for (var b = 0; b < blocks.Count; b++)
             {
-                outer.ColumnsDefinition(c => c.RelativeColumn());
-                outer.Header(h => h.Cell().Element(c => GridRow(c, grid, null)));
-                for (var r = 0; r < grid.Rows.Count; r++)
+                var block = blocks[b];
+                if (blocks.Count > 1)
+                    col.Item().PaddingTop(b == 0 ? 0 : 6).Text(t => t.Span($"Columns {b * MaxGridColumns + 1}–{b * MaxGridColumns + block.Columns.Count} of {grid.Columns.Count}")
+                        .FontSize(7.5f).SemiBold().FontColor(Muted));
+                // One outer row per day / period, each drawn whole (never split over two pages); the column
+                // headers repeat on every page.
+                col.Item().Table(outer =>
                 {
-                    var index = r;
-                    outer.Cell().ShowEntire().Element(c => GridRow(c, grid, index));
-                }
-            });
+                    outer.ColumnsDefinition(c => c.RelativeColumn());
+                    outer.Header(h => h.Cell().Element(c => GridRow(c, block, null)));
+                    for (var r = 0; r < block.Rows.Count; r++)
+                    {
+                        var index = r;
+                        outer.Cell().ShowEntire().Element(c => GridRow(c, block, index));
+                    }
+                });
+            }
         });
     }
+
+    /// <summary>The most columns drawn side by side in one grid block (each stays wide enough for its padding and text).</summary>
+    internal const int MaxGridColumns = 16;
+
+    /// <summary>The grid as consecutive blocks of at most <see cref="MaxGridColumns"/> columns (same rows, row headers, corner).</summary>
+    internal static IReadOnlyList<PdfGrid> SplitColumns(PdfGrid grid) =>
+        Enumerable.Range(0, (grid.Columns.Count + MaxGridColumns - 1) / MaxGridColumns).Select(b =>
+        {
+            var from = b * MaxGridColumns;
+            var count = Math.Min(MaxGridColumns, grid.Columns.Count - from);
+            return new PdfGrid
+            {
+                Corner = grid.Corner, RowHeaderWidth = grid.RowHeaderWidth,
+                Columns = grid.Columns.Skip(from).Take(count).ToList(),
+                Rows = grid.Rows,
+                Cells = grid.Cells.Select(row => (IReadOnlyList<IReadOnlyList<PdfGridEntry>>)row.Skip(from).Take(count).ToList()).ToList(),
+            };
+        }).ToList();
 
     /// <summary>The column headers (<paramref name="row"/> null) or one row of a grid; its cells share the row's height.</summary>
     private static void GridRow(IContainer container, PdfGrid grid, int? row) =>

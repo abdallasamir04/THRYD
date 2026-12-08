@@ -537,6 +537,8 @@ a.tt-cell:focus-visible { outline: 3px solid var(--color-focus); outline-offset:
 .badge--accent { background: var(--color-accent-soft); color: var(--color-accent-ink); }
 .btn--danger-text { color: var(--color-error-ink); }
 .table-card + .table-card { margin-top: 16px; }
+/* Directly in the page column the workspace's own flex gap (app.css, 24px) already spaces cards: the margin would add to it. */
+.workspace > .table-card + .table-card { margin-top: 0; }
 
 /* ---------------------------------------------------------------- Duties → Activities */
 .activities .hub-card { min-height: 152px; }

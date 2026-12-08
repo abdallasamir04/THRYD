@@ -95,11 +95,33 @@ public sealed class StaffAccessFilter(IOptionsMonitor<AccountOptions> options, I
         if (context.HttpContext.User.Identity?.IsAuthenticated != true) return; // the fallback policy challenges (login page)
         if (user.IsSuperAdmin) return;
 
+        // A student account opens the Student Portal (and sign-out) only; never a staff or admin page, whatever its marker.
+        if (context.HttpContext.User.IsInRole(Entities.AppRoles.Student))
+        {
+            if (metadata.OfType<StudentPortal.StudentPortalAttribute>().Any()) return;
+            context.Result = StudentElsewhere(context);
+            return;
+        }
+        // A staff account never opens a Student Portal page (they have no student identity).
+        if (metadata.OfType<StudentPortal.StudentPortalAttribute>().Any() && metadata.OfType<StaffAccessAttribute>().LastOrDefault() is null)
+        {
+            context.Result = Denied(context);
+            return;
+        }
+
         // The most specific marker wins (action over controller).
         var rule = metadata.OfType<StaffAccessAttribute>().LastOrDefault()?.Rule;
         if (rule is { } r && await evaluator.AllowsAsync(r, context.HttpContext.RequestAborted)) return;
 
         context.Result = Denied(context);
+    }
+
+    /// <summary>A student outside the portal: a page request goes to the portal home, anything else is refused (403).</summary>
+    private static IActionResult StudentElsewhere(FilterContext context)
+    {
+        var request = context.HttpContext.Request;
+        if (HttpMethods.IsGet(request.Method) && !request.IsAjax()) return new RedirectResult("/student");
+        return new StatusCodeResult(StatusCodes.Status403Forbidden);
     }
 
     public static IActionResult Denied(FilterContext context)

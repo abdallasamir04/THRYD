@@ -108,8 +108,8 @@ public partial class HttpTests
         Assert.Equal(HttpStatusCode.Redirect, old.StatusCode);
         Assert.Equal("/duties/audit/staff-records?search=abc", old.Headers.Location!.OriginalString);
 
-        // The staff profile is still reached from the records, and is highlighted under Duty Audit.
-        var profile = await client.GetStringAsync($"/staff/{teacher}");
+        // The staff profile (a Super Admin page) is still reached from the records; its Duties tab is highlighted under Duty Audit.
+        var profile = await fx.Factory.CreateClient().GetStringAsync($"/staff/{teacher}/duties");
         Assert.Contains("href=\"/duties\" aria-current=\"page\"", Sidebar(profile));
     }
 

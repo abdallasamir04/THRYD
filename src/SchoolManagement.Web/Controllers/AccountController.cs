@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using SchoolManagement.Web.Entities;
 using SchoolManagement.Web.Services.Accounts;
+using SchoolManagement.Web.Services.StudentPortal;
 using SchoolManagement.Web.ViewModels;
 
 namespace SchoolManagement.Web.Controllers;
@@ -17,24 +18,44 @@ namespace SchoolManagement.Web.Controllers;
 [Route("account")]
 [StaffAccess(StaffAccessRule.Self)]
 public class AccountController(SignInManager<AppUser> signIn, UserManager<AppUser> users, IAccountAudit audit, IAccountEmailSender email,
-    Microsoft.Extensions.Options.IOptionsMonitor<AccountOptions> settings) : AppController
+    Microsoft.Extensions.Options.IOptionsMonitor<AccountOptions> settings, LoginRateLimiter limiter) : AppController
 {
     /// <summary>Sign-in switched off (Authentication:Enabled = false): the page stays, says so, and signs no one in.</summary>
     private bool SignInOff => !settings.CurrentValue.RequireAuthentication;
 
     private const string Generic = "The e-mail or password is not correct.";
+    private const string TooMany = "Too many sign-in attempts. Please wait a few minutes and try again.";
+    public const string StudentHome = "/student";
+    public const string StaffHome = "/me";
+    public const string SuperAdminHome = "/";
 
-    private IActionResult Home(string? returnUrl) => LocalRedirect(Url.IsLocalUrl(returnUrl) ? returnUrl! : "/");
+    /// <summary>Where a signed-in account goes (one sign-in page for every role). The role comes only from the Identity account
+    /// on the server (its roles and its student link), never from the browser; a return address is honoured only when it is a
+    /// local page of the account's own side: a portal page for a student, any other page for staff and the Super Admin (whose
+    /// pages still check their own access). Super Admin → dashboard; staff → their own page; student → Student Portal.</summary>
+    private IActionResult Landing(bool isSuperAdmin, bool isStudent, string? returnUrl)
+    {
+        var local = Url.IsLocalUrl(returnUrl) ? returnUrl! : null;
+        if (isStudent) return LocalRedirect(local is not null && IsPortalPath(local) ? local : StudentHome);
+        if (local is not null && !IsPortalPath(local)) return LocalRedirect(local);
+        return LocalRedirect(isSuperAdmin ? SuperAdminHome : StaffHome);
+    }
+
+    private static bool IsPortalPath(string path) =>
+        path.Equals(StudentHome, StringComparison.OrdinalIgnoreCase) || path.StartsWith(StudentHome + "/", StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith(StudentHome + "?", StringComparison.OrdinalIgnoreCase) || path.StartsWith(StudentHome + "#", StringComparison.OrdinalIgnoreCase);
 
     [HttpGet("login"), AllowAnonymous]
     public IActionResult Login(string? returnUrl)
     {
-        if (User.Identity?.IsAuthenticated == true) return Home(returnUrl);
+        // Already signed in (the session middleware has already ended any session SignInPolicy no longer allows).
+        if (User.Identity?.IsAuthenticated == true)
+            return Landing(User.IsInRole(AppRoles.SuperAdmin), !User.IsInRole(AppRoles.SuperAdmin) && User.IsInRole(AppRoles.Student), returnUrl);
         ViewData["SignInOff"] = SignInOff;
         return View(new LoginModel { ReturnUrl = returnUrl });
     }
 
-    [HttpPost("login"), AllowAnonymous, ValidateAntiForgeryToken, EnableRateLimiting(PtcPortalController.SubmitPolicy)]
+    [HttpPost("login"), AllowAnonymous, ValidateAntiForgeryToken]
     public async Task<IActionResult> Login(LoginModel model, CancellationToken ct)
     {
         model.Password ??= "";
@@ -43,10 +64,39 @@ public class AccountController(SignInManager<AppUser> signIn, UserManager<AppUse
             ViewData["SignInOff"] = true;
             return View(model.Cleared());
         }
-        var user = string.IsNullOrWhiteSpace(model.Email) ? null : await users.FindByEmailAsync(model.Email.Trim());
+        if (string.IsNullOrWhiteSpace(model.Email) || model.Password.Length == 0)
+        {
+            ModelState.AddModelError("", "Enter your e-mail address and password.");
+            return View(model.Cleared());
+        }
+        // Approved limits (600 per IP, 10 per e-mail, 5 minutes), before any account lookup: one answer for both, which never
+        // says which limit applied or whether the address has an account; never counted against the account lockout.
+        var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+        var limit = limiter.TryAttempt(ip, model.Email);
+        if (limit != LoginLimit.None)
+        {
+            if (limiter.ShouldAudit(limit, ip, model.Email))
+                await audit.AddAsync(AccountAuditAction.LoginRateLimited, null, detail: limit == LoginLimit.IpAddress ? "Per-IP limit" : "Per-e-mail limit",
+                    save: true, ct: ct, targetName: limit == LoginLimit.Email ? Trim(model.Email) : null);
+            Response.StatusCode = StatusCodes.Status429TooManyRequests;
+            ModelState.AddModelError("", TooMany);
+            return View(model.Cleared());
+        }
+        var user = await users.FindByEmailAsync(model.Email.Trim());
         if (user is null)
         {
             await audit.AddAsync(AccountAuditAction.LoginFailed, null, detail: "Unknown e-mail", save: true, ct: ct, targetName: Trim(model.Email));
+            ModelState.AddModelError("", Generic);
+            return View(model.Cleared());
+        }
+        // Who may sign in (SignInPolicy): an account that may not gets the same answer as a wrong password, checked on the server
+        // before its password, so the page never confirms its password and never counts failures against (or locks) it.
+        var isSuperAdmin = await users.IsInRoleAsync(user, AppRoles.SuperAdmin);
+        var isStudent = !isSuperAdmin && (user.StudentId is not null || await users.IsInRoleAsync(user, AppRoles.Student));
+        if (!SignInPolicy.Allows(settings.CurrentValue, isSuperAdmin, isStudent))
+        {
+            await audit.AddAsync(AccountAuditAction.LoginFailed, user,
+                detail: isStudent ? "Student account (Student Portal not open)" : "Not the Super Admin account (Super Admin portal)", save: true, ct: ct);
             ModelState.AddModelError("", Generic);
             return View(model.Cleared());
         }
@@ -55,7 +105,9 @@ public class AccountController(SignInManager<AppUser> signIn, UserManager<AppUse
         if (check.IsLockedOut)
         {
             await audit.AddAsync(AccountAuditAction.LoginFailed, user, detail: "Locked out", save: true, ct: ct);
-            ModelState.AddModelError("", "Too many failed attempts: this account is locked for 15 minutes. Try again later or ask the Super Admin.");
+            ModelState.AddModelError("", settings.CurrentValue.SuperAdminOnly || isStudent
+                ? "Too many failed attempts. For security, sign-in is paused for 15 minutes. Please try again later."
+                : "Too many failed attempts: this account is locked for 15 minutes. Try again later or ask the Super Admin.");
             return View(model.Cleared());
         }
         if (!check.Succeeded)
@@ -67,24 +119,27 @@ public class AccountController(SignInManager<AppUser> signIn, UserManager<AppUse
         if (user.IsDisabled)
         {
             await audit.AddAsync(AccountAuditAction.LoginFailed, user, detail: "Account disabled", save: true, ct: ct);
-            ModelState.AddModelError("", "This account is disabled. Ask the Super Admin.");
+            ModelState.AddModelError("", isStudent ? "This account is disabled. Please contact the school." : "This account is disabled. Ask the Super Admin.");
             return View(model.Cleared());
         }
-        await signIn.SignInAsync(user, model.RememberMe);
+        // Student sessions are never persistent (shared school devices): they end when the browser closes.
+        await signIn.SignInAsync(user, isPersistent: !isStudent && model.RememberMe);
         user.LastLoginAt = DateTime.UtcNow;
         await users.UpdateAsync(user);
         await audit.AddAsync(AccountAuditAction.LoginSucceeded, user, save: true, ct: ct);
-        return Home(model.ReturnUrl);
+        return Landing(isSuperAdmin, isStudent, model.ReturnUrl);
     }
 
     private static string? Trim(string? s) => s is null ? null : s.Length > 100 ? s[..100] : s;
 
-    [HttpPost("logout"), ValidateAntiForgeryToken]
+    /// <summary>Sign out: every signed-in account, students included (<see cref="StudentPortalAttribute"/>).</summary>
+    [HttpPost("logout"), ValidateAntiForgeryToken, StudentPortal]
     public async Task<IActionResult> Logout(CancellationToken ct)
     {
         var user = await users.GetUserAsync(User);
         await signIn.SignOutAsync();
         if (user is not null) await audit.AddAsync(AccountAuditAction.Logout, user, save: true, ct: ct);
+        Toast("You have signed out.");
         return Redirect("/account/login");
     }
 
@@ -119,6 +174,8 @@ public class AccountController(SignInManager<AppUser> signIn, UserManager<AppUse
     public async Task<IActionResult> ForgotPassword(ForgotPasswordModel model, CancellationToken ct)
     {
         var user = string.IsNullOrWhiteSpace(model.Email) ? null : await users.FindByEmailAsync(model.Email.Trim());
+        // Students never change their own password (only the Super Admin resets it): no link for them, same answer as always.
+        if (user?.StudentId is not null) user = null;
         if (user is not null)
             await audit.AddAsync(AccountAuditAction.PasswordResetRequested, user, detail: email.IsConfigured ? "Reset e-mail sent" : "No e-mail delivery: Super Admin to reset", save: true, ct: ct);
         if (user is not null && !user.IsDisabled && email.IsConfigured)
@@ -140,6 +197,7 @@ public class AccountController(SignInManager<AppUser> signIn, UserManager<AppUse
     {
         if (model.NewPassword != model.ConfirmPassword) { ModelState.AddModelError("", "The new passwords do not match."); return View(model.Cleared()); }
         var user = string.IsNullOrWhiteSpace(model.Email) ? null : await users.FindByEmailAsync(model.Email.Trim());
+        if (user?.StudentId is not null) user = null; // students never set their own password
         var result = user is null ? null : await users.ResetPasswordAsync(user, model.Token ?? "", model.NewPassword ?? "");
         if (result is { Succeeded: true })
         {

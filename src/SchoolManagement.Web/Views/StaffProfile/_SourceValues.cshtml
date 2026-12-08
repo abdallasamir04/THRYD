@@ -1,0 +1,65 @@
+@model (IReadOnlyList<StaffSourceValue> Values, StaffProfileHeader Header, bool OfferQualification)
+@*
+    Source workbook values, each exactly as written, with its workbook / worksheet / row / column and what was done with it.
+    A value awaiting a decision (conflict, uncertain date) has a Decide action; nothing is applied until the Super Admin decides.
+*@
+@{
+    var h = Model.Header;
+    // The Source tab names the workbook / worksheet / row in each section's header, so the rows need not repeat it.
+    var showSource = ViewData["SourceInHeader"] is not true;
+}
+@if (Model.Values.Count == 0)
+{
+    <p class="stp-empty">No source workbook values for this section.</p>
+}
+else
+{
+    <div class="table-wrap">
+        <table class="table table--stack stp-source">
+            <thead>
+                <tr>
+                    @if (showSource) { <th scope="col">Source</th> }
+                    <th scope="col">Column</th>
+                    <th scope="col">Value (as written)</th>
+                    <th scope="col">Decision</th>
+                    <th scope="col" class="col-actions"><span class="visually-hidden">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var v in Model.Values)
+                {
+                    <tr>
+                        @if (showSource)
+                        {
+                            <td data-label="Source">
+                                <span class="stp-source__book" dir="auto">@v.Workbook</span>
+                                <span class="person__meta">@v.Worksheet · row @v.RowNumber</span>
+                            </td>
+                        }
+                        <td data-label="Column" dir="auto">@StaffSourceLabels.Column(v)</td>
+                        <td data-label="Value">
+                            <span class="stp-value" dir="auto">@v.Value</span>
+                            @if (StaffSourceLabels.DateHint(v) is { } hint) { <span class="person__meta">@hint</span> }
+                        </td>
+                        <td data-label="Decision">
+                            <span class="badge badge--@StaffSourceLabels.Tone(v.Status)">@StaffSourceLabels.Status(v.Status)</span>
+                            @if (v.ReviewedAt is not null) { <span class="badge badge--success">@Ui.Icon("check", "icon--sm")Reviewed</span> }
+                            @if (v.Note is { } note) { <div class="person__meta" dir="auto">@note</div> }
+                            @if (v.Resolution is { } res) { <div class="person__meta" dir="auto"><strong>@v.ReviewedBy, @Ui.Date(v.ReviewedAt!.Value):</strong> @res</div> }
+                        </td>
+                        <td class="col-actions">
+                            @if (v.IsOpen)
+                            {
+                                <a class="btn btn--secondary btn--sm" href="@h.Href(StaffTab.Source)/@v.Id/resolve" data-modal>@Ui.Icon("check-circle", "icon--sm")Decide</a>
+                            }
+                            @if (Model.OfferQualification && v.Field is StaffSourceField.Qualification or StaffSourceField.Unlabelled && v.Status != StaffSourceStatus.Imported && v.Status != StaffSourceStatus.Matches && v.ReviewedAt is null)
+                            {
+                                <a class="btn btn--ghost btn--sm" href="@h.Href(StaffTab.Qualifications)/add?fromSource=@v.Id" data-modal>@Ui.Icon("plus", "icon--sm")Add as qualification</a>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

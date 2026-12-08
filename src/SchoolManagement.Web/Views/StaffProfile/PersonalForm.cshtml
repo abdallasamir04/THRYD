@@ -1,0 +1,42 @@
+@model StaffPersonalForm
+@{
+    var modal = Context.Request.IsAjax();
+    if (modal) { Layout = null; }
+    ViewData["Title"] = "Edit personal details";
+    ViewData["Nav"] = "StaffMembers";
+    var max = SchoolWeek.Today.AddYears(-14).ToString("yyyy-MM-dd");
+    var min = SchoolWeek.Today.AddYears(-90).ToString("yyyy-MM-dd");
+}
+<div class="@(modal ? "modal__content" : "card form-page")">
+    <form action="@Model.BaseUrl/personal/edit" method="post" data-ajax-form="@(modal ? "" : null)" data-loading autocomplete="off" style="display:contents">
+        @Html.AntiForgeryToken()
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon("user", "icon--lg")</span>
+            <div>
+                <h2 class="modal__title">Personal details</h2>
+                <p class="modal__sub" dir="auto">@Model.StaffName</p>
+            </div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body">
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+            <div class="field">
+                <label class="label" for="DateOfBirth">Date of birth</label>
+                <input class="input picker" type="date" id="DateOfBirth" name="DateOfBirth" value="@Model.DateOfBirth?.ToString("yyyy-MM-dd")" min="@min" max="@max" data-empty-text="Not recorded" />
+                <div class="picker-quick"><button type="button" data-date-quick="clear" data-target="#DateOfBirth">Clear</button></div>
+                <span asp-validation-for="DateOfBirth" class="field-validation-error"></span>
+                <span class="hint">Restricted: shown to the Super Admin only. Enter it only when it is known for certain.</span>
+            </div>
+            <div class="field">
+                <label class="label" for="SecondaryPhone">Second phone number</label>
+                <input class="input" type="tel" id="SecondaryPhone" name="SecondaryPhone" value="@Model.SecondaryPhone" maxlength="@StaffMember.ContactMaxLength" dir="ltr" />
+                <span asp-validation-for="SecondaryPhone" class="field-validation-error"></span>
+                <span class="hint">Optional. The main number is changed from Edit profile.</span>
+            </div>
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Cancel</button> } else { <a class="btn btn--secondary" href="@Model.BaseUrl/personal">Cancel</a> }
+            <button class="btn btn--primary" type="submit">@Ui.Icon("check")Save</button>
+        </div>
+    </form>
+</div>

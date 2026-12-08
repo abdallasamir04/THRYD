@@ -1,0 +1,74 @@
+@model PortalHome?
+@{
+    ViewData["Title"] = "Home";
+    var s = Model!.Student;
+    string Status(PortalAttendanceSummary a) => $"{a.Present} present · {a.Absent} absent · {a.Late} late";
+}
+<section class="sp-card sp-hero">
+    @if (Model.HasPhoto) { <img class="sp-hero__photo" src="/student/photo" alt="Your photo" width="72" height="72" /> }
+    else { <span class="sp-hero__photo sp-hero__photo--empty" aria-hidden="true">@s.FirstName[..1]</span> }
+    <div>
+        <p class="sp-hero__name">@s.FullName</p>
+        <p class="sp-hero__meta">@s.ClassName@(Model.YearName is null ? "" : " · " + Model.YearName)@(Model.QuarterName is null ? "" : " · " + Model.QuarterName)@(Model.WeekNumber is { } w ? $" · Week {w} of {Model.WeekCount}" : "")</p>
+    </div>
+</section>
+
+<div class="sp-grid">
+    <section class="sp-card">
+        <h2>@Ui.Icon("clock")@(Model.DayIsToday ? "Today" : Model.Day is { } d ? d.Date.ToString("dddd d MMM") : "Next school day")</h2>
+        @if (Model.Day is null || Model.Day.Periods.Count == 0)
+        {
+            <p class="sp-muted">No lessons today.</p>
+        }
+        else
+        {
+            <ul class="sp-list">
+                @foreach (var p in Model.Day.Periods)
+                {
+                    var now = ReferenceEquals(p, Model.Current) || (Model.Current is not null && p == Model.Current);
+                    <li class="sp-period@(p.IsBreak ? " sp-period--break" : "")@(now ? " is-now" : "")">
+                        <span>@(p.IsBreak ? p.Name : p.Subject)@(p.Cancelled ? " (cancelled)" : "")@(p.Teacher is null ? "" : " · " + p.Teacher)</span>
+                        <span class="sp-muted">@p.Times</span>
+                    </li>
+                }
+            </ul>
+        }
+        <p class="sp-card__more"><a href="/student/timetable">Full timetable</a></p>
+    </section>
+
+    <section class="sp-card">
+        <h2>@Ui.Icon("check-circle")Attendance</h2>
+        <div class="sp-tiles">
+            <div class="sp-tile"><p class="sp-tile__value">@Model.AllTime.Recorded</p><p class="sp-tile__label">Days recorded</p></div>
+            <div class="sp-tile"><p class="sp-tile__value">@Model.AllTime.Present</p><p class="sp-tile__label">Present</p></div>
+            <div class="sp-tile"><p class="sp-tile__value">@Model.AllTime.Absent</p><p class="sp-tile__label">Absent</p></div>
+            <div class="sp-tile"><p class="sp-tile__value">@Model.AllTime.Late</p><p class="sp-tile__label">Late</p></div>
+        </div>
+        @if (Model.Quarter is { } q) { <p class="sp-muted">@Model.QuarterName: @Status(q)</p> }
+        <p class="sp-card__more"><a href="/student/attendance">All attendance</a></p>
+    </section>
+
+    <section class="sp-card">
+        <h2>@Ui.Icon("calendar")Coming up</h2>
+        @if (Model.Upcoming.Count == 0) { <p class="sp-muted">No upcoming events.</p> }
+        else
+        {
+            <ul class="sp-list">
+                @foreach (var e in Model.Upcoming)
+                {
+                    <li><span>@e.Title@(e.NeedsConfirmation ? " (to be confirmed)" : "")</span><span class="sp-muted">@(e.DateLabel ?? (e.StartDate is { } sd ? sd.ToString("d MMM") + (e.EndDate is { } ed && ed != sd ? " – " + ed.ToString("d MMM") : "") : ""))</span></li>
+                }
+            </ul>
+        }
+        <p class="sp-card__more"><a href="/student/calendar">School calendar</a></p>
+    </section>
+
+    <section class="sp-card">
+        <h2>@Ui.Icon("user")Your profile</h2>
+        <ul class="sp-list">
+            <li><span>Photo</span><span class="sp-muted">@(Model.HasPhoto ? "Added" : "Not added yet")</span></li>
+            <li><span>Date of birth</span><span class="sp-muted">@(s.BirthDate is { } b ? b.ToString("d MMM yyyy") : "Not added yet")</span></li>
+        </ul>
+        <p class="sp-card__more"><a href="/student/profile">Open your profile</a></p>
+    </section>
+</div>

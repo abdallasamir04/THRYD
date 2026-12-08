@@ -1,0 +1,82 @@
+@model NoteEditor
+@*
+    The note editor: the current note, the textarea, and every previous version (who wrote it and when). Saving makes a new
+    version; the previous one is kept, marked as replaced. Arabic notes are shown in English with the Arabic original beside them.
+*@
+@{
+    var modal = Context.Request.IsAjax();
+    if (modal) { Layout = null; }
+    ViewData["Title"] = "Note · " + Model.StaffName;
+    ViewData["Nav"] = "Staff";
+    var current = Model.Current;
+    var previous = Model.Versions.Where(v => v.Id != current?.Id).ToList();
+}
+@section Head { <link rel="stylesheet" href="~/css/staff-records.css" asp-append-version="true" /> }
+<div class="@(modal ? "modal__content" : "card form-page")" data-modal-wide>
+    <form action="/staff/records/@Model.StaffId/notes" method="post" data-ajax-form="@(modal ? "" : null)" data-loading autocomplete="off" style="display:contents">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="currentId" value="@current?.Id" />
+        <input type="hidden" name="back" value="@(Context.Request.Headers.Referer.ToString() is { Length: > 0 } referer && Uri.TryCreate(referer, UriKind.Absolute, out var u) ? u.PathAndQuery : "/staff/records")" />
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon("file-text", "icon--lg")</span>
+            <div>
+                <h2 class="modal__title">@(current is null ? "Add note" : "Edit note")</h2>
+                <p class="modal__sub" dir="auto">@Model.StaffName</p>
+            </div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body">
+            <div asp-validation-summary="All" class="validation-summary-errors"></div>
+            @if (current is not null)
+            {
+                <div class="srx-current-note">
+                    <p class="srx-current-note__label">Current note</p>
+                    <p class="srx-current-note__text" dir="auto">@(current.Translation ?? current.Text)</p>
+                    @if (current.Translation is not null)
+                    {
+                        <div class="srx-current-note__ar">
+                            <span class="srx-muted">Arabic original</span>
+                            <p dir="rtl" lang="ar">@current.Text</p>
+                            <span class="srx-muted">English translation by @(current.TranslatedBy ?? "THRYD") — check it before relying on it.</span>
+                        </div>
+                    }
+                    <p class="srx-current-note__meta">@(current.CreatedBy ?? "Imported") · @Ui.DateTime(current.CreatedAt)</p>
+                </div>
+            }
+            <div class="field">
+                <label class="label" for="text">@(current is null ? "Note" : "New version of the note")</label>
+                <textarea class="input srx-textarea" id="text" name="text" rows="5" maxlength="@StaffNote.TextMaxLength" dir="auto" data-autofocus
+                          placeholder="Write the note in English. Leave empty and save to clear the note (it stays in the history).">@Model.Text</textarea>
+                <span data-valmsg-for="Text" class="field-validation-error"></span>
+                <span class="hint">Saving keeps the current version in the history below; nothing is overwritten.</span>
+            </div>
+            <div class="field">
+                <label class="label" for="reason">Reason for the change (optional)</label>
+                <input class="input" id="reason" name="reason" value="@Model.Reason" maxlength="@StaffChangeLog.ReasonMaxLength" dir="auto" placeholder="e.g. paperwork received" />
+            </div>
+            @if (previous.Count > 0)
+            {
+                <section class="srx-versions" aria-labelledby="note-versions">
+                    <h3 class="srx-block__title" id="note-versions">@Ui.Icon("clock", "icon--sm")Previous versions <span class="srx-count">@previous.Count</span></h3>
+                    <ol class="srx-history">
+                        @foreach (var v in previous)
+                        {
+                            <li class="srx-history__item">
+                                <p class="srx-history__new" dir="auto">@(v.Translation ?? v.Text)</p>
+                                @if (v.Translation is not null) { <p class="srx-ar srx-ar--block" dir="rtl" lang="ar">@v.Text</p> }
+                                <p class="srx-history__meta">
+                                    <span>Written by @(v.CreatedBy ?? "Import") · @Ui.DateTime(v.CreatedAt)</span>
+                                    @if (v.RemovedAt is { } at) { <span>@(v.ReplacedById is null ? "Cleared" : "Replaced") by @(v.RemovedBy ?? "System") · @Ui.DateTime(at)</span> }
+                                </p>
+                            </li>
+                        }
+                    </ol>
+                </section>
+            }
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Cancel</button> } else { <a class="btn btn--secondary" href="/staff/records">Cancel</a> }
+            <button class="btn btn--primary" type="submit">@Ui.Icon("check")Save note</button>
+        </div>
+    </form>
+</div>

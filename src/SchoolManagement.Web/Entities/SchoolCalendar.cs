@@ -58,6 +58,9 @@ public class SchoolCalendarEvent : IAuditable
     public int SortOrder { get; set; }
     public bool IsHidden { get; set; }
 
+    /// <summary>Kept in the school calendar but not shown in the Student Portal (every event is visible to students by default).</summary>
+    public bool HiddenFromStudents { get; set; }
+
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 

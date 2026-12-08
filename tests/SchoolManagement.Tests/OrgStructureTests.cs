@@ -73,15 +73,17 @@ public class OrgStructureTests(DbFixture fx)
     // ================================================================== structure
 
     [Fact]
-    public async Task Six_tiers_with_their_units_and_positions_are_recorded()
+    public async Task Seven_tiers_with_their_units_and_positions_are_recorded()
     {
         await SeededAsync();
         await using var db = fx.NewContext();
         var tiers = await db.OrgTiers.Where(t => t.SourceKey != null).OrderBy(t => t.SortOrder).ToListAsync();
         Assert.Equal(["Executive Advisory & Governance", "Academic Leadership", "Parents Care, PR & Counseling", "Floor Supervisors",
-            "Administrative & Operational Management", "Academic Department Leadership"], tiers.Select(t => t.Name));
+            "Administrative & Operational Management", "Academic Department Leadership", "Homeroom & Co-Teachers"], tiers.Select(t => t.Name));
         Assert.Equal([OrgSection.SchoolLeadership, OrgSection.SchoolLeadership, OrgSection.SchoolLeadership, OrgSection.OperationTeam,
-            OrgSection.OperationTeam, OrgSection.SchoolLeadership], tiers.Select(t => t.Section));
+            OrgSection.OperationTeam, OrgSection.SchoolLeadership, OrgSection.AcademicStaff], tiers.Select(t => t.Section));
+        // Tier 7 (official staff document): Homeroom Teachers and Co-Teachers units.
+        Assert.Equal(["Co-Teachers", "Homeroom Teachers"], (await db.OrgUnits.Where(u => u.Tier.SourceKey == "tier-7" && u.SourceKey != null).Select(u => u.Name).ToListAsync()).Order());
 
         // Units belong to their tier; every official position belongs to a unit.
         Assert.Equal(OrgStructureSource.Units.Length, await db.OrgUnits.CountAsync(u => u.SourceKey != null));
@@ -426,7 +428,7 @@ public class OrgStructureTests(DbFixture fx)
         await SeededAsync();
         var client = fx.Factory.CreateClient();
         var donia = await StaffIdAsync("Ms. Donia Mostafa", "01145309275");
-        var html = Body(await client.GetStringAsync($"/management/members/{donia}"));
+        var html = Body(await client.GetStringAsync($"/management/members/{donia}/organization"));
         Assert.Contains("Organizational positions", html);
         Assert.Contains("4 current positions", html);
         Assert.Contains("Primary position", html);
@@ -434,14 +436,14 @@ public class OrgStructureTests(DbFixture fx)
         Assert.DoesNotContain("No position assigned", html);
 
         var eman = await StaffIdAsync("Ms. Eman Gooda", "01028355886");
-        html = Body(await client.GetStringAsync($"/staff/{eman}"));
+        html = Body(await client.GetStringAsync($"/staff/{eman}/organization"));
         Assert.Contains("Academic LMS Reviser", html);
         Assert.Contains("Team Leader", html);
         Assert.Contains("Grades 4–10", html);
         Assert.Contains("English, ESS", html);
 
         var nour = await StaffIdAsync("Mr. Nour Tarek", "01020492629");
-        html = Body(await client.GetStringAsync($"/management/members/{nour}"));
+        html = Body(await client.GetStringAsync($"/management/members/{nour}/organization"));
         Assert.Contains(OrgLabels.PendingPosition, html);
     }
 

@@ -1,26 +1,222 @@
 @model LoginModel
 @{
-    Layout = "_AuthLayout";
-    ViewData["Title"] = "Sign in";
-}
-<section class="pp-card">
-    <h1 class="pp-title">Sign in to THRYD</h1>
-    <p class="pp-muted">Use the login e-mail and password the school gave you.</p>
-    @if (ViewData["SignInOff"] is true)
+    // The THRYD sign-in page: one page of its own (no app shell) for every account (Super Admin, staff and students). It never
+    // names or assumes a role: who may sign in and where each account lands are decided on the server from the Identity account
+    // (SignInPolicy and the landing in AccountController), never from anything on this page. Theme: the app's own preference
+    // (localStorage "sm.theme", applied before first paint by theme-init.js; the toggle is in login-portal.js).
+    //
+    // Composition (the user's reference, E:\noo\Analysis output 2.png): one full-screen canvas. A top bar (logo; secure
+    // sign-in and the theme toggle); on the left the welcome, four capability cards and a preview of the real dashboard
+    // layout; on the right the sign-in card, its bottom edge level with the preview's. The preview shows the dashboard's
+    // real sections and modules as shapes only: no figures, records or charts. Styling: app.css tokens and components
+    // (chip, icon-btn, theme-toggle) plus css/login-portal.css.
+    Layout = null;
+    var signInOff = ViewData["SignInOff"] is true;
+    var errors = ViewData.ModelState.TryGetValue(string.Empty, out var entry) ? entry.Errors.Select(e => e.ErrorMessage).ToList() : new List<string>();
+    var flash = TempData[SchoolManagement.Web.Controllers.AppController.ToastKey] as string;
+    var flashText = flash is { Length: > 0 } ? (flash.Contains('|') ? flash[(flash.IndexOf('|') + 1)..] : flash) : null;
+    var focusPassword = !string.IsNullOrEmpty(Model.Email);
+
+    // What THRYD covers: the sidebar's own groups (Views/Shared/_Layout.cshtml), each in its own tone.
+    var capabilities = new (string Icon, string Tone, string Label)[]
     {
-        <p class="pp-error" role="status">Sign-in is turned off for now: THRYD opens without signing in. <a href="/">Open THRYD</a></p>
-    }
-    <div asp-validation-summary="ModelOnly" class="pp-error" role="alert"></div>
-    <form action="/account/login" method="post" autocomplete="on">
-        @Html.AntiForgeryToken()
-        <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
-        <label class="pp-label" for="Email">E-mail</label>
-        <input class="pp-input" id="Email" name="Email" type="email" autocomplete="username" value="@Model.Email" required autofocus />
-        <label class="pp-label" for="Password">Password</label>
-        <input class="pp-input" id="Password" name="Password" type="password" autocomplete="current-password" required />
-        <label class="pp-option" style="margin-top: 14px"><input type="checkbox" name="RememberMe" value="true" checked="@Model.RememberMe" /><span class="pp-option__body">Remember me on this device</span></label>
-        <input type="hidden" name="RememberMe" value="false" />
-        <button class="pp-btn" type="submit">Sign in</button>
-    </form>
-    <p class="pp-small" style="margin-top: 14px"><a href="/account/forgot">Forgot your password?</a></p>
-</section>
+        ("graduation-cap", "violet", "Students"),
+        ("users", "blue", "Staff & HR"),
+        ("calendar", "teal", "Academics"),
+        ("shield-check", "green", "Daily Operations"),
+    };
+    // The preview: the dashboard's sidebar icons and cards, an attendance trend (student and staff attendance both keep a
+    // history in THRYD) and "Today", the real daily modules. Sample shapes only, labelled as such: no figures.
+    var railIcons = new[] { "graduation-cap", "users", "door", "calendar", "shield-check", "list-checks" };
+    var stats = new (string Icon, string Tone, string Label)[]
+    {
+        ("graduation-cap", "violet", "Students"), ("users", "blue", "Staff"), ("door", "teal", "Classes"), ("clipboard-check", "green", "Attendance"),
+    };
+    var today = new (string Icon, string Tone, string Label)[]
+    {
+        ("clock", "violet", "Arrivals"), ("shield-check", "blue", "Duties"), ("school", "teal", "Floor monitoring"), ("list-checks", "green", "Tasks"),
+    };
+}
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Sign in · THRYD</title>
+    <script src="~/js/theme-init.js" asp-append-version="true"></script>
+    <link rel="preload" href="~/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/login-portal.css" asp-append-version="true" />
+    <link rel="icon" type="image/png" href="~/img/logo-mark.png" asp-append-version="true" />
+</head>
+<body class="lp">
+    <partial name="_Icons" />
+
+    <header class="lp-top">
+        <span class="lp-top__brand">
+            <img class="lp-logo lp-logo--light" src="~/img/logo-light.png" asp-append-version="true" alt="THRYD" width="640" height="123" />
+            <img class="lp-logo lp-logo--dark" src="~/img/logo-dark.png" asp-append-version="true" alt="" width="640" height="123" />
+        </span>
+        <div class="lp-top__end">
+            <span class="lp-top__secure">@Ui.Icon("shield-check", "icon--sm")<span>Secure sign-in</span></span>
+            <button class="icon-btn icon-btn--bordered theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode" title="Switch to dark mode">
+                @Ui.Icon("moon", "icon--moon")@Ui.Icon("sun", "icon--sun")
+            </button>
+        </div>
+    </header>
+
+    <div class="lp-stage">
+        @* The left column: the welcome, the module cards and the dashboard preview, stacked with one gap. *@
+        <div class="lp-left">
+        @* ---------------------------------------------------------------- welcome *@
+        <section class="lp-intro" aria-labelledby="lp-intro-title">
+            <div class="lp-hero">
+                <h2 class="lp-hero__title" id="lp-intro-title">Welcome back to <span class="lp-hero__brand">THRYD</span></h2>
+                <p class="lp-hero__lead">Students, staff, academics and daily operations, together in one secure workspace.</p>
+            </div>
+            <ul class="lp-caps" aria-label="What THRYD covers">
+                @foreach (var (icon, tone, label) in capabilities)
+                {
+                    <li class="lp-cap lp-cap--@tone"><span class="lp-cap__icon" aria-hidden="true">@Ui.Icon(icon, "icon--sm")</span><span class="lp-cap__label">@label</span></li>
+                }
+            </ul>
+        </section>
+
+        @* ---------------------------------------------------------------- the dashboard's layout, shapes only *@
+        <div class="lp-preview" role="img" aria-label="Illustration of the THRYD dashboard layout: sample shapes, no live data">
+            <div class="lp-preview__rail" aria-hidden="true">
+                <img src="~/img/logo-mark.png" asp-append-version="true" alt="" width="22" height="22" />
+                <span class="lp-preview__nav is-active">@Ui.Icon("dashboard", "icon--sm")</span>
+                @foreach (var icon in railIcons)
+                {
+                    <span class="lp-preview__nav">@Ui.Icon(icon, "icon--sm")</span>
+                }
+            </div>
+            <div class="lp-preview__body" aria-hidden="true">
+                <div class="lp-preview__head">
+                    <span class="lp-preview__title">Dashboard</span>
+                    <span class="lp-preview__badge">@Ui.Icon("eye", "icon--sm")Sample preview · no live data</span>
+                </div>
+                <div class="lp-preview__stats">
+                    @foreach (var (icon, tone, label) in stats)
+                    {
+                        <div class="lp-pv-stat lp-pv-stat--@tone">
+                            <span class="lp-pv-icon lp-pv-icon--@tone">@Ui.Icon(icon, "icon--sm")</span>
+                            <span class="lp-pv-stat__label">@label</span>
+                            <i class="lp-pv-line"></i>
+                        </div>
+                    }
+                </div>
+                <div class="lp-preview__panels">
+                    <div class="lp-pv-panel lp-pv-panel--trend">
+                        <div class="lp-pv-panel__head">
+                            <p class="lp-pv-panel__title">Attendance trend</p>
+                            <span class="lp-pv-legend"><i class="lp-pv-key lp-pv-key--students"></i>Students<i class="lp-pv-key lp-pv-key--staff"></i>Staff</span>
+                        </div>
+                        <div class="lp-pv-chart">
+                            <svg viewBox="0 0 300 100" preserveAspectRatio="none" focusable="false">
+                                <defs>
+                                    <linearGradient id="lp-area" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0" class="lp-pv-area-top" />
+                                        <stop offset="1" class="lp-pv-area-bottom" />
+                                    </linearGradient>
+                                </defs>
+                                <path class="lp-pv-grid" d="M0,20 H300 M0,50 H300 M0,80 H300" />
+                                <path class="lp-pv-area" d="M0,72 C30,70 45,64 70,60 S110,52 135,53 S175,46 200,42 S245,37 265,30 S290,24 300,24 L300,100 L0,100 Z" fill="url(#lp-area)" />
+                                <path class="lp-pv-series lp-pv-series--students" d="M0,72 C30,70 45,64 70,60 S110,52 135,53 S175,46 200,42 S245,37 265,30 S290,24 300,24" />
+                                <path class="lp-pv-series lp-pv-series--staff" d="M0,86 C30,85 50,82 75,80 S120,77 145,75 S190,70 215,68 S260,62 280,58 S295,56 300,55" />
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="lp-pv-panel lp-pv-panel--today">
+                        <p class="lp-pv-panel__title">Today</p>
+                        <ul class="lp-pv-today">
+                            @foreach (var (icon, tone, label) in today)
+                            {
+                                <li><span class="lp-pv-icon lp-pv-icon--@tone">@Ui.Icon(icon, "icon--sm")</span><span>@label</span></li>
+                            }
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+        </div>
+
+        @* ---------------------------------------------------------------- sign in *@
+        <main class="lp-auth" id="content">
+            <div class="lp-auth__brand">
+                <span class="lp-auth__mark"><img src="~/img/logo-mark.png" asp-append-version="true" alt="" width="28" height="28" /></span>
+            </div>
+
+            <h1 class="lp-auth__title">Sign in to your account</h1>
+            <p class="lp-auth__sub">Access your THRYD workspace.</p>
+
+            @if (flashText is not null && errors.Count == 0)
+            {
+                <div class="lp-alert lp-alert--info" role="status">@Ui.Icon("check-circle", "icon--sm")<span>@flashText</span></div>
+            }
+            @if (signInOff)
+            {
+                <div class="lp-alert lp-alert--info" role="status">@Ui.Icon("info", "icon--sm")<span>Sign-in is turned off for now: THRYD opens without signing in. <a href="/">Open THRYD</a></span></div>
+            }
+            @if (errors.Count > 0)
+            {
+                <div class="lp-alert lp-alert--error" role="alert" id="lp-error">@Ui.Icon("alert-circle", "icon--sm")<span>@string.Join(" ", errors)</span></div>
+            }
+
+            <form class="lp-form" action="/account/login" method="post" autocomplete="on" novalidate data-lp-form>
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
+
+                <div class="lp-field">
+                    <label class="lp-label" for="Email">Email address</label>
+                    <div class="lp-control">
+                        <svg class="lp-control__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m4 7 8 6 8-6" /></svg>
+                        <input class="lp-input" id="Email" name="Email" type="email" inputmode="email" autocomplete="username" spellcheck="false" autocapitalize="off"
+                               value="@Model.Email" placeholder="name@school.com" required maxlength="256" aria-describedby="Email-error" autofocus="@(!focusPassword)" />
+                    </div>
+                    <p class="lp-field__error" id="Email-error" hidden></p>
+                </div>
+
+                <div class="lp-field">
+                    <label class="lp-label" for="Password">Password</label>
+                    <div class="lp-control">
+                        <svg class="lp-control__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5" /><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" /></svg>
+                        <input class="lp-input lp-input--pw" id="Password" name="Password" type="password" autocomplete="current-password" placeholder="Enter your password"
+                               required maxlength="256" aria-describedby="Password-error Password-caps" autofocus="@focusPassword" />
+                        <button class="lp-reveal" type="button" data-pw-toggle aria-controls="Password" aria-pressed="false" aria-label="Show password" title="Show password">
+                            <svg class="lp-reveal__show" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="3" /></svg>
+                            <svg class="lp-reveal__hide" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 5.6A9.7 9.7 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3 3.7M6.4 6.9A17.4 17.4 0 0 0 2.5 12S6 18.5 12 18.5a9.4 9.4 0 0 0 4.4-1.1" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /><path d="m3 3 18 18" /></svg>
+                        </button>
+                    </div>
+                    <p class="lp-field__hint" id="Password-caps" hidden>@Ui.Icon("alert-triangle", "icon--sm")Caps Lock is on</p>
+                    <p class="lp-field__error" id="Password-error" hidden></p>
+                </div>
+
+                <label class="lp-check">
+                    <input type="checkbox" name="RememberMe" value="true" checked="@Model.RememberMe" />
+                    <span class="lp-check__box" aria-hidden="true">@Ui.Icon("check", "icon--sm")</span>
+                    <span>Remember me on this device</span>
+                </label>
+                <input type="hidden" name="RememberMe" value="false" />
+
+                <button class="lp-submit" type="submit" data-lp-submit>
+                    <span class="lp-submit__spinner" aria-hidden="true"></span>
+                    <span class="lp-submit__text" data-lp-submit-text>Sign in</span>
+                    <span class="lp-submit__arrow" aria-hidden="true">@Ui.Icon("arrow-right", "icon--sm")</span>
+                </button>
+            </form>
+
+            @* The same help for everyone: no self-service reset link here, because students never reset their own password
+               (Decision 5) and the page does not know who is signing in. Staff keep /account/forgot. *@
+            <p class="lp-secure">@Ui.Icon("lock", "icon--sm")<span>Forgot your password? Contact the school administration.</span></p>
+        </main>
+    </div>
+
+    <footer class="lp-foot">THRYD School Management Platform</footer>
+
+    <script src="~/js/login-portal.js" asp-append-version="true"></script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+@model PortalAttendance
+@{
+    ViewData["Title"] = "My attendance";
+}
+<h1 class="sp-title">My attendance</h1>
+<p class="sp-sub">Your daily attendance exactly as the school recorded it. Days without a record are not counted.</p>
+<section class="sp-card">
+    <h2>@Ui.Icon("check-circle")All time</h2>
+    <div class="sp-tiles">
+        <div class="sp-tile"><p class="sp-tile__value">@Model.AllTime.Recorded</p><p class="sp-tile__label">Days recorded</p></div>
+        <div class="sp-tile"><p class="sp-tile__value">@Model.AllTime.Present</p><p class="sp-tile__label">Present</p></div>
+        <div class="sp-tile"><p class="sp-tile__value">@Model.AllTime.Absent</p><p class="sp-tile__label">Absent</p></div>
+        <div class="sp-tile"><p class="sp-tile__value">@Model.AllTime.Late</p><p class="sp-tile__label">Late</p></div>
+    </div>
+    @if (Model.Quarter is { } q) { <p class="sp-muted">@Model.QuarterName: @q.Recorded recorded · @q.Present present · @q.Absent absent · @q.Late late</p> }
+</section>
+<section class="sp-card">
+    <h2>@Ui.Icon("calendar")Daily records</h2>
+    <form method="get" action="/student/attendance" class="sp-form">
+        <label class="label" for="month">Month</label>
+        <select class="select sp-month" id="month" name="month" onchange="this.form.submit()">
+            <option value="">All months</option>
+            @foreach (var m in Model.Months) { <option value="@m.ToString("yyyy-MM")" selected="@(Model.Month == m)">@m.ToString("MMMM yyyy")</option> }
+        </select>
+        <noscript><button class="btn btn--secondary" type="submit">Show</button></noscript>
+    </form>
+    @if (Model.Rows.Count == 0) { <p class="sp-muted">No attendance recorded yet.</p> }
+    else
+    {
+        <div class="table-wrap"><table class="sp-table">
+            <thead><tr><th scope="col">Date</th><th scope="col">Status</th><th scope="col">Arrival</th><th scope="col">Class</th></tr></thead>
+            <tbody>@foreach (var r in Model.Rows)
+            {
+                <tr>
+                    <td>@r.Date.ToString("ddd d MMM yyyy")</td>
+                    <td>@if (r.Status == ArrivalStatus.Absent) { <span class="badge badge--error">Absent</span> }
+                        else if (r.Late == LateStatus.Late) { <span class="badge badge--warning">Late</span> }
+                        else { <span class="badge badge--success">Present</span> }</td>
+                    <td>@(r.ArrivalTime is { } t ? t.ToString("h:mm tt") : "—")</td>
+                    <td>@r.ClassName</td>
+                </tr>
+            }</tbody>
+        </table></div>
+    }
+</section>

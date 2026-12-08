@@ -53,6 +53,9 @@ public class StaffController(IStaffDutyService staffDuty, IDutyService duties, I
             [
                 ("Staff Attendance — today's register for every staff member, with history and reports", "/staff/attendance", "clipboard-check"),
                 ("All School Staff — the whole workforce in one directory", "/staff/all", "users"),
+                .. (currentUser.IsSuperAdmin
+                    ? new[] { ("Staff Records — qualifications, contact details, dates, contract and notes from the staff workbooks", "/staff/records", "sheet") }
+                    : []),
             ],
         });
     }
@@ -300,26 +303,6 @@ public class StaffController(IStaffDutyService staffDuty, IDutyService duties, I
         model.JobTitleSuggestions = await teachers.JobTitlesAsync(ct);
         model.Departments = await teachers.DepartmentsAsync(ct);
         return FormView("~/Views/Teachers/Form.cshtml", model);
-    }
-
-    [HttpGet("{id:int}")]
-    public async Task<IActionResult> Profile(int id, CancellationToken ct)
-    {
-        var profile = await staffDuty.ProfileAsync(id, ct);
-        if (profile is null) return NotFound();
-        var teacher = await teachers.GetAsync(id, ct);
-        return View(new StaffProfileViewModel
-        {
-            Profile = profile,
-            Teacher = teacher,
-            Workload = profile.Staff.StaffType == "Teacher" ? await workload.SummaryAsync(id, SchoolWeek.Current, ct) : null,
-            WorkloadAssignments = await workload.AssignmentsAsync(id, SchoolWeek.Current, ct),
-            WorkloadHistory = await workload.HistoryAsync(id, 50, ct),
-            ClassAssignments = await classTeams.ForStaffAsync(id, ct),
-            Org = await org.StaffAsync(id, ct),
-            CanManageOrg = await orgAccess.CanManageAsync(ct),
-            Roster = await HttpContext.RequestServices.GetRequiredService<Services.TeachingRoster.IStaffRosterQuery>().ProfileAsync(id, ct),
-        });
     }
 
     [HttpGet("assignments/{assignmentId:int}/evaluate")]

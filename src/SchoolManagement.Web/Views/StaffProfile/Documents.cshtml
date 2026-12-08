@@ -1,0 +1,65 @@
+@model StaffRecordPage
+@*
+    Staff profile → Documents (Super Admin): the nine HR document categories with this person's current documents, read from
+    the HR Documents Center (uploads, verification and history stay there). No document is shown that was not uploaded:
+    hiring-paperwork notes from the source workbooks are HR notes, not documents.
+*@
+@{
+    var h = Model.Header;
+    ViewData["Title"] = h.FullName;
+    ViewData["Nav"] = "StaffMembers";
+    var d = Model.Documents;
+    var center = $"/hr/documents/staff/{h.Id}";
+}
+
+<partial name="_StaffHeader" model="Model" />
+
+@if (d is null)
+{
+    <div class="card"><div class="empty"><p class="empty__text">Documents are not available for this record.</p></div></div>
+}
+else
+{
+    <ul class="sp-stats stp-five" aria-label="Document totals">
+        <li><a class="sp-stat" href="@center"><span class="sp-stat__icon sp-tone--blue">@Ui.Icon("file-text")</span><span class="sp-stat__value num">@d.CurrentCount</span><span class="sp-stat__label">Current documents</span><span class="sp-stat__hint">Across @d.Slots.Count categories</span></a></li>
+        <li><a class="sp-stat" href="@center"><span class="sp-stat__icon sp-tone--amber">@Ui.Icon("clock")</span><span class="sp-stat__value num">@d.PendingCount</span><span class="sp-stat__label">Awaiting verification</span><span class="sp-stat__hint">Uploaded, not yet checked</span></a></li>
+        <li><a class="sp-stat" href="@center"><span class="sp-stat__icon sp-tone--rose">@Ui.Icon("alert-circle")</span><span class="sp-stat__value num">@d.MissingCount</span><span class="sp-stat__label">Required, missing</span><span class="sp-stat__hint">Required categories without a document</span></a></li>
+        <li><a class="sp-stat" href="@center"><span class="sp-stat__icon sp-tone--violet">@Ui.Icon("calendar")</span><span class="sp-stat__value num">@d.ExpiringCount</span><span class="sp-stat__label">Expiring soon</span><span class="sp-stat__hint">@d.ExpiredCount expired</span></a></li>
+        <li><a class="sp-stat" href="@center"><span class="sp-stat__icon sp-tone--teal">@Ui.Icon("external-link")</span><span class="sp-stat__value num">@d.History.Count</span><span class="sp-stat__label">Documents Center</span><span class="sp-stat__hint">Uploads, verification, history</span></a></li>
+    </ul>
+
+    <section class="card sp-card" aria-labelledby="dc-title">
+        <div class="sp-card__head">
+            <h2 class="sp-card__title" id="dc-title"><span class="sp-card__icon sp-tone--violet">@Ui.Icon("folder")</span>Document categories</h2>
+            <a class="btn btn--primary btn--sm" href="@center">@Ui.Icon("upload", "icon--sm")Open in Documents Center</a>
+        </div>
+        <ul class="stp-docs">
+            @foreach (var slot in d.Slots)
+            {
+                var has = slot.Current.Count > 0;
+                <li class="stp-doc @(has ? "is-filled" : slot.Missing ? "is-missing" : null)">
+                    <span class="stp-doc__icon">@Ui.Icon(has ? "file-check" : "file", "icon--sm")</span>
+                    <div class="stp-doc__body">
+                        <p class="stp-doc__name">@slot.Type.Name @if (slot.Type.IsRequired) { <span class="badge badge--neutral">Required</span> }</p>
+                        @if (!has)
+                        {
+                            <span class="stp-doc__meta">@(slot.Missing ? "Missing" : "No document uploaded")</span>
+                        }
+                        else
+                        {
+                            @foreach (var doc in slot.Current)
+                            {
+                                <span class="stp-doc__meta">
+                                    <a href="/hr/documents/@doc.Id/file" target="@(doc.OpensInBrowser ? "_blank" : null)" rel="noopener" dir="auto">@doc.DisplayTitle</a>
+                                    · <span class="badge badge--@(StaffDocumentRules.StatusTone(doc.Status) == "danger" ? "error" : StaffDocumentRules.StatusTone(doc.Status))">@StaffDocumentRules.StatusName(doc.Status)</span>
+                                    @if (doc.ExpiryDate is { } exp) { <span>· expires @StaffProfileText.Day(exp)</span> }
+                                </span>
+                            }
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+        <p class="sp-card__foot-note">Hiring paperwork mentioned in the source workbooks (e.g. a paper still to be brought) is kept as an HR note, never as a document.</p>
+    </section>
+}

@@ -1,0 +1,63 @@
+@model StaffRecordPage
+@*
+    Staff profile → Employment (Super Admin): the contract, probation, employment type and working hours THRYD uses for staff
+    attendance, and the employment values of the source workbooks. A source start date is never applied by itself (it changes
+    attendance expectations); "Contract: Done" is shown as written and is not treated as a signed contract.
+*@
+@{
+    var h = Model.Header;
+    ViewData["Title"] = h.FullName;
+    ViewData["Nav"] = "StaffMembers";
+}
+
+<partial name="_StaffHeader" model="Model" />
+
+<div class="stp-grid stp-grid--2">
+    <section class="card sp-card" aria-labelledby="em-contract">
+        <div class="sp-card__head">
+            <h2 class="sp-card__title" id="em-contract"><span class="sp-card__icon sp-tone--teal">@Ui.Icon("briefcase")</span>Contract</h2>
+            <a class="btn btn--ghost btn--sm" href="@h.Href(StaffTab.Employment)/edit" data-modal>@Ui.Icon("pencil", "icon--sm")Edit</a>
+        </div>
+        <dl class="sp-rows">
+            <div class="sp-row"><dt>Status</dt><dd><span class="badge badge--@h.Status.Tone badge--dot">@h.Status.Label</span>@if (h.Status.Hint is { } hint) { <span class="sp-row__note">@hint</span> }</dd></div>
+            <div class="sp-row"><dt>Contract start date</dt><dd>@if (h.ContractStart is { } cs) { @StaffProfileText.Day(cs) } else { @StudentFacts.NotRecorded<span class="sp-row__note">Staff attendance expects this person from this date</span> }</dd></div>
+            <div class="sp-row"><dt>Contract end date</dt><dd>@if (h.ContractEnd is { } ce) { @StaffProfileText.Day(ce) } else if (h.ContractStart is not null) { <span class="sp-state sp-state--none">Ongoing</span> } else { @StudentFacts.NotRecorded }</dd></div>
+            <div class="sp-row">
+                <dt>Probation</dt>
+                <dd>
+                    @if (h.ProbationLength is { } pl)
+                    {
+                        @StaffProfileText.Probation(pl, h.ProbationUnit)
+                        @if (h.ProbationStart is { } ps && h.ProbationEnd is { } pe) { <span class="sp-row__note">@StaffProfileText.Day(ps) – @StaffProfileText.Day(pe)</span> }
+                    }
+                    else if (h.ContractStart is not null) { <span class="sp-state sp-state--none">No probation</span> }
+                    else { @StudentFacts.NotRecorded }
+                </dd>
+            </div>
+            @if (h.IsManagement)
+            {
+                <div class="sp-row"><dt>Appointed on</dt><dd>@if (h.AppointedOn is { } ap) { @StaffProfileText.Day(ap) } else { @StudentFacts.NotRecorded }</dd></div>
+            }
+            <div class="sp-row"><dt>Added to THRYD</dt><dd>@Ui.Date(h.CreatedAt)</dd></div>
+        </dl>
+    </section>
+
+    <section class="card sp-card" aria-labelledby="em-hours">
+        <div class="sp-card__head">
+            <h2 class="sp-card__title" id="em-hours"><span class="sp-card__icon sp-tone--blue">@Ui.Icon("clock")</span>Employment type &amp; hours</h2>
+        </div>
+        <dl class="sp-rows">
+            <div class="sp-row"><dt>Employment type</dt><dd>@if (h.EmploymentType is { } et) { @(et == EmploymentType.FullTime ? "Full time" : "Part time") } else { @StudentFacts.NotRecorded }</dd></div>
+            <div class="sp-row">
+                <dt>Working days</dt>
+                <dd>
+                    @if (h.EmploymentType == EmploymentType.PartTime) { @string.Join(", ", h.WorkingDays.Select(StaffEmploymentService.DayName)) }
+                    else if (h.EmploymentType == EmploymentType.FullTime) { <span>The school week</span> }
+                    else { @StudentFacts.NotRecorded }
+                </dd>
+            </div>
+            <div class="sp-row"><dt>Working hours</dt><dd>@if (h.WorkingHoursType is { } wt) { @StaffEmploymentService.Describe(h.WorkStart, h.WorkEnd)<span class="sp-row__note">@(wt == WorkingHoursType.Fixed ? "Fixed hours" : "Flexible hours")</span> } else { @StudentFacts.NotRecorded }</dd></div>
+            <div class="sp-row"><dt>Job title</dt><dd dir="auto">@(h.JobTitle ?? "—")<span class="sp-row__note">Follows the primary organizational position</span></dd></div>
+        </dl>
+    </section>
+</div>

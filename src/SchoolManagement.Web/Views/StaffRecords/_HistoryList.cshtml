@@ -1,0 +1,22 @@
+@model IReadOnlyList<RecordHistoryRow>
+<ol class="srx-history">
+    @foreach (var h in Model)
+    {
+        <li class="srx-history__item">
+            <div class="srx-history__top">
+                <span class="srx-history__field">@h.Label</span>
+                <time class="srx-history__when" datetime="@h.ChangedAt.ToString("o")">@Ui.DateTime(h.ChangedAt)</time>
+            </div>
+            <div class="srx-history__change">
+                <span class="srx-history__old" dir="auto">@(StaffRecordsLabels.Readable(h.OldValue) ?? "(empty)")</span>
+                <span class="srx-history__arrow" aria-label="changed to">@Ui.Icon("arrow-right", "icon--xs")</span>
+                <span class="srx-history__new" dir="auto">@(StaffRecordsLabels.Readable(h.NewValue) ?? "(empty)")</span>
+            </div>
+            <p class="srx-history__meta">
+                <span>@(h.ChangedBy ?? "System")</span>
+                @if (h.Source is { } src) { <span>@StaffRecordsLabels.Readable(src)</span> }
+                @if (h.Reason is { } why) { <span>Reason: <bdi dir="auto">@StaffRecordsLabels.Readable(why)</bdi></span> }
+            </p>
+        </li>
+    }
+</ol>

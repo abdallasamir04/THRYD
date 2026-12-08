@@ -92,7 +92,8 @@ public sealed class StaffDirectoryExportTests(DbFixture fx)
             var client = fx.Factory.CreateClient();
             await using var db = fx.NewContext();
             var before = (await db.StaffMembers.CountAsync(), await db.DepartmentHeads.CountAsync(), await db.ManagementMembers.CountAsync());
-            var names = await db.StaffMembers.Select(s => s.FullName).ToListAsync();
+            // The directory and its exports are current staff: archived (former) staff are kept but not listed.
+            var names = await db.StaffMembers.Where(s => s.ArchivedAt == null).Select(s => s.FullName).ToListAsync();
             var managers = await db.ManagementMembers.CountAsync();
             var ids = await db.StaffMembers.Select(s => s.Id).ToListAsync();
 

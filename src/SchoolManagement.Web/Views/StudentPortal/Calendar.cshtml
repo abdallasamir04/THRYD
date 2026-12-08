@@ -1,0 +1,24 @@
+@model StudentPortalCalendarModel
+@{
+    ViewData["Title"] = "School calendar";
+    string When(StudentCalendarEvent e) => e.DateLabel ?? (e.StartDate is { } s ? s.ToString("d MMM") + (e.EndDate is { } en && en != s ? " – " + en.ToString("d MMM") : "") : "Date to be confirmed");
+    var upcoming = Model.Events.Where(e => e.LastDate is null || e.LastDate >= Model.Today).ToList();
+    var past = Model.Events.Where(e => e.LastDate is { } l && l < Model.Today).ToList();
+}
+<h1 class="sp-title">School calendar</h1>
+<p class="sp-sub">@(Model.YearName ?? "Current year") · upcoming first</p>
+@if (Model.Events.Count == 0) { <p class="sp-muted">No upcoming events.</p> }
+@foreach (var month in upcoming.GroupBy(e => e.ListMonth))
+{
+    <section class="sp-card">
+        <h2>@Ui.Icon("calendar")@month.Key.ToString("MMMM yyyy")</h2>
+        <ul class="sp-list">@foreach (var e in month) { <li><span>@e.Title@(e.NeedsConfirmation ? " (to be confirmed)" : "")</span><span class="sp-muted">@When(e)</span></li> }</ul>
+    </section>
+}
+@if (past.Count > 0)
+{
+    <details class="sp-card">
+        <summary>Earlier this year (@past.Count)</summary>
+        <ul class="sp-list">@foreach (var e in past) { <li><span>@e.Title</span><span class="sp-muted">@When(e)</span></li> }</ul>
+    </details>
+}

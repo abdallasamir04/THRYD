@@ -30,6 +30,10 @@
         <p class="page-sub">What the staff records still need a person to confirm. Sources: the Royal Kings staff document and Teaching Staff 2027. Nothing listed here was guessed or changed automatically.</p>
     </div>
     <div class="page-head__actions">
+        @if (Context.RequestServices.GetRequiredService<SchoolManagement.Web.Services.ICurrentUser>().IsSuperAdmin)
+        {
+            <a class="btn btn--secondary" href="/staff/source-review">@Ui.Icon("database")Staff workbook review</a>
+        }
         <a class="btn btn--secondary" href="/staff/all">@Ui.Icon("arrow-left")All School Staff</a>
     </div>
 </div>

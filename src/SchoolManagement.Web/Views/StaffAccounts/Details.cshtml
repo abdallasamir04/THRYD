@@ -39,7 +39,7 @@
             }
             <form action="/staff/accounts/users/@acc.UserId/role" method="post" class="ptc-actions" data-confirm="The role decides what @p.FullName can open. Super Admin gives unrestricted access to everything." data-confirm-title="Change role?" data-confirm-button="Change role">
                 @Html.AntiForgeryToken()
-                <select class="select" name="role" aria-label="Role">@foreach (var r in AppRoles.All) { <option value="@r" selected="@acc.Roles.Contains(r)">@r</option> }</select>
+                <select class="select" name="role" aria-label="Role">@foreach (var r in AppRoles.StaffAssignable) { <option value="@r" selected="@acc.Roles.Contains(r)">@r</option> }</select>
                 <button class="btn btn--secondary" type="submit">Change role</button>
             </form>
         }

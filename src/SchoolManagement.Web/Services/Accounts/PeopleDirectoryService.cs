@@ -269,7 +269,8 @@ public sealed class PeopleDirectoryService(SchoolDbContext db, IOptions<DutyAudi
                 r.MatchNote ?? "Identity unresolved", false));
 
         // ---------------- accounts
-        var accountRows = await db.Users.AsNoTracking().Where(u => onlyStaffId == null || u.StaffMemberId == onlyStaffId)
+        // Staff and Super Admin accounts only: student accounts are listed under Students → Student Accounts.
+        var accountRows = await db.Users.AsNoTracking().Where(u => u.StudentId == null && (onlyStaffId == null || u.StaffMemberId == onlyStaffId))
             .Select(u => new { u.Id, u.StaffMemberId, u.Email, u.DisplayName, u.IsDisabled, u.CreatedAt, u.CreatedBy, u.LastLoginAt }).ToListAsync(ct);
         var roleRows = await (from ur in db.UserRoles join r in db.Roles on ur.RoleId equals r.Id select new { ur.UserId, r.Name }).ToListAsync(ct);
         var accounts = accountRows.Select(u => new DirectoryAccount(u.Id, u.StaffMemberId, u.Email ?? "", u.DisplayName, u.IsDisabled,

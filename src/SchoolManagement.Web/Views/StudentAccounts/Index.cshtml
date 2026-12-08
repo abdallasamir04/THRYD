@@ -1,0 +1,169 @@
+@model StudentAccountsModel
+@*
+    Students → Student accounts (Super Admin only). Passwords are never shown here: they exist only in the credentials
+    workbooks under Exports (downloadable by the Super Admin who generated them; any Super Admin may delete one).
+*@
+@{
+    ViewData["Title"] = "Student accounts";
+    ViewData["Nav"] = "StudentAccounts";
+    var rows = Model.Filtered.ToList();
+    var all = Model.Rows;
+    var run = Model.Run;
+    string Kind(CredentialExportKind k) => StudentCredentialsWorkbook.KindLabel(k);
+}
+@section Head
+{
+    @if (run is { Running: true }) { <meta http-equiv="refresh" content="4" /> }
+}
+<div class="page-head">
+    <div class="page-head__text">
+        <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/students/hub">Students</a></li><li><span aria-current="page">Student accounts</span></li></ol>
+        <h1 class="page-title">Student accounts</h1>
+        <p class="page-sub">Each student signs in to the Student Portal with a login e-mail and a password given by the school. Passwords appear only in the Excel workbook, never on screen.</p>
+    </div>
+    <div class="page-head__actions">
+        <a class="btn btn--secondary" href="/students/accounts/changes">@Ui.Icon("clipboard-check", "icon--sm")Profile changes@(Model.PendingReviews > 0 ? $" ({Model.PendingReviews})" : "")</a>
+        @if (Model.CanManage) { <a class="btn btn--primary" href="/students/accounts/preview">@Ui.Icon("user-plus", "icon--sm")Create accounts…</a> }
+    </div>
+</div>
+
+@if (!Model.CanManage)
+{
+    <div class="notice notice--warning" role="status">@Ui.Icon("lock")<div class="notice__body"><strong>Sign-in needed.</strong>Sign in with the Super Admin account to create accounts, reset passwords or download workbooks.</div></div>
+}
+
+<ul class="kpis" aria-label="Student accounts">
+    <li><div class="kpi kpi--blue"><span class="kpi__icon">@Ui.Icon("users")</span><p class="kpi__label">Students</p><p class="kpi__value">@all.Count</p><p class="kpi__meta">@all.Count(r => r.Status == StudentStatus.Active) active</p></div></li>
+    <li><div class="kpi kpi--ok"><span class="kpi__icon">@Ui.Icon("check-circle")</span><p class="kpi__label">With an account</p><p class="kpi__value">@all.Count(r => r.UserId is not null && !r.Disabled)</p><p class="kpi__meta">@all.Count(r => r.UserId is not null && r.Disabled) disabled</p></div></li>
+    <li><div class="kpi kpi--orange"><span class="kpi__icon">@Ui.Icon("user-plus")</span><p class="kpi__label">Without an account</p><p class="kpi__value">@all.Count(r => r.UserId is null && r.Status == StudentStatus.Active)</p><p class="kpi__meta">active students</p></div></li>
+    <li><div class="kpi kpi--warn"><span class="kpi__icon">@Ui.Icon("alert-triangle")</span><p class="kpi__label">Locked</p><p class="kpi__value">@all.Count(r => r.LockedOut)</p><p class="kpi__meta">a reset unlocks</p></div></li>
+</ul>
+
+@if (run is not null)
+{
+    <section class="card" aria-live="polite">
+        <div class="card__head"><h2 class="card__title">@Ui.Icon("clock")Account creation</h2></div>
+        <div class="card__body">
+            @if (run.Running)
+            {
+                <p><strong>Running</strong> — @run.Done of @(run.Total == 0 ? "…" : run.Total.ToString()) accounts (started by @run.StartedBy at @Ui.DateTime(run.StartedAt)). This page refreshes by itself.</p>
+            }
+            else if (run.Error is not null)
+            {
+                <p class="hint"><strong>Stopped:</strong> @run.Error</p>
+            }
+            else
+            {
+                <p><strong>Finished</strong> @(run.FinishedAt is { } f ? Ui.DateTime(f) : "") — @run.Issued account@(run.Issued == 1 ? "" : "s") created, @run.Failed failed.
+                    @(run.Verification is null ? "The workbook was checked and is ready under Exports." : "The workbook check failed: " + run.Verification)</p>
+            }
+        </div>
+    </section>
+}
+
+<section class="card table-card" aria-labelledby="exports-title">
+    <div class="card__head">
+        <div><h2 class="card__title" id="exports-title">@Ui.Icon("sheet")Exports (@Model.Exports.Count)</h2>
+            <p class="card__sub">Workbooks stay on the server until a Super Admin deletes them. Only the Super Admin who generated a workbook can download it. Keep downloaded files in an owner-only folder; never e-mail them or put them on a shared drive.</p></div>
+    </div>
+    @if (Model.Exports.Count == 0)
+    {
+        <div class="card__body"><p class="hint">No credentials workbook is stored.</p></div>
+    }
+    else
+    {
+        <div class="table-wrap"><table class="table table--stack table--stack-md">
+            <thead><tr><th scope="col">Workbook</th><th scope="col">Operation</th><th scope="col">Generated</th><th scope="col">Status</th><th scope="col">Downloads</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>
+                @foreach (var e in Model.Exports)
+                {
+                    <tr>
+                        <td data-label="Workbook"><strong>@FileLabel(e.FileName)</strong></td>
+                        <td data-label="Operation">@Kind(e.Kind)<br /><span class="hint">@e.CredentialCount credential@(e.CredentialCount == 1 ? "" : "s")</span></td>
+                        <td data-label="Generated"><span class="nowrap">@Ui.DateTime(e.CreatedAt)</span><br /><span class="hint">by @(e.CreatedByName ?? "—")@(e.Mine ? " (you)" : "")</span></td>
+                        <td data-label="Status">@switch (e.Status)
+                        {
+                            case CredentialExportStatus.Ready: <span class="badge badge--success">Ready</span> break;
+                            case CredentialExportStatus.Pending: <span class="badge badge--warning">Pending</span> break;
+                            default: <span class="badge badge--error">Check failed</span> break;
+                        }</td>
+                        <td data-label="Downloads">@e.DownloadCount@if (e.LastDownloadedAt is { } last) { <br /><span class="hint">last @Ui.DateTime(last)</span> }</td>
+                        <td data-label="Actions">
+                            @* The buttons sit side by side and wrap under each other when the column is narrow. *@
+                            <div class="results-bar__actions">
+                                @if (e.Mine) { <a class="btn btn--secondary btn--sm" href="/students/accounts/exports/@e.Id">@Ui.Icon("download", "icon--sm")Download</a> }
+                                <form method="post" action="/students/accounts/exports/@e.Id/delete" onsubmit="return confirm('Delete this workbook permanently? It cannot be recovered.');">
+                                    @Html.AntiForgeryToken()<input type="hidden" name="confirmed" value="true" />
+                                    <button class="btn btn--ghost btn--sm" type="submit">@Ui.Icon("trash", "icon--sm")Delete</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table></div>
+    }
+</section>
+
+<section class="card table-card" aria-labelledby="students-title">
+    <div class="card__head"><h2 class="card__title" id="students-title">@Ui.Icon("graduation-cap")Students (@rows.Count)</h2></div>
+    @* The app's list filter strip (as on Students → All students): search, then filters, then the action at the end. *@
+    <form class="toolbar" method="get" action="/students/accounts" role="search">
+        <div class="toolbar__search input-icon">
+            @Ui.Icon("search")
+            <input class="input" type="search" id="q" name="q" value="@Model.Query" placeholder="Search by name or login e-mail…" aria-label="Search by name or login e-mail" autocomplete="off" dir="auto" />
+        </div>
+        <div class="toolbar__filter"><select class="select" id="classId" name="classId" aria-label="Filter by class">
+            <option value="">All classes</option>@foreach (var c in Model.Classes) { <option value="@c.Id" selected="@(Model.ClassId == c.Id)">@c.Name</option> }</select></div>
+        <div class="toolbar__filter"><select class="select" id="state" name="state" aria-label="Filter by account">
+        <option value="">All accounts</option>
+        <option value="account" selected="@(Model.State == "account")">Active account</option>
+        <option value="none" selected="@(Model.State == "none")">No account</option>
+        <option value="disabled" selected="@(Model.State == "disabled")">Disabled</option>
+        <option value="locked" selected="@(Model.State == "locked")">Locked</option>
+        <option value="inactive" selected="@(Model.State == "inactive")">Not active (left, transferred…)</option></select></div>
+        <div class="toolbar__end"><button class="btn btn--secondary" type="submit">@Ui.Icon("filter", "icon--sm")Filter</button></div>
+    </form>
+    @if (Model.CanManage && Model.ClassId is { } cid)
+    {
+        <form class="results-bar" method="post" action="/students/accounts/class/@cid/reset"
+              onsubmit="return confirm('Reset the password of every active student of this class who has an account? Their current passwords stop working.');">
+            @Html.AntiForgeryToken()<input type="hidden" name="confirmed" value="true" />
+            <span class="results-bar__info">The new passwords go into one workbook (all classes' sheets plus Summary).</span>
+            <button class="btn btn--secondary btn--sm" type="submit">@Ui.Icon("refresh", "icon--sm")Reset all passwords of @(Model.Classes.FirstOrDefault(c => c.Id == cid)?.Name)</button>
+        </form>
+    }
+    <div class="table-wrap"><table class="table table--stack">
+        <thead><tr><th scope="col">#</th><th scope="col">Student</th><th scope="col">Class</th><th scope="col">Status</th><th scope="col">Login e-mail</th><th scope="col">Account</th><th scope="col">Last sign-in</th></tr></thead>
+        <tbody>
+            @foreach (var r in rows)
+            {
+                <tr>
+                    <td data-label="#">@(r.ListNumber?.ToString() ?? "—")</td>
+                    <td data-label="Student"><a href="/students/accounts/@r.StudentId"><strong>@r.FullName</strong></a></td>
+                    <td data-label="Class">@r.ClassName</td>
+                    <td data-label="Status">@if (r.Status == StudentStatus.Active) { <span class="badge badge--success">Active</span> } else { <span class="badge badge--neutral">@StudentStatusScope.Label(r.Status)</span> }</td>
+                    <td data-label="Login e-mail">@(r.Email ?? "—")</td>
+                    <td data-label="Account">@if (r.UserId is null) { <span class="hint">None</span> }
+                        else if (r.Disabled) { <span class="badge badge--neutral">Disabled</span> }
+                        else if (r.LockedOut) { <span class="badge badge--warning">Locked</span> }
+                        else { <span class="badge badge--success">Active</span> }</td>
+                    <td data-label="Last sign-in">@(r.LastLoginAt is { } l ? Ui.DateTime(l) : "—")</td>
+                </tr>
+            }
+        </tbody>
+    </table></div>
+</section>
+
+@functions {
+    /// <summary>A workbook name that may break once, before its date ("THRYD_…_Credentials_" / "2026-12-06_2210.xlsx"), never
+    /// inside a word or the date itself, so long names stay readable in a narrow column.</summary>
+    private static Microsoft.AspNetCore.Html.IHtmlContent FileLabel(string name)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(name, @"^(.*_)(\d{4}-.*)$");
+        static string Enc(string s) => System.Net.WebUtility.HtmlEncode(s);
+        return new Microsoft.AspNetCore.Html.HtmlString(m.Success
+            ? $"{Enc(m.Groups[1].Value)}<wbr><span class=\"nowrap\">{Enc(m.Groups[2].Value)}</span>"
+            : Enc(name));
+    }
+}

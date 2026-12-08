@@ -1,4 +1,5 @@
 ﻿using System.Text;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using SchoolManagement.Web.Common;
@@ -26,7 +27,16 @@ var officialTimetableCommand = args.Length > 0 && args[0] == SchoolManagement.We
 // "provision-accounts" / "reset-super-admin-password": sign-in accounts and the confidential credentials workbook (see AccountProvisioningCommand).
 var accountsCommand = args.Length > 0 && (args[0] == SchoolManagement.Web.Services.Accounts.AccountProvisioningCommand.Name
     || args[0] == SchoolManagement.Web.Services.Accounts.AccountProvisioningCommand.RecoveryName);
-var builder = WebApplication.CreateBuilder(testDataCommand is null && !orgSeedCommand && !rosterCommand && !floorCommand && !officialStaffCommand && !accountsCommand && !officialTimetableCommand ? args : []);
+// "provision-student-accounts [--apply]": student accounts and their credentials workbook (see StudentProvisioningCommand).
+var studentAccountsCommand = args.Length > 0 && args[0] == SchoolManagement.Web.Services.StudentPortal.StudentProvisioningCommand.Name;
+// "import-staff-sources --folder <dir> --preview <xlsx> [--apply]": the staff workbooks into the staff profiles (see StaffSourceImportCommand).
+var staffSourcesCommand = args.Length > 0 && args[0] == SchoolManagement.Web.Services.StaffRecords.StaffSourceImportCommand.Name;
+var staffQualificationsCommand = args.Length > 0 && args[0] == SchoolManagement.Web.Services.StaffRecords.StaffQualificationCorrectionCommand.Name;
+// "reconcile-staff-records --folder <dir> --preview <xlsx> [--apply]": headers, qualification terminology, note translations, contract (see StaffRecordsReconcileCommand).
+var staffRecordsCommand = args.Length > 0 && args[0] == SchoolManagement.Web.Services.StaffRecords.StaffRecordsReconcileCommand.Name;
+// "auto-resolve-staff-sources [--apply]": settles every open staff source value automatically (see StaffSourceAutoResolveCommand).
+var staffAutoResolveCommand = args.Length > 0 && args[0] == SchoolManagement.Web.Services.StaffRecords.StaffSourceAutoResolveCommand.Name;
+var builder = WebApplication.CreateBuilder(testDataCommand is null && !orgSeedCommand && !rosterCommand && !floorCommand && !officialStaffCommand && !accountsCommand && !officialTimetableCommand && !studentAccountsCommand && !staffSourcesCommand && !staffQualificationsCommand && !staffRecordsCommand && !staffAutoResolveCommand ? args : []);
 
 var connectionString = builder.Configuration.GetConnectionString("SchoolDb")
     ?? throw new InvalidOperationException("Connection string 'SchoolDb' is not configured.");
@@ -57,12 +67,37 @@ builder.Services.Configure<StudentRecordsOptions>(builder.Configuration.GetSecti
 builder.Services.AddScoped<IStudentRecordsAccess, StudentRecordsAccess>();
 builder.Services.AddSingleton<IStudentPhotoStore, DiskStudentPhotoStore>();
 builder.Services.AddScoped<IStudentProfileService, StudentProfileService>();
+builder.Services.AddScoped<IStudentStatusService, StudentStatusService>();
+// Student accounts (Super Admin): provisioning, resets and the credentials workbooks kept outside the web root until deleted.
+builder.Services.AddSingleton<SchoolManagement.Web.Services.StudentPortal.ICredentialExportStore, SchoolManagement.Web.Services.StudentPortal.DiskCredentialExportStore>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.StudentPortal.IStudentAccountService, SchoolManagement.Web.Services.StudentPortal.StudentAccountService>();
+builder.Services.AddSingleton<SchoolManagement.Web.Services.StudentPortal.StudentProvisioningRunner>();
+// Student Portal (/student): read-only views of the signed-in student's own records, plus photo and date-of-birth edits.
+builder.Services.AddScoped<SchoolManagement.Web.Services.StudentPortal.IStudentPortalService, SchoolManagement.Web.Services.StudentPortal.StudentPortalService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.StudentPortal.IStudentProfileEditService, SchoolManagement.Web.Services.StudentPortal.StudentProfileEditService>();
 builder.Services.AddScoped<ITeacherService, TeacherService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<ISettingsService, SettingsService>();
 builder.Services.AddScoped<IImportService, ImportService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
+// Student Portal: the signed-in student comes only from the sign-in cookie's server-issued claim.
+builder.Services.AddScoped<SchoolManagement.Web.Services.StudentPortal.ICurrentStudent, SchoolManagement.Web.Services.StudentPortal.HttpCurrentStudent>();
+// Approved sign-in limits: 600 attempts per IP and 10 per e-mail within 5 minutes (RateLimits:Login).
+builder.Services.Configure<SchoolManagement.Web.Services.Accounts.LoginRateLimitOptions>(builder.Configuration.GetSection(SchoolManagement.Web.Services.Accounts.LoginRateLimitOptions.Section));
+builder.Services.AddSingleton<SchoolManagement.Web.Services.Accounts.LoginRateLimiter>();
+// Behind a reverse proxy the client address comes from X-Forwarded-For, trusted only from the proxies listed in
+// ForwardedHeaders:KnownProxies (none by default: the header is ignored, so it can never be used to dodge the per-IP limit).
+var knownProxies = builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? [];
+if (knownProxies.Length > 0)
+    builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(o =>
+    {
+        o.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
+        o.KnownNetworks.Clear();
+        o.KnownProxies.Clear();
+        foreach (var p in knownProxies) o.KnownProxies.Add(System.Net.IPAddress.Parse(p));
+        o.ForwardLimit = 1;
+    });
 
 // ---------------- Sign-in (ASP.NET Core Identity): one account per person; least-privilege staff access; unrestricted Super Admin.
 builder.Services.AddOptions<SchoolManagement.Web.Services.Accounts.AccountOptions>()
@@ -137,6 +172,8 @@ builder.Services.AddScoped<IDepartmentService, DepartmentService>();
 builder.Services.AddScoped<IManagementService, ManagementService>();
 builder.Services.AddSingleton<ITaskFileStore, DiskTaskFileStore>();
 builder.Services.AddScoped<IManagementTaskService, ManagementTaskService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.StaffRecords.IStaffRecordsService, SchoolManagement.Web.Services.StaffRecords.StaffRecordsService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.StaffRecords.IStaffRecordsWorkspace, SchoolManagement.Web.Services.StaffRecords.StaffRecordsWorkspace>();
 builder.Services.AddScoped<ITimetableService, TimetableService>();
 builder.Services.AddScoped<IPeriodService, PeriodService>();
 builder.Services.AddScoped<SchoolManagement.Web.Services.Timetables.Import.ITimetableImportService, SchoolManagement.Web.Services.Timetables.Import.TimetableImportService>();
@@ -313,6 +350,36 @@ if (officialStaffCommand)
     return;
 }
 
+if (staffSourcesCommand)
+{
+    Environment.ExitCode = await SchoolManagement.Web.Services.StaffRecords.StaffSourceImportCommand.RunAsync(app, args);
+    return;
+}
+
+if (staffQualificationsCommand)
+{
+    Environment.ExitCode = await SchoolManagement.Web.Services.StaffRecords.StaffQualificationCorrectionCommand.RunAsync(app, args);
+    return;
+}
+
+if (staffAutoResolveCommand)
+{
+    Environment.ExitCode = await SchoolManagement.Web.Services.StaffRecords.StaffSourceAutoResolveCommand.RunAsync(app, args);
+    return;
+}
+
+if (staffRecordsCommand)
+{
+    Environment.ExitCode = await SchoolManagement.Web.Services.StaffRecords.StaffRecordsReconcileCommand.RunAsync(app, args);
+    return;
+}
+
+if (studentAccountsCommand)
+{
+    Environment.ExitCode = await SchoolManagement.Web.Services.StudentPortal.StudentProvisioningCommand.RunAsync(app, args);
+    return;
+}
+
 if (accountsCommand)
 {
     Environment.ExitCode = args[0] == SchoolManagement.Web.Services.Accounts.AccountProvisioningCommand.Name
@@ -327,6 +394,7 @@ if (orgSeedCommand)
     return;
 }
 
+if (knownProxies.Length > 0) app.UseForwardedHeaders(); // first, so every later step sees the real client address
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/error");
@@ -340,11 +408,20 @@ app.UseRateLimiter();
 app.UseAuthentication();
 // Sign-in switched off (Authentication:Enabled = false): every request is anonymous, so the identity is "Working as" as
 // before sign-in existed, whatever sign-in cookie the browser still holds. Nothing of the Identity setup is removed.
-app.Use((context, next) =>
+// Super Admin portal (Accounts:SuperAdminOnly, default true): a session of any other account (opened before the portal
+// existed) is ended here, server-side, so it is anonymous and sent back to the sign-in page like any visitor. A student
+// session is kept only while the Student Portal is open (Accounts:StudentPortalEnabled); see SignInPolicy.
+app.Use(async (context, next) =>
 {
-    if (!context.RequestServices.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<SchoolManagement.Web.Services.Accounts.AccountOptions>>().CurrentValue.RequireAuthentication)
+    var accounts = context.RequestServices.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<SchoolManagement.Web.Services.Accounts.AccountOptions>>().CurrentValue;
+    if (!accounts.RequireAuthentication)
         context.User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity());
-    return next(context);
+    else if (context.User.Identity?.IsAuthenticated == true && !SchoolManagement.Web.Services.Accounts.SignInPolicy.Allows(accounts, context.User))
+    {
+        await context.SignOutAsync(IdentityConstants.ApplicationScheme);
+        context.User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity());
+    }
+    await next(context);
 });
 app.UseAuthorization();
 

@@ -1,0 +1,115 @@
+@model StaffRecordPage
+@*
+    Staff profile → Organization: the person's organizational positions (current, primary first; ended ones as history), the
+    Teaching Staff roster rows, the Management Team appointment history and KG class teaching-team roles. Read from the
+    existing organizational records — nothing here creates or duplicates a position.
+*@
+@{
+    var h = Model.Header;
+    ViewData["Title"] = h.FullName;
+    ViewData["Nav"] = h.IsManagement && !h.CanSeeRecord ? "Management" : "StaffMembers";
+    var c = System.Globalization.CultureInfo.InvariantCulture;
+}
+
+<partial name="_StaffHeader" model="Model" />
+
+<partial name="~/Views/Shared/_StaffRosterRows.cshtml" model="Model.Roster" />
+
+<partial name="~/Views/Shared/_StaffOrgPositions.cshtml" model="(h.Org, h.Id, Model.CanManageOrg)" />
+
+<div class="stp-grid stp-grid--2">
+    <section class="card sp-card" aria-labelledby="or-dept">
+        <div class="sp-card__head">
+            <h2 class="sp-card__title" id="or-dept"><span class="sp-card__icon sp-tone--blue">@Ui.Icon("school")</span>@(h.IsManagement ? "Management Team" : "Department")</h2>
+            @if (h.DepartmentId is { } did) { <a class="sp-card__link" href="/staff/departments/@did">Department @Ui.Icon("chevron-right", "icon--sm")</a> }
+        </div>
+        <dl class="sp-rows">
+            <div class="sp-row"><dt>Staff type</dt><dd>@h.TypeName</dd></div>
+            <div class="sp-row"><dt>Department</dt><dd>@if (h.Department is { } dn) { @dn } else { <span class="sp-state sp-state--none">None</span> }</dd></div>
+            @if (!string.IsNullOrEmpty(h.Subcategory)) { <div class="sp-row"><dt>Subcategory</dt><dd dir="auto">@h.Subcategory</dd></div> }
+            @if (!string.IsNullOrEmpty(h.Subject)) { <div class="sp-row"><dt>Subject</dt><dd dir="auto">@h.Subject</dd></div> }
+            <div class="sp-row"><dt>Head of Department</dt><dd>@if (h.IsHead) { <span class="hod-badge">@Ui.Icon("crown")Yes</span> } else { <span class="sp-state sp-state--none">No</span> }</dd></div>
+            @if (h.Member is { } m)
+            {
+                <div class="sp-row"><dt>Team</dt><dd><a href="@h.SectionHref">@h.SectionName</a></dd></div>
+                <div class="sp-row">
+                    <dt>Management position</dt>
+                    <dd>@if (m.Position is { } cp) { <a href="@ManagementPositions.Href(cp)">@m.PositionName</a> } else if (m.HasPosition) { @m.PositionName } else { <span class="faint">@m.PositionName</span> }@foreach (var other in m.OtherPositions) { <span class="sp-row__note">@other</span> }</dd>
+                </div>
+                <div class="sp-row"><dt>Appointed on</dt><dd>@if (h.AppointedOn is { } ap) { @StaffProfileText.Day(ap) } else { @StudentFacts.NotRecorded }</dd></div>
+            }
+        </dl>
+        @if (h.Member is { } member)
+        {
+            <div class="sp-card__foot-note stp-danger-zone">
+                <form action="/management/members/@h.Id/delete" method="post" data-ajax-form
+                      data-confirm="@member.FullName will be removed from the Management Team. Members with tasks cannot be removed until their tasks are reassigned or deleted."
+                      data-confirm-title="Remove this member?" data-confirm-button="Remove member">
+                    @Html.AntiForgeryToken()
+                    <button class="btn btn--soft-danger btn--sm" type="submit">@Ui.Icon("trash", "icon--sm")Remove from the Management Team</button>
+                </form>
+            </div>
+        }
+    </section>
+
+    @if (h.IsManagement)
+    {
+        <section class="card sp-card" aria-labelledby="or-history">
+            <div class="sp-card__head">
+                <h2 class="sp-card__title" id="or-history"><span class="sp-card__icon sp-tone--indigo">@Ui.Icon("clock")</span>Appointment history</h2>
+            </div>
+            @if (Model.Positions.Count == 0)
+            {
+                <p class="stp-empty">No leadership appointments recorded.</p>
+            }
+            else
+            {
+                <ol class="timeline stp-timeline">
+                    @foreach (var ph in Model.Positions)
+                    {
+                        <li class="timeline__item @(ph.IsCurrent ? "timeline__item--accepted" : "timeline__item--withdrawn")">
+                            <span class="timeline__when">@ph.StartDate.ToString("d MMM yyyy", c) – @(ph.IsCurrent ? "now" : ph.EndDate?.ToString("d MMM yyyy", c))</span>
+                            <a href="@ManagementPositions.Href(ph.Position)"><strong>@ManagementPositions.Name(ph.Position)</strong></a>
+                            @if (ph.EndReason is not null) { <span class="timeline__note" dir="auto">@ph.EndReason</span> }
+                        </li>
+                    }
+                </ol>
+            }
+        </section>
+    }
+</div>
+
+@if (Model.ClassAssignments.Count > 0)
+{
+    <section class="card" aria-labelledby="kg-title">
+        <div class="card__head">
+            <div>
+                <h2 class="card__title" id="kg-title">@Ui.Icon("door")KG Class Assignments</h2>
+                <p class="card__sub">Class teaching team roles in Pre-K, KG1 and KG2, by academic year. Class-level responsibilities: not teaching periods, timetable sessions or workload.</p>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table class="table table--stack">
+                <thead><tr><th scope="col">Class</th><th scope="col">Academic Year</th><th scope="col">Role</th><th scope="col">Status</th></tr></thead>
+                <tbody>
+                    @foreach (var group in Model.ClassAssignments.GroupBy(a => a.Year))
+                    {
+                        <tr class="table__group"><th scope="rowgroup" colspan="4">@group.Key</th></tr>
+                        @foreach (var a in group)
+                        {
+                            <tr>
+                                <td data-label="Class"><a href="/classes/@a.ClassId?panel=team&year=@a.YearId"><strong>@a.ClassName</strong></a></td>
+                                <td data-label="Academic Year">@a.Year</td>
+                                <td data-label="Role">@ClassTeachingRoles.Label(a.Role)</td>
+                                <td data-label="Status">
+                                    @if (a.IsActive) { <span class="badge badge--success badge--dot">Active</span> }
+                                    else { <span class="badge badge--neutral">Ended @(a.EndedAt is { } e ? SchoolTime.Current.ToLocal(e).ToString("d MMM yyyy", c) : "")</span> }
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}

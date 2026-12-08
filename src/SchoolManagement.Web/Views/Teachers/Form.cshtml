@@ -34,9 +34,11 @@
             <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
         </div>
 
-        <div class="modal__body">
+        <div class="modal__body sf">
             <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px"></div>
             <input type="hidden" asp-for="Id" />
+            <section class="sf-section" aria-labelledby="tf-role-title">
+            <h3 class="sf-section__title" id="tf-role-title">Name and role</h3>
             <div class="form-grid">
                 <div class="field">
                     <label class="label" asp-for="FullName">Full name <span class="req" aria-hidden="true">*</span></label>
@@ -86,8 +88,7 @@
                         <span asp-validation-for="Subject" class="field-validation-error"></span>
                     </div>
                 </div>
-                <div class="form-grid form-grid--2">
-                    <div class="field">
+                <div class="field">
                         <label class="label" asp-for="JobTitle">Job title / Position</label>
                         <input class="input" asp-for="JobTitle" dir="auto" list="job-titles" placeholder="e.g. Math Teacher" maxlength="100" />
                         <datalist id="job-titles">
@@ -97,15 +98,28 @@
                             }
                         </datalist>
                         <span asp-validation-for="JobTitle" class="field-validation-error"></span>
-                    </div>
+                </div>
+            </div>
+            </section>
+            <section class="sf-section" aria-labelledby="tf-contact-title">
+                <h3 class="sf-section__title" id="tf-contact-title">Contact</h3>
+                <div class="form-grid form-grid--2">
                     <div class="field">
-                        <label class="label" asp-for="ContactNumber">Contact number</label>
+                        <label class="label" asp-for="ContactNumber">Phone number</label>
                         <input class="input" asp-for="ContactNumber" type="tel" inputmode="tel" dir="ltr" placeholder="010 1234 5678" maxlength="30" />
                         <span asp-validation-for="ContactNumber" class="field-validation-error"></span>
                     </div>
+                    @if (Model.CanEditSecondPhone)
+                    {
+                        <div class="field">
+                            <label class="label" asp-for="SecondaryContactNumber">Second phone number</label>
+                            <input class="input" asp-for="SecondaryContactNumber" type="tel" inputmode="tel" dir="ltr" placeholder="Optional" maxlength="30" />
+                            <span asp-validation-for="SecondaryContactNumber" class="field-validation-error"></span>
+                        </div>
+                    }
                 </div>
                 <p class="hint">Phone numbers keep leading zeros and international prefixes such as +20. Spaces and dashes are allowed.</p>
-            </div>
+            </section>
         </div>
 
         <div class="modal__foot">

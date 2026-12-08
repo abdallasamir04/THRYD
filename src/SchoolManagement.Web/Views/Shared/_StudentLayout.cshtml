@@ -1,0 +1,77 @@
+@*
+    Student Portal shell: no admin sidebar, search, "Working as" or module link. A top bar (logo, the student's first name,
+    sign out), a tab bar (Home, Timetable, Attendance, Calendar, Profile) and the page. THRYD colours and the saved light/dark
+    preference are reused. English only.
+*@
+@{
+    var nav = ViewData["PortalNav"] as string;
+    var firstName = ViewData["StudentFirstName"] as string;
+    var hasPhoto = ViewData["StudentHasPhoto"] is true;
+    var flash = TempData[SchoolManagement.Web.Controllers.AppController.ToastKey] as string;
+    var tabs = new (string Key, string Href, string Label, string Icon)[]
+    {
+        ("Home", "/student", "Home", "dashboard"),
+        ("Timetable", "/student/timetable", "Timetable", "calendar-days"),
+        ("Attendance", "/student/attendance", "Attendance", "check-circle"),
+        ("Calendar", "/student/calendar", "Calendar", "calendar"),
+        ("Profile", "/student/profile", "Profile", "user"),
+    };
+}
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>@ViewData["Title"] · THRYD Student Portal</title>
+    <script src="~/js/theme-init.js" asp-append-version="true"></script>
+    <link rel="preload" href="~/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/student-portal.css" asp-append-version="true" />
+    <link rel="icon" type="image/png" href="~/img/logo-mark.png" asp-append-version="true" />
+</head>
+<body class="sp">
+    <partial name="_Icons" />
+    <a class="skip-link" href="#content">Skip to content</a>
+    <header class="sp-top">
+        <a class="sp-top__brand" href="/student" aria-label="THRYD Student Portal home">
+            <img class="sp-logo sp-logo--light" src="~/img/logo-light.png" asp-append-version="true" alt="THRYD" width="640" height="123" />
+            <img class="sp-logo sp-logo--dark" src="~/img/logo-dark.png" asp-append-version="true" alt="" width="640" height="123" />
+        </a>
+        @if (firstName is not null)
+        {
+            <div class="sp-top__me">
+                @if (hasPhoto) { <img class="sp-avatar" src="/student/photo" alt="" width="36" height="36" /> }
+                else { <span class="sp-avatar sp-avatar--empty" aria-hidden="true">@firstName[..1]</span> }
+                <span class="sp-top__name">@firstName</span>
+                <form method="post" action="/account/logout">
+                    @Html.AntiForgeryToken()
+                    <button class="btn btn--secondary btn--sm" type="submit">@Ui.Icon("power", "icon--sm")Sign out</button>
+                </form>
+            </div>
+        }
+    </header>
+    @if (firstName is not null)
+    {
+        <nav class="sp-tabs" aria-label="Student Portal">
+            @foreach (var t in tabs)
+            {
+                <a class="sp-tab@(nav == t.Key ? " is-active" : "")" href="@t.Href" aria-current="@(nav == t.Key ? "page" : null)">@Ui.Icon(t.Icon)<span>@t.Label</span></a>
+            }
+        </nav>
+    }
+    <main class="sp-main" id="content">
+        @if (!string.IsNullOrEmpty(flash))
+        {
+            var parts = flash.Split('|', 2);
+            var error = parts[0] == "error";
+            <div class="notice @(error ? "notice--error" : "notice--success") sp-flash" role="@(error ? "alert" : "status")">
+                @Ui.Icon(error ? "alert-circle" : "check-circle")<div class="notice__body">@(parts.Length > 1 ? parts[1] : parts[0])</div>
+            </div>
+        }
+        @RenderBody()
+    </main>
+    <footer class="sp-foot">THRYD Student Portal · Royal Kings International School</footer>
+</body>
+</html>

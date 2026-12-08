@@ -1,0 +1,252 @@
+@model StaffRecordPage
+@*
+    Staff profile → Overview: quick statistics, what needs attention, and a summary card per section — from recorded data only.
+    A field nobody has entered says "Not recorded" instead of being hidden or invented. Restricted HR cards are for the Super
+    Admin only. Layout: staff-profile.css (stat row, attention panel, 3 / 2 / 1-column summary grid with equal rows).
+*@
+@{
+    var h = Model.Header;
+    ViewData["Title"] = h.FullName;
+    ViewData["Nav"] = h.IsManagement && !h.CanSeeRecord ? "Management" : "StaffMembers";
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    var k = h.Tasks;
+    var duty = Model.DutySummary;
+    var docs = Model.Documents;
+    var missing = h.CanSeeRecord ? h.Missing : [];
+    const int QualificationsShown = 3;
+}
+
+<partial name="_StaffHeader" model="Model" />
+
+<section aria-labelledby="stp-stats-title">
+    <h2 class="visually-hidden" id="stp-stats-title">Quick statistics</h2>
+    <ul class="stp-stats" style="--stp-stat-count:@(h.CanSeeRecord ? 6 : 3)">
+        <li>
+            <a class="sp-stat stp-stat" href="@h.Href(StaffTab.Tasks)">
+                <span class="sp-stat__icon sp-tone--blue">@Ui.Icon("clipboard-check")</span>
+                <span class="sp-stat__value num">@k.Open</span>
+                <span class="sp-stat__label">Open tasks</span>
+                <span class="sp-stat__hint">@k.Total assigned · @k.Completed done</span>
+            </a>
+        </li>
+        <li>
+            <a class="sp-stat stp-stat" href="@h.Href(StaffTab.Tasks)?status=overdue">
+                <span class="sp-stat__icon @(k.Overdue > 0 ? "sp-tone--rose" : "sp-tone--green")">@Ui.Icon("alert-circle")</span>
+                <span class="sp-stat__value num">@k.Overdue</span>
+                <span class="sp-stat__label">Overdue tasks</span>
+                <span class="sp-stat__hint">@(k.DueToday > 0 ? $"{k.DueToday} due today" : "Past their due date")</span>
+            </a>
+        </li>
+        <li>
+            <a class="sp-stat stp-stat" href="@h.Href(StaffTab.Organization)">
+                <span class="sp-stat__icon sp-tone--indigo">@Ui.Icon("network")</span>
+                <span class="sp-stat__value num">@h.Org.Current.Count</span>
+                <span class="sp-stat__label">Positions</span>
+                <span class="sp-stat__hint">@(h.Org.Ended.Count > 0 ? $"{h.Org.Ended.Count} ended" : "Current")</span>
+            </a>
+        </li>
+        @if (h.CanSeeRecord)
+        {
+            <li>
+                <a class="sp-stat stp-stat" href="@h.Href(StaffTab.Duties)">
+                    <span class="sp-stat__icon sp-tone--teal">@Ui.Icon("shield-check")</span>
+                    <span class="sp-stat__value num">@(duty?.TotalAssigned ?? 0)</span>
+                    <span class="sp-stat__label">Duties</span>
+                    <span class="sp-stat__hint">@(duty is { TotalAssigned: > 0 } d ? $"{d.Covered} covered" : "None assigned")</span>
+                </a>
+            </li>
+            <li>
+                <a class="sp-stat stp-stat" href="@h.Href(StaffTab.Qualifications)">
+                    <span class="sp-stat__icon sp-tone--amber">@Ui.Icon("graduation-cap")</span>
+                    <span class="sp-stat__value num">@Model.Qualifications.Count</span>
+                    <span class="sp-stat__label">Qualifications</span>
+                    <span class="sp-stat__hint">@(h.OpenQualificationReviews > 0 ? $"{h.OpenQualificationReviews} to review" : Model.Qualifications.Count > 0 ? "Recorded" : "None recorded")</span>
+                </a>
+            </li>
+            <li>
+                <a class="sp-stat stp-stat" href="@h.Href(StaffTab.Documents)">
+                    <span class="sp-stat__icon sp-tone--violet">@Ui.Icon("file-text")</span>
+                    <span class="sp-stat__value num">@(docs?.Slots.Count(s => s.Current.Count > 0) ?? 0)<span class="stp-of">/ @(docs?.Slots.Count ?? 0)</span></span>
+                    <span class="sp-stat__label">Documents</span>
+                    <span class="sp-stat__hint">Categories on file</span>
+                </a>
+            </li>
+        }
+    </ul>
+</section>
+
+@if ((h.CanSeeRecord && h.OpenSourceIssues > 0) || missing.Count > 0)
+{
+    <section class="card stp-attention" aria-labelledby="stp-attention-title">
+        <h2 class="visually-hidden" id="stp-attention-title">Needs attention</h2>
+        @if (h.CanSeeRecord && h.OpenSourceIssues > 0)
+        {
+            <div class="stp-attention__row">
+                <span class="stp-attention__icon">@Ui.Icon("alert-triangle")</span>
+                <div class="stp-attention__body">
+                    <p class="stp-attention__title">Data to review <span>@Ui.Plural(h.OpenSourceIssues, "value awaits", "values await") a Super Admin decision</span></p>
+                    <p class="stp-muted">Some values were kept for review, not applied. Nothing was overwritten.</p>
+                </div>
+                <a class="btn btn--secondary btn--sm" href="@h.Href(StaffTab.Source)">@Ui.Icon("database", "icon--sm")Review</a>
+            </div>
+        }
+        @if (missing.Count > 0)
+        {
+            <div class="stp-attention__row">
+                <span class="stp-attention__icon">@Ui.Icon("alert-circle")</span>
+                <div class="stp-attention__body">
+                    <p class="stp-attention__title">Missing information <span>not recorded yet</span></p>
+                    <ul class="sp-missing__list">@foreach (var item in missing) { <li>@item</li> }</ul>
+                </div>
+            </div>
+        }
+    </section>
+}
+
+<div class="stp-grid @(h.CanSeeRecord ? "stp-grid--3" : "stp-grid--2")">
+    @if (h.CanSeeRecord)
+    {
+        <section class="card sp-card" aria-labelledby="sum-personal">
+            <div class="sp-card__head">
+                <h2 class="sp-card__title" id="sum-personal"><span class="sp-card__icon sp-tone--violet">@Ui.Icon("user")</span>Personal &amp; contact</h2>
+                <a class="sp-card__link" href="@h.Href(StaffTab.Personal)">View all @Ui.Icon("chevron-right", "icon--sm")</a>
+            </div>
+            <dl class="sp-rows">
+                <div class="sp-row"><dt>Date of birth</dt><dd>@if (h.DateOfBirth is { } dob) { @StaffProfileText.Day(dob) <span class="sp-row__note">@Ui.Plural(h.Age ?? 0, "year", "years") old</span> } else { @StudentFacts.NotRecorded }</dd></div>
+                <div class="sp-row"><dt>Phone</dt><dd>@if (!string.IsNullOrWhiteSpace(h.Phone)) { @Ui.Phone(h.Phone, "phone-link", who: h.FullName) } else { @StudentFacts.NotRecorded }</dd></div>
+                <div class="sp-row"><dt>Second phone</dt><dd>@if (!string.IsNullOrWhiteSpace(h.SecondaryPhone)) { @Ui.Phone(h.SecondaryPhone, "phone-link", who: h.FullName) } else { <span class="sp-state sp-state--none">None</span> }</dd></div>
+                <div class="sp-row"><dt>THRYD account</dt><dd>@if (h.Account is { } acc) { <span class="badge @(acc.IsDisabled ? "badge--neutral" : "badge--success") badge--dot">@(acc.IsDisabled ? "Disabled" : "Active")</span> } else { <span class="sp-state sp-state--none">No account</span> }</dd></div>
+            </dl>
+        </section>
+
+        <section class="card sp-card" aria-labelledby="sum-employment">
+            <div class="sp-card__head">
+                <h2 class="sp-card__title" id="sum-employment"><span class="sp-card__icon sp-tone--teal">@Ui.Icon("briefcase")</span>Employment</h2>
+                <a class="sp-card__link" href="@h.Href(StaffTab.Employment)">View all @Ui.Icon("chevron-right", "icon--sm")</a>
+            </div>
+            <dl class="sp-rows">
+                <div class="sp-row"><dt>Status</dt><dd><span class="badge badge--@h.Status.Tone badge--dot">@h.Status.Label</span>@if (h.Status.Hint is { } hint) { <span class="sp-row__note">@hint</span> }</dd></div>
+                <div class="sp-row"><dt>Contract start</dt><dd>@if (h.ContractStart is { } cs) { @StaffProfileText.Day(cs) } else { @StudentFacts.NotRecorded }</dd></div>
+                <div class="sp-row"><dt>Employment type</dt><dd>@if (h.EmploymentType is { } et) { @(et == EmploymentType.FullTime ? "Full time" : "Part time") } else { @StudentFacts.NotRecorded }</dd></div>
+                <div class="sp-row"><dt>Working hours</dt><dd>@if (h.WorkingHoursType is not null) { @StaffEmploymentService.Describe(h.WorkStart, h.WorkEnd) } else { @StudentFacts.NotRecorded }</dd></div>
+            </dl>
+        </section>
+    }
+
+    <section class="card sp-card" aria-labelledby="sum-org">
+        <div class="sp-card__head">
+            <h2 class="sp-card__title" id="sum-org"><span class="sp-card__icon sp-tone--indigo">@Ui.Icon("network")</span>Organization</h2>
+            <a class="sp-card__link" href="@h.Href(StaffTab.Organization)">View all @Ui.Icon("chevron-right", "icon--sm")</a>
+        </div>
+        <dl class="sp-rows">
+            <div class="sp-row">
+                <dt>Primary position</dt>
+                <dd>
+                    @if (h.Org.Primary is { } p) { <span dir="auto">@p.DisplayTitle</span>@if (p.Unit is { } u) { <span class="sp-row__note" dir="auto">@u</span> } }
+                    else if (h.Member is { HasPosition: true } mm) { @if (mm.Position is { } mp) { <a href="@ManagementPositions.Href(mp)">@mm.PositionName</a> } else { @mm.PositionName } }
+                    else { @StudentFacts.NotAssigned }
+                </dd>
+            </div>
+            @if (h.Org.Current.Count > 1)
+            {
+                <div class="sp-row"><dt>Other positions</dt><dd><span>@string.Join(", ", h.Org.Current.Where(c => c != h.Org.Primary).Select(c => c.DisplayTitle))</span></dd></div>
+            }
+            <div class="sp-row"><dt>Department</dt><dd>@if (h.Department is { } dn) { @dn@(string.IsNullOrEmpty(h.Subcategory) ? "" : " · " + h.Subcategory) } else { <span class="sp-state sp-state--none">@h.TypeName</span> }</dd></div>
+            @if (h.IsManagement)
+            {
+                <div class="sp-row"><dt>Team</dt><dd><a href="@h.SectionHref">@h.SectionName</a></dd></div>
+                <div class="sp-row"><dt>Appointed on</dt><dd>@if (h.AppointedOn is { } ap) { @StaffProfileText.Day(ap) } else { @StudentFacts.NotRecorded }</dd></div>
+            }
+            else
+            {
+                <div class="sp-row"><dt>Subject</dt><dd dir="auto">@if (!string.IsNullOrEmpty(h.Subject)) { @h.Subject } else { <span class="sp-state sp-state--none">None</span> }</dd></div>
+            }
+        </dl>
+    </section>
+
+    @if (h.CanSeeRecord)
+    {
+        <section class="card sp-card" aria-labelledby="sum-quals">
+            <div class="sp-card__head">
+                <h2 class="sp-card__title" id="sum-quals"><span class="sp-card__icon sp-tone--amber">@Ui.Icon("graduation-cap")</span>Qualifications</h2>
+                <a class="sp-card__link" href="@h.Href(StaffTab.Qualifications)">View all @Ui.Icon("chevron-right", "icon--sm")</a>
+            </div>
+            @if (Model.Qualifications.Count == 0)
+            {
+                <p class="stp-empty">@(h.OpenQualificationReviews > 0 ? "No qualification recorded yet: a workbook value awaits review." : "No qualifications recorded.")</p>
+            }
+            else
+            {
+                <ul class="stp-list">
+                    @foreach (var q in Model.Qualifications.Take(QualificationsShown))
+                    {
+                        <li>
+                            <strong dir="auto">@q.Title</strong>
+                            <span class="stp-list__meta">
+                                @if (q.Specialization is { } sp) { <span dir="auto">@sp</span> }
+                                @if (q.Institution is { } ins) { <span dir="auto">@ins</span> }
+                                <span>@(q.GraduationYear?.ToString(inv) ?? "Year not recorded")</span>
+                            </span>
+                        </li>
+                    }
+                </ul>
+            }
+            @if (Model.Qualifications.Count > QualificationsShown || (Model.Qualifications.Count > 0 && h.OpenQualificationReviews > 0))
+            {
+                <p class="sp-card__foot-note">
+                    @if (Model.Qualifications.Count > QualificationsShown) { <span>+ @(Model.Qualifications.Count - QualificationsShown) more. </span> }
+                    @if (h.OpenQualificationReviews > 0) { <span>@Ui.Plural(h.OpenQualificationReviews, "workbook value", "workbook values") awaiting review.</span> }
+                </p>
+            }
+        </section>
+    }
+
+    <section class="card sp-card" aria-labelledby="sum-tasks">
+        <div class="sp-card__head">
+            <h2 class="sp-card__title" id="sum-tasks"><span class="sp-card__icon sp-tone--blue">@Ui.Icon("clipboard-check")</span>Open tasks</h2>
+            <a class="sp-card__link" href="@h.Href(StaffTab.Tasks)">All tasks @Ui.Icon("chevron-right", "icon--sm")</a>
+        </div>
+        @if (Model.RecentTasks.Count == 0)
+        {
+            <p class="stp-empty">@(k.Total == 0 ? "No tasks assigned yet." : "No open tasks. Completed and cancelled tasks are on the Tasks tab.")</p>
+        }
+        else
+        {
+            <ul class="stp-list">
+                @foreach (var t in Model.RecentTasks.Take(4))
+                {
+                    <li>
+                        <a href="/management/tasks/@t.Id" dir="auto"><strong>@t.Title</strong></a>
+                        <span class="stp-list__meta">
+                            <span class="task-status task-status--@TaskLabels.StatusSlug(t.Status)">@TaskLabels.Status(t.Status)</span>
+                            @if (t.DueDate is { } due) { <span class="@(t.IsOverdue ? "stp-overdue" : null)">Due @StaffProfileText.Day(due)</span> }
+                        </span>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+
+    @if (h.CanSeeRecord)
+    {
+        <section class="card sp-card" aria-labelledby="sum-history">
+            <div class="sp-card__head">
+                <h2 class="sp-card__title" id="sum-history"><span class="sp-card__icon sp-tone--rose">@Ui.Icon("clock")</span>Recent changes</h2>
+                <a class="sp-card__link" href="@h.Href(StaffTab.Notes)">History @Ui.Icon("chevron-right", "icon--sm")</a>
+            </div>
+            @if (Model.Changes.Count == 0)
+            {
+                <p class="stp-empty">No profile changes recorded yet.</p>
+            }
+            else
+            {
+                <ul class="stp-list">
+                    @foreach (var c in Model.Changes.Take(4))
+                    {
+                        <li><strong>@c.Field</strong><span class="stp-list__meta">@Ui.DateTime(c.ChangedAt)@(c.ChangedBy is null ? "" : " · " + c.ChangedBy)</span></li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+</div>

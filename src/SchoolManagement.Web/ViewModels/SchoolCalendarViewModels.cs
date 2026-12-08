@@ -40,6 +40,9 @@ public sealed class CalendarEventFormModel
     public bool NeedsConfirmation { get; set; }
     public bool IsHidden { get; set; }
 
+    /// <summary>Kept in the school calendar, not shown in the Student Portal.</summary>
+    public bool HiddenFromStudents { get; set; }
+
     [Display(Name = "Order in the month")]
     [Range(0, 9999, ErrorMessage = "Use a number from 0 to 9999.")]
     public int SortOrder { get; set; }
@@ -52,12 +55,12 @@ public sealed class CalendarEventFormModel
     public IReadOnlyList<DateOnly> Months { get; set; } = [];
 
     public CalendarEventInput ToInput() =>
-        new(Title, StartDate, EndDate, DateLabel, ListMonth, Color, AccentText, NeedsConfirmation, Notes, SortOrder, IsHidden);
+        new(Title, StartDate, EndDate, DateLabel, ListMonth, Color, AccentText, NeedsConfirmation, Notes, SortOrder, IsHidden, HiddenFromStudents);
 
     public static CalendarEventFormModel From(CalendarEventView e) => new()
     {
         Id = e.Id, YearId = e.YearId, Title = e.Title, StartDate = e.StartDate, EndDate = e.EndDate,
         DateLabel = e.DateLabel, ListMonth = e.ListMonth, Color = e.Color, AccentText = e.AccentText,
-        NeedsConfirmation = e.NeedsConfirmation, IsHidden = e.IsHidden, SortOrder = e.SortOrder, Notes = e.Notes,
+        NeedsConfirmation = e.NeedsConfirmation, IsHidden = e.IsHidden, HiddenFromStudents = e.HiddenFromStudents, SortOrder = e.SortOrder, Notes = e.Notes,
     };
 }

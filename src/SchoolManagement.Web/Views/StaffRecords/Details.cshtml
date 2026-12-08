@@ -1,0 +1,189 @@
+@model EmployeeRecordDetails
+@*
+    The record drawer: everything Staff Records keeps for one person, with the editors one click away. The source cells and their
+    workbook positions are listed only under "Source & audit" (collapsed), never as employee fields.
+*@
+@{
+    var modal = Context.Request.IsAjax();
+    if (modal) { Layout = null; }
+    var r = Model.Row;
+    var s = Model.Staff;
+    ViewData["Title"] = r.Name + " · Staff Records";
+    ViewData["Nav"] = "Staff";
+    var baseUrl = $"/staff/records/{r.StaffId}";
+    string? Date(DateCell c) => c.Recorded is { } d ? StaffRecordsLabels.Day(d) : null;
+}
+@section Head { <link rel="stylesheet" href="~/css/staff-records.css" asp-append-version="true" /> }
+<div class="@(modal ? "modal__content" : "card form-page") srx-record" data-modal-drawer data-modal-wide>
+    <div class="modal__head srx-record__head">
+        <span class="srx-avatar" aria-hidden="true">@(r.Name.Trim().Length > 0 ? r.Name.Trim()[0].ToString().ToUpperInvariant() : "?")</span>
+        <div class="srx-record__who">
+            <h2 class="modal__title" dir="auto">@r.Name</h2>
+            <p class="modal__sub">
+                <span>#@r.StaffId</span>
+                @if (r.Position is not null) { <span dir="auto">@r.Position</span> }
+                @if (r.Department is not null) { <span dir="auto">@r.Department</span> }
+                @if (s.ArchivedAt is not null) { <span class="srx-status srx-status--muted">Archived</span> }
+            </p>
+        </div>
+        @if (modal) { <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button> }
+    </div>
+    <div class="srx-record__actions">
+        <a class="btn btn--secondary btn--sm" href="@baseUrl/edit" data-modal>@Ui.Icon("pencil", "icon--sm")Edit details</a>
+        <a class="btn btn--secondary btn--sm" href="@baseUrl/notes" data-modal>@Ui.Icon("file-text", "icon--sm")@(r.Note.Id is null ? "Add note" : "Edit note")</a>
+        <a class="btn btn--secondary btn--sm" href="@baseUrl/history" data-modal>@Ui.Icon("clock", "icon--sm")Full history</a>
+    </div>
+    <div class="modal__body srx-record__body">
+        @if (r.OpenItems > 0)
+        {
+            <p class="notice notice--warning srx-record__notice">@Ui.Icon("alert-circle", "icon--sm")@Ui.Plural(r.OpenItems, "item", "items") from the source workbooks await a decision. They are listed under Source &amp; audit below and in Review.</p>
+        }
+
+        <section class="srx-block" aria-labelledby="d-emp">
+            <h3 class="srx-block__title" id="d-emp">@Ui.Icon("briefcase", "icon--sm")Employment</h3>
+            <dl class="srx-dl">
+                <div><dt>Position</dt><dd dir="auto">@(r.Position ?? "Not recorded")<span class="srx-dl__note">From the organization structure</span></dd></div>
+                <div><dt>Start date</dt><dd>
+                    @if (Date(r.Start) is { } sd) { @sd }
+                    else if (r.Start.SourceText is not null) { <span>Not confirmed</span><span class="srx-dl__note">Source says @(r.Start.Readings.Count == 0 ? r.Start.SourceText : string.Join(" or ", r.Start.Readings.Select(StaffRecordsLabels.Day)))</span> }
+                    else { <span class="srx-muted">Not recorded</span> }
+                </dd></div>
+                <div><dt>Contract</dt><dd>@(r.Contract ?? "Not recorded")</dd></div>
+                <div><dt>Current employees list</dt><dd>@(Model.CurrentListNumber is { } c ? $"No. {c}" : "Not on the list")</dd></div>
+                <div><dt>New employees list</dt><dd>@(Model.NewListNumber is { } n ? $"No. {n}" : "Not on the list")</dd></div>
+                @if (r.SourceJob is { } job && !string.Equals(job, r.Position, StringComparison.OrdinalIgnoreCase))
+                {
+                    <div><dt>Job as listed</dt><dd><bdi dir="auto">@job</bdi><span class="srx-dl__note">As the source list writes it</span></dd></div>
+                }
+            </dl>
+        </section>
+
+        <section class="srx-block" aria-labelledby="d-contact">
+            <h3 class="srx-block__title" id="d-contact">@Ui.Icon("phone", "icon--sm")Contact and personal</h3>
+            <dl class="srx-dl">
+                <div><dt>Phone</dt><dd>@if (string.IsNullOrWhiteSpace(r.Phone)) { <span class="srx-muted">Not recorded</span> } else { @Ui.Phone(r.Phone, icon: false, who: r.Name) }
+                    @if (r.PhoneInReview) { <span class="srx-dl__note srx-dl__note--warn">A source gives a different number</span> }</dd></div>
+                <div><dt>Second phone</dt><dd>@if (string.IsNullOrWhiteSpace(r.SecondaryPhone)) { <span class="srx-muted">Not recorded</span> } else { @Ui.Phone(r.SecondaryPhone, icon: false, who: r.Name) }</dd></div>
+                <div><dt>Date of birth</dt><dd>
+                    @if (Date(r.Birth) is { } bd) { @bd }
+                    else if (r.Birth.SourceText is not null) { <span>Not confirmed</span><span class="srx-dl__note">Source says @(r.Birth.Readings.Count == 0 ? r.Birth.SourceText : string.Join(" or ", r.Birth.Readings.Select(StaffRecordsLabels.Day)))</span> }
+                    else { <span class="srx-muted">Not recorded</span> }
+                </dd></div>
+            </dl>
+        </section>
+
+        <section class="srx-block" aria-labelledby="d-qual">
+            <div class="srx-block__bar">
+                <h3 class="srx-block__title" id="d-qual">@Ui.Icon("graduation-cap", "icon--sm")Qualifications</h3>
+                @if (Model.Qualifications.Count > 0)
+                {
+                    <a class="btn btn--ghost btn--sm" href="@baseUrl/qualification/new" data-modal>@Ui.Icon("plus", "icon--sm")Add another</a>
+                }
+            </div>
+            @if (Model.Qualifications.Count == 0)
+            {
+                <div class="srx-qcard srx-qcard--empty">
+                    @if (r.Qualification.SourceText is { } src)
+                    {
+                        <p><span class="srx-status srx-status--warning">Needs Review</span> Not recorded yet. The source wording is <bdi class="srx-ar" dir="rtl" lang="ar">@src</bdi>.</p>
+                        <a class="btn btn--primary btn--sm" href="@baseUrl/qualification" data-modal>@Ui.Icon("pencil", "icon--sm")Review and record</a>
+                    }
+                    else
+                    {
+                        <p><span class="srx-status srx-status--muted">Not Available</span> No qualification in THRYD or in the source workbooks.</p>
+                        <a class="btn btn--secondary btn--sm" href="@baseUrl/qualification/new" data-modal>@Ui.Icon("plus", "icon--sm")Add qualification</a>
+                    }
+                </div>
+            }
+            @foreach (var q in Model.Qualifications)
+            {
+                <article class="srx-qcard">
+                    <div class="srx-qcard__top">
+                        <div>
+                            <p class="srx-qcard__title">@q.Title</p>
+                            <p class="srx-qcard__meta">@string.Join(" · ", new[] { q.DegreeType, q.Faculty, q.Specialization, q.Institution, q.GraduationYear?.ToString(), q.Grade }.Where(x => !string.IsNullOrWhiteSpace(x)))</p>
+                        </div>
+                        <span class="srx-status srx-status--@StaffRecordsLabels.Tone(q.VerificationStatus)" title="@StaffRecordsLabels.StatusHint(q.VerificationStatus)">@StaffRecordsLabels.Status(q.VerificationStatus)</span>
+                    </div>
+                    @if ((q.ArabicText ?? (QualificationReadings.IsArabic(q.OriginalText ?? "") ? q.OriginalText : null)) is { } ar)
+                    {
+                        <p class="srx-qcard__ar"><span class="srx-muted">Arabic</span> <bdi dir="rtl" lang="ar">@ar</bdi></p>
+                    }
+                    @if (q.VerificationNote is { } vn) { <p class="srx-qcard__note">@StaffRecordsLabels.Readable(vn)</p> }
+                    @if (q.VerificationStatus == QualificationStatus.Verified)
+                    {
+                        <p class="srx-qcard__note">Verified@(q.VerifiedBy is { } vb ? $" by {vb}" : "")@(q.VerifiedAt is { } va ? $" on {Ui.Date(va)}" : "")@(q.DocumentReference is { } dr ? $" · {dr}" : "")</p>
+                    }
+                    <a class="btn btn--secondary btn--sm" href="@baseUrl/qualification?qid=@q.Id" data-modal>@Ui.Icon("pencil", "icon--sm")Edit</a>
+                </article>
+            }
+        </section>
+
+        <section class="srx-block" aria-labelledby="d-note">
+            <div class="srx-block__bar">
+                <h3 class="srx-block__title" id="d-note">@Ui.Icon("file-text", "icon--sm")Note</h3>
+                @if (r.Note.Versions > 1) { <span class="srx-muted">@Ui.Plural(r.Note.Versions, "version", "versions")</span> }
+            </div>
+            @if (r.Note.Text is null)
+            {
+                <p class="srx-muted">No note.</p>
+            }
+            else
+            {
+                <p class="srx-note-text" dir="auto">@r.Note.Text</p>
+                @if (r.Note.Original is { } original)
+                {
+                    <details class="srx-original">
+                        <summary>Arabic original</summary>
+                        <p dir="rtl" lang="ar">@original</p>
+                    </details>
+                }
+            }
+        </section>
+
+        <section class="srx-block" aria-labelledby="d-hist">
+            <div class="srx-block__bar">
+                <h3 class="srx-block__title" id="d-hist">@Ui.Icon("clock", "icon--sm")Recent changes</h3>
+                @if (Model.History.Count > 6) { <a class="btn btn--ghost btn--sm" href="@baseUrl/history" data-modal>See all @Model.History.Count</a> }
+            </div>
+            @if (Model.History.Count == 0)
+            {
+                <p class="srx-muted">No changes recorded.</p>
+            }
+            else
+            {
+                <partial name="_HistoryList" model="Model.History.Take(6).ToList()" />
+            }
+        </section>
+
+        <details class="srx-audit">
+            <summary>@Ui.Icon("database", "icon--sm")Source &amp; audit <span class="srx-muted">@Ui.Plural(Model.Sources.Count, "source row", "source rows")</span></summary>
+            <p class="hint">Every cell the source workbooks hold for this person, as written. Values awaiting a decision can be decided here.</p>
+            @foreach (var g in Model.Sources)
+            {
+                <div class="srx-audit__group">
+                    <p class="srx-audit__where">@StaffRecordsService.SourceDescription(g.Workbook, g.Worksheet) · row @g.Row</p>
+                    @if (g.Evidence is { } ev) { <p class="srx-audit__ev">@StaffRecordsLabels.Readable(ev)</p> }
+                    <ul class="srx-audit__cells">
+                        @foreach (var v in g.Values)
+                        {
+                            <li>
+                                <span class="srx-audit__col">@StaffSourceLabels.Column(v)</span>
+                                <span class="srx-audit__val" dir="auto">@StaffRecordsLabels.Value(v)</span>
+                                <span class="badge badge--@StaffSourceLabels.Tone(v.Status)">@StaffSourceLabels.Status(v.Status)</span>
+                                @if (v.IsOpen) { <a class="btn btn--ghost btn--sm" href="@baseUrl/source/@v.Id/decide" data-modal>Decide</a> }
+                                else if (v.ReviewedAt is not null) { <span class="srx-muted">Decided @Ui.Date(v.ReviewedAt.Value)</span> }
+                            </li>
+                        }
+                    </ul>
+                </div>
+            }
+        </details>
+    </div>
+    @if (modal)
+    {
+        <div class="modal__foot">
+            <button class="btn btn--secondary" type="button" data-modal-close>Close</button>
+        </div>
+    }
+</div>

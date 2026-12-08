@@ -137,6 +137,8 @@ public partial class StaffManagementTests(DbFixture fx)
         // Period form: invalid times are refused; a school-wide change is shown for confirmation, then saved (and restored).
         Dictionary<string, string> Period(string start, string end, string? name = null) =>
             new() { ["Name"] = name ?? "", ["StartTime"] = start, ["EndTime"] = end, ["IsActive"] = "true", ["Scope"] = "AllClasses", ["AllDays"] = "true" };
+        await using (await fx.SchoolWidePeriodsOnlyAsync()) // other tests' class-only periods off, restored after this block
+        {
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Post("/timetable/periods/10/edit", Period("14:00", "13:00"))).StatusCode);
         var plan = await Post("/timetable/periods/10/edit", Period("14:00", "14:40", "Last period"));
         Assert.Equal(HttpStatusCode.UnprocessableEntity, plan.StatusCode); // the plan, with "Confirm and apply"
@@ -147,6 +149,7 @@ public partial class StaffManagementTests(DbFixture fx)
         Assert.Contains("value=\"14:00\"", await client.GetStringAsync("/timetable/periods/10/edit"));
         await using (var db = fx.NewContext())
             await db.TimeSlots.Where(s => s.Id == 10).ExecuteUpdateAsync(u => u.SetProperty(s => s.StartTime, (TimeOnly?)null).SetProperty(s => s.EndTime, (TimeOnly?)null).SetProperty(s => s.Name, (string?)null));
+        }
 
         // Language form and position form.
         var lang = "Lang" + DbFixture.Unique()[..5];

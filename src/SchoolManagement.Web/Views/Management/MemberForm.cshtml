@@ -31,9 +31,11 @@
             <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
         </div>
 
-        <div class="modal__body form-grid">
+        <div class="modal__body sf">
             <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
             <input type="hidden" asp-for="Id" />
+            <section class="sf-section" aria-labelledby="mf-role-title">
+            <h3 class="sf-section__title" id="mf-role-title">Name and position</h3>
             <div class="field">
                 <label class="label" asp-for="FullName">Full name <span class="req" aria-hidden="true">*</span></label>
                 <input class="input" asp-for="FullName" dir="auto" placeholder="e.g. Dr. Hala Mostafa" maxlength="150" data-autofocus />
@@ -47,19 +49,7 @@
                 <span asp-validation-for="Position" class="field-validation-error"></span>
                 <p class="hint">Each position has one holder. Positions held by someone else are shown but cannot be chosen.</p>
             </div>
-            <div class="form-grid form-grid--2">
-                <div class="field">
-                    <label class="label" asp-for="ContactNumber">Contact number</label>
-                    <input class="input" asp-for="ContactNumber" type="tel" inputmode="tel" dir="ltr" placeholder="010 1234 5678" maxlength="30" />
-                    <span asp-validation-for="ContactNumber" class="field-validation-error"></span>
-                </div>
-                <div class="field">
-                    <label class="label" asp-for="Email">Email</label>
-                    <input class="input" asp-for="Email" type="email" dir="ltr" placeholder="name@school.edu.eg" maxlength="150" />
-                    <span asp-validation-for="Email" class="field-validation-error"></span>
-                </div>
-            </div>
-            <div class="field" style="max-width:280px">
+            <div class="field sf-narrow">
                 <label class="label" for="AppointedOn">Appointed on</label>
                 <input class="input picker" type="date" id="AppointedOn" name="AppointedOn" value="@(Model.AppointedOn is { } ao ? SchoolWeek.Iso(ao) : "")"
                        min="1980-01-01" max="@SchoolWeek.Iso(SchoolWeek.Today.AddYears(1))" />
@@ -69,6 +59,31 @@
                 </div>
                 <span asp-validation-for="AppointedOn" class="field-validation-error"></span>
             </div>
+            </section>
+            <section class="sf-section" aria-labelledby="mf-contact-title">
+                <h3 class="sf-section__title" id="mf-contact-title">Contact</h3>
+                <div class="form-grid form-grid--2">
+                    <div class="field">
+                        <label class="label" asp-for="ContactNumber">Phone number</label>
+                        <input class="input" asp-for="ContactNumber" type="tel" inputmode="tel" dir="ltr" placeholder="010 1234 5678" maxlength="30" />
+                        <span asp-validation-for="ContactNumber" class="field-validation-error"></span>
+                    </div>
+                    @if (Model.CanEditSecondPhone)
+                    {
+                        <div class="field">
+                            <label class="label" asp-for="SecondaryContactNumber">Second phone number</label>
+                            <input class="input" asp-for="SecondaryContactNumber" type="tel" inputmode="tel" dir="ltr" placeholder="Optional" maxlength="30" />
+                            <span asp-validation-for="SecondaryContactNumber" class="field-validation-error"></span>
+                        </div>
+                    }
+                    <div class="field">
+                        <label class="label" asp-for="Email">Email</label>
+                        <input class="input" asp-for="Email" type="email" dir="ltr" placeholder="name@school.edu.eg" maxlength="150" />
+                        <span asp-validation-for="Email" class="field-validation-error"></span>
+                    </div>
+                </div>
+                <p class="hint">Phone numbers keep leading zeros and international prefixes such as +20. Spaces and dashes are allowed.</p>
+            </section>
         </div>
 
         <div class="modal__foot">

@@ -1,0 +1,216 @@
+@model RecordsReview
+@*
+    Review: what the source workbooks leave for a Super Admin's decision. Nothing listed here was applied to a record.
+*@
+@{
+    string Src(StaffSourceValue v) => StaffRecordsWorkspace.SourceReference(v);
+}
+<nav class="srx-review-nav" aria-label="Review sections">
+    <a href="#qualifications">Qualifications <span class="count">@Model.Qualifications.Count</span></a>
+    <a href="#start-dates">Start dates <span class="count">@Model.StartDates.Count</span></a>
+    <a href="#conflicts">Phone numbers <span class="count">@Model.Conflicts.Count</span></a>
+    <a href="#dates">Dates of birth <span class="count">@Model.Dates.Count</span></a>
+    @if (Model.Others.Count > 0) { <a href="#others">Other values <span class="count">@Model.Others.Count</span></a> }
+    <a href="#unclassified">Unclassified information <span class="count">@Model.Unclassified.Count</span></a>
+    <a href="#unmatched">Unmatched rows <span class="count">@Model.Unmatched.Count</span></a>
+    <a href="#structure">Workbook structure</a>
+</nav>
+
+<section class="card srx-review" id="qualifications" aria-labelledby="rv-q">
+    <div class="srx-review__head">
+        <h2 class="card__title" id="rv-q">@Ui.Icon("graduation-cap")Qualifications to review <span class="srx-count">@Model.Qualifications.Count</span></h2>
+        <p class="card__sub">Conflicting or unclear source wording (Needs Review) and qualifications whose degree level or field of study the sources leave out (Incomplete). Open the editor to correct, complete or verify them.</p>
+    </div>
+    @if (Model.Qualifications.Count == 0)
+    {
+        <p class="srx-none">Nothing to review.</p>
+    }
+    else
+    {
+        <div class="srx-table-wrap">
+            <table class="srx-table srx-table--review">
+                <thead><tr><th scope="col">Employee</th><th scope="col">Qualification</th><th scope="col">Status</th><th scope="col">Why</th><th scope="col" class="srx-actions"><span class="visually-hidden">Actions</span></th></tr></thead>
+                <tbody>
+                    @foreach (var q in Model.Qualifications)
+                    {
+                        var href = q.QualificationId is { } id ? $"/staff/records/{q.StaffId}/qualification?qid={id}" : $"/staff/records/{q.StaffId}/qualification";
+                        <tr>
+                            <td data-label="Employee"><a href="/staff/records/@q.StaffId" data-modal><bdi dir="auto">@q.Name</bdi></a><span class="srx-sub">#@q.StaffId</span></td>
+                            <td data-label="Qualification">
+                                @if (q.QualificationId is null) { <span class="srx-muted">No record yet</span> } else { <span class="srx-qual__title">@q.Title</span> }
+                                @if (q.SourceText is not null && !string.Equals(q.SourceText, q.Title, StringComparison.OrdinalIgnoreCase)) { <span class="srx-sub">As written: <bdi dir="auto">@q.SourceText</bdi></span> }
+                            </td>
+                            <td data-label="Status"><span class="srx-status srx-status--@StaffRecordsLabels.Tone(q.Status)">@StaffRecordsLabels.Status(q.Status)</span></td>
+                            <td data-label="Why" class="srx-why">@StaffRecordsLabels.Readable(q.Note)</td>
+                            <td class="srx-actions"><a class="btn btn--secondary btn--sm" href="@href" data-modal>@Ui.Icon("pencil", "icon--sm")@(q.QualificationId is null ? "Record" : "Review")</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+<section class="card srx-review" id="start-dates" aria-labelledby="rv-s">
+    <div class="srx-review__head">
+        <h2 class="card__title" id="rv-s">@Ui.Icon("calendar")Start dates to confirm <span class="srx-count">@Model.StartDates.Count</span></h2>
+        <p class="card__sub">No start date has been applied from a workbook: the start date decides from when attendance expects the person. Each source is shown with every way it can be read (day and month are never swapped silently). When all the sources share one reading it is shown as their common reading — still for you to confirm.</p>
+    </div>
+    @if (Model.StartDates.Count == 0)
+    {
+        <p class="srx-none">Nothing to confirm.</p>
+    }
+    else
+    {
+        <div class="srx-table-wrap">
+            <table class="srx-table srx-table--review">
+                <thead><tr><th scope="col">Employee</th><th scope="col">What the sources say</th><th scope="col">Common reading</th><th scope="col" class="srx-actions"><span class="visually-hidden">Actions</span></th></tr></thead>
+                <tbody>
+                    @foreach (var s in Model.StartDates)
+                    {
+                        <tr>
+                            <td data-label="Employee"><a href="/staff/records/@s.StaffId" data-modal><bdi dir="auto">@s.Name</bdi></a><span class="srx-sub">#@s.StaffId</span></td>
+                            <td data-label="What the sources say">
+                                <ul class="srx-readings">
+                                    @foreach (var (v, readings) in s.Values)
+                                    {
+                                        <li>
+                                            <span class="srx-src">@StaffRecordsService.SourceDescription(v.Workbook, v.Worksheet), row @v.RowNumber</span>
+                                            <span class="srx-raw" dir="ltr">@StaffRecordsLabels.Value(v)</span>
+                                            <span class="srx-muted">@(readings.Count switch { 0 => "not a readable date", 1 => "reads as " + StaffRecordsLabels.Day(readings[0]), _ => "could be " + string.Join(" or ", readings.Select(StaffRecordsLabels.Day)) })</span>
+                                        </li>
+                                    }
+                                </ul>
+                            </td>
+                            <td data-label="Common reading">@(s.Agreed is { } a ? StaffRecordsLabels.Day(a) : "None — the sources differ")</td>
+                            <td class="srx-actions">
+                                <a class="btn btn--secondary btn--sm" href="/staff/records/@s.StaffId/source/@s.Values[0].Value.Id/decide" data-modal>@Ui.Icon("check", "icon--sm")Decide</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@foreach (var (id, title, icon, sub, items) in new[]
+{
+    ("conflicts", "Phone numbers that differ", "phone", "A workbook gives a number that differs from the one in THRYD, or the workbooks disagree. THRYD's number is kept until you decide; nothing is overwritten.", Model.Conflicts),
+    ("dates", "Dates of birth to verify", "calendar", "Dates whose day and month could be swapped, placeholder-looking dates (1 January) and implausible ages. They were not applied.", Model.Dates),
+    ("others", "Other source values to verify", "clipboard-check", "Source values that differ from THRYD or could not be confirmed, such as qualification wording that needs checking. THRYD is unchanged until you decide.", Model.Others),
+}.Where(x => x.Item1 != "others" || x.Item5.Count > 0))
+{
+    <section class="card srx-review" id="@id" aria-labelledby="rv-@id">
+        <div class="srx-review__head">
+            <h2 class="card__title" id="rv-@id">@Ui.Icon(icon)@title <span class="srx-count">@items.Count</span></h2>
+            <p class="card__sub">@sub</p>
+        </div>
+        @if (items.Count == 0)
+        {
+            <p class="srx-none">Nothing open.</p>
+        }
+        else
+        {
+            <div class="srx-table-wrap">
+                <table class="srx-table srx-table--review">
+                    <thead><tr><th scope="col">Employee</th><th scope="col">Source</th><th scope="col">Value as written</th><th scope="col">In THRYD</th><th scope="col">Why</th><th scope="col" class="srx-actions"><span class="visually-hidden">Actions</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var i in items)
+                        {
+                            var v = i.Value;
+                            <tr>
+                                <td data-label="Employee"><a href="/staff/records/@v.StaffMemberId" data-modal><bdi dir="auto">@i.StaffName</bdi></a><span class="srx-sub">#@v.StaffMemberId</span></td>
+                                <td data-label="Source" class="srx-src">@Src(v)</td>
+                                <td data-label="Value as written"><span class="srx-raw" dir="ltr">@StaffRecordsLabels.Value(v)</span>@if (StaffSourceLabels.DateHint(v) is { } hint) { <span class="srx-muted">@hint</span> }</td>
+                                <td data-label="In THRYD">@(i.Current ?? "—")</td>
+                                <td data-label="Why" class="srx-why">@StaffRecordsLabels.Readable(v.Note)</td>
+                                <td class="srx-actions"><a class="btn btn--secondary btn--sm" href="/staff/records/@v.StaffMemberId/source/@v.Id/decide" data-modal>@Ui.Icon("check", "icon--sm")Decide</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+}
+
+<section class="card srx-review" id="unclassified" aria-labelledby="rv-u">
+    <div class="srx-review__head">
+        <h2 class="card__title" id="rv-u">@Ui.Icon("database")Unclassified source information <span class="srx-count">@Model.Unclassified.Count</span></h2>
+        <p class="card__sub">Cells whose column has no header (or an unclear one) and whose meaning cannot be confirmed from the workbooks. They are kept exactly as written and are not mapped to any employee field.</p>
+    </div>
+    @if (Model.Unclassified.Count == 0)
+    {
+        <p class="srx-none">None.</p>
+    }
+    else
+    {
+        <div class="srx-table-wrap">
+            <table class="srx-table srx-table--review">
+                <thead><tr><th scope="col">Source cell</th><th scope="col">Header</th><th scope="col">Value as written</th><th scope="col">Row belongs to</th><th scope="col">Note</th></tr></thead>
+                <tbody>
+                    @foreach (var v in Model.Unclassified)
+                    {
+                        <tr>
+                            <td data-label="Source cell" class="srx-src">@StaffRecordsService.SourceDescription(v.Workbook, v.Worksheet) · row @v.RowNumber · column @v.Column</td>
+                            <td data-label="Header">@(string.IsNullOrWhiteSpace(v.Header) ? "(no header)" : v.Header.Trim())</td>
+                            <td data-label="Value as written"><span class="srx-raw" dir="auto">@v.Value</span></td>
+                            <td data-label="Row belongs to"><bdi dir="auto">@v.SourceName.Trim()</bdi>@if (v.StaffMemberId is { } sid) { <span class="srx-sub">#@sid</span> }</td>
+                            <td data-label="Note" class="srx-why">@StaffRecordsLabels.Readable(v.Note)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+<section class="card srx-review" id="unmatched" aria-labelledby="rv-m">
+    <div class="srx-review__head">
+        <h2 class="card__title" id="rv-m">@Ui.Icon("user")Unmatched source rows <span class="srx-count">@Model.Unmatched.Count</span></h2>
+        <p class="card__sub">Rows whose person is not a THRYD staff member, or whose identity is not confirmed. No staff record or account was created for them; their values are kept as written.</p>
+    </div>
+    @foreach (var wb in Model.Unmatched.GroupBy(g => (g.Workbook, g.Worksheet)))
+    {
+        <details class="srx-details">
+            <summary>@StaffRecordsService.SourceDescription(wb.Key.Workbook, wb.Key.Worksheet) <span class="srx-count">@wb.Count()</span></summary>
+            <div class="srx-table-wrap">
+                <table class="srx-table srx-table--review">
+                    <thead><tr><th scope="col">Row</th><th scope="col">Name as written</th><th scope="col">Values</th><th scope="col">Why it is not attached</th></tr></thead>
+                    <tbody>
+                        @foreach (var g in wb)
+                        {
+                            <tr>
+                                <td data-label="Row" class="num">@g.Row</td>
+                                <td data-label="Name as written"><bdi dir="auto">@g.SourceName.Trim()</bdi></td>
+                                <td data-label="Values">
+                                    <ul class="srx-cells">
+                                        @foreach (var v in g.Values.Where(v => v.Field is not (StaffSourceField.Name or StaffSourceField.RowNumber)))
+                                        {
+                                            <li><span class="srx-muted">@(string.IsNullOrWhiteSpace(v.Header) ? $"Column {v.Column}" : v.Header.Trim())</span> <span dir="auto">@StaffRecordsLabels.Value(v)</span></li>
+                                        }
+                                    </ul>
+                                </td>
+                                <td data-label="Why it is not attached" class="srx-why">@StaffRecordsLabels.Readable(g.Evidence)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </details>
+    }
+</section>
+
+<section class="card srx-review" id="structure" aria-labelledby="rv-w">
+    <div class="srx-review__head">
+        <h2 class="card__title" id="rv-w">@Ui.Icon("sheet")Workbook structure findings</h2>
+        <p class="card__sub">How the three source workbooks are laid out, and the header problems found in them. Informational: every data cell is kept in THRYD as written.</p>
+    </div>
+    <ul class="srx-findings">
+        @foreach (var f in StaffWorkbookFindings.All)
+        {
+            <li><span class="srx-findings__where">@f.Where</span><span>@f.What</span><span class="srx-findings__how">@f.Handling</span></li>
+        }
+    </ul>
+</section>

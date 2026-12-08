@@ -14,6 +14,9 @@ public partial class SchoolDbContext(DbContextOptions<SchoolDbContext> options) 
 
     public DbSet<SchoolClass> Classes => Set<SchoolClass>();
     public DbSet<Student> Students => Set<Student>();
+    public DbSet<StudentStatusChange> StudentStatusChanges => Set<StudentStatusChange>();
+    public DbSet<StudentProfileChange> StudentProfileChanges => Set<StudentProfileChange>();
+    public DbSet<CredentialExport> CredentialExports => Set<CredentialExport>();
     public DbSet<StudentTransferHistory> StudentTransfers => Set<StudentTransferHistory>();
     public DbSet<StaffMember> StaffMembers => Set<StaffMember>();
     public DbSet<Teacher> Teachers => Set<Teacher>();
@@ -105,6 +108,7 @@ public partial class SchoolDbContext(DbContextOptions<SchoolDbContext> options) 
         ConfigurePtc(b);
         ConfigurePtcFeedback(b);
         ConfigureHr(b);
+        ConfigureStaffRecords(b);
 
         b.Entity<SchoolClass>(e =>
         {
@@ -127,6 +131,7 @@ public partial class SchoolDbContext(DbContextOptions<SchoolDbContext> options) 
                 t.HasCheckConstraint("CK_Students_NameColor",
                     "[NameColor] IS NULL OR [NameColor] LIKE '#[0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]'");
                 t.HasCheckConstraint("CK_Students_DismissalMethod", "[DismissalMethod] IS NULL OR [DismissalMethod] BETWEEN 1 AND 2");
+                t.HasCheckConstraint("CK_Students_Status", "[Status] BETWEEN 1 AND 5");
                 // A family cannot apply before the child is born.
                 t.HasCheckConstraint("CK_Students_ApplicationAfterBirth",
                     "[BirthDate] IS NULL OR [AdmissionApplicationDate] IS NULL OR [AdmissionApplicationDate] >= [BirthDate]");
@@ -146,6 +151,41 @@ public partial class SchoolDbContext(DbContextOptions<SchoolDbContext> options) 
             e.HasIndex(x => new { x.SchoolClassId, x.NormalizedName }).IsUnique();
             e.HasIndex(x => x.NormalizedName);
             e.HasIndex(x => x.CreatedAt);
+            // Official numbers are provided by the school, never generated; unique only when present.
+            e.Property(x => x.StudentNumber).HasMaxLength(Student.StudentNumberMaxLength);
+            e.HasIndex(x => x.StudentNumber).IsUnique().HasFilter("[StudentNumber] IS NOT NULL").HasDatabaseName("UX_Students_StudentNumber");
+            // Every existing student is Active; the dated history is StudentStatusChanges.
+            e.Property(x => x.Status).HasDefaultValue(StudentStatus.Active).HasSentinel((StudentStatus)0);
+            e.HasIndex(x => x.Status);
+        });
+
+        b.Entity<StudentStatusChange>(e =>
+        {
+            e.ToTable("StudentStatusChanges", t => t.HasCheckConstraint("CK_StudentStatusChanges_Status", "[Status] BETWEEN 1 AND 5"));
+            e.Property(x => x.Reason).HasMaxLength(StudentStatusChange.ReasonMaxLength);
+            e.Property(x => x.ChangedBy).HasMaxLength(StudentStatusChange.ActorMaxLength);
+            e.Property(x => x.ActorUserId).HasMaxLength(450);
+            // History is never removed with a student (students with history cannot be deleted anyway).
+            e.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.StudentId, x.EffectiveFrom, x.Id });
+        });
+
+        b.Entity<StudentProfileChange>(e =>
+        {
+            e.ToTable("StudentProfileChanges", t =>
+            {
+                t.HasCheckConstraint("CK_StudentProfileChanges_Field", "[Field] BETWEEN 1 AND 2");
+                t.HasCheckConstraint("CK_StudentProfileChanges_Source", "[Source] BETWEEN 1 AND 2");
+            });
+            e.Property(x => x.OldValue).HasMaxLength(StudentProfileChange.ValueMaxLength);
+            e.Property(x => x.NewValue).HasMaxLength(StudentProfileChange.ValueMaxLength);
+            e.Property(x => x.ActorName).HasMaxLength(StudentProfileChange.ActorMaxLength);
+            e.Property(x => x.ReviewedBy).HasMaxLength(StudentProfileChange.ActorMaxLength);
+            e.Property(x => x.ActorUserId).HasMaxLength(450);
+            e.Property(x => x.IpAddress).HasMaxLength(64);
+            e.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.StudentId, x.ChangedAt });
+            e.HasIndex(x => x.ReviewedAt);
         });
 
         b.Entity<StaffMember>(e =>
@@ -753,6 +793,7 @@ public partial class SchoolDbContext(DbContextOptions<SchoolDbContext> options) 
             e.Ignore(x => x.LastDate);
             e.HasOne(x => x.AcademicYear).WithMany().HasForeignKey(x => x.AcademicYearId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => new { x.AcademicYearId, x.ListMonth, x.SortOrder });
+            e.Property(x => x.HiddenFromStudents).HasDefaultValue(false);
         });
         b.Entity<SchoolCalendarMark>(e =>
         {
@@ -1118,14 +1159,30 @@ public partial class SchoolDbContext(DbContextOptions<SchoolDbContext> options) 
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
+        CaptureStaffChanges();
         StampTimes();
-        return base.SaveChanges(acceptAllChangesOnSuccess);
+        int saved;
+        try { saved = base.SaveChanges(acceptAllChangesOnSuccess); }
+        catch { _pendingIds = null; throw; }
+        if (FillPendingIds()) base.SaveChanges(acceptAllChangesOnSuccess);
+        return saved;
     }
 
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
+        CaptureStaffChanges();
         StampTimes();
-        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        return SaveAndFillAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private async Task<int> SaveAndFillAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken)
+    {
+        int saved;
+        try { saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken); }
+        catch { _pendingIds = null; throw; }
+        // The history rows of qualifications added in this save get the new ids (same transaction when one is open).
+        if (FillPendingIds()) await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        return saved;
     }
 
     private void StampTimes()

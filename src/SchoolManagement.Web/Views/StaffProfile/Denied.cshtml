@@ -1,0 +1,13 @@
+@* A staff profile page this account may not open (restricted HR tabs are for the Super Admin). Status 403. *@
+@{
+    ViewData["Title"] = "Access needed";
+    ViewData["Nav"] = "Management";
+}
+<section class="card">
+    <div class="empty">
+        <span class="empty__icon">@Ui.Icon("lock")</span>
+        <p class="empty__title">Access needed</p>
+        <p class="empty__text">@(ViewData["Message"] as string ?? "Your account does not have access to this page. Ask the Super Admin if you need it.")</p>
+        <div class="empty__actions"><a class="btn btn--primary" href="/">@Ui.Icon("dashboard")My dashboard</a></div>
+    </div>
+</section>

@@ -1,0 +1,51 @@
+@model StaffRecordPage
+@* Staff profile → Personal & Contact (Super Admin): the personal fields THRYD holds, and how the source workbooks wrote them. *@
+@{
+    var h = Model.Header;
+    ViewData["Title"] = h.FullName;
+    ViewData["Nav"] = "StaffMembers";
+}
+
+<partial name="_StaffHeader" model="Model" />
+
+<div class="stp-grid stp-grid--2">
+    <section class="card sp-card" aria-labelledby="pc-personal">
+        <div class="sp-card__head">
+            <h2 class="sp-card__title" id="pc-personal"><span class="sp-card__icon sp-tone--violet">@Ui.Icon("user")</span>Personal details</h2>
+            <a class="btn btn--ghost btn--sm" href="@h.Href(StaffTab.Personal)/edit" data-modal>@Ui.Icon("pencil", "icon--sm")Edit</a>
+        </div>
+        <dl class="sp-rows">
+            <div class="sp-row"><dt>Full name</dt><dd dir="auto">@h.FullName<span class="sp-row__note">Changed from Edit profile</span></dd></div>
+            <div class="sp-row"><dt>Date of birth</dt><dd>@if (h.DateOfBirth is { } dob) { @StaffProfileText.Day(dob) } else { @StudentFacts.NotRecorded }</dd></div>
+            <div class="sp-row"><dt>Age</dt><dd>@if (h.Age is { } age) { @Ui.Plural(age, "year", "years") } else { @StudentFacts.NotRecorded<span class="sp-row__note">Calculated from the date of birth</span> }</dd></div>
+            <div class="sp-row"><dt>Staff ID</dt><dd><span class="num">#@h.Id</span><span class="sp-row__note">THRYD staff record number (the source lists have no employee number)</span></dd></div>
+            <div class="sp-row"><dt>Profile photo</dt><dd>@if (h.PhotoUrl is not null) { <span class="badge badge--success badge--dot">From HR documents (Avatar)</span> } else { @StudentFacts.NotRecorded<span class="sp-row__note">Upload an Avatar in the Documents tab</span> }</dd></div>
+        </dl>
+    </section>
+
+    <section class="card sp-card" aria-labelledby="pc-contact">
+        <div class="sp-card__head">
+            <h2 class="sp-card__title" id="pc-contact"><span class="sp-card__icon sp-tone--green">@Ui.Icon("phone")</span>Contact &amp; account</h2>
+        </div>
+        <dl class="sp-rows">
+            <div class="sp-row"><dt>Phone number</dt><dd>@if (!string.IsNullOrWhiteSpace(h.Phone)) { @Ui.Phone(h.Phone, "phone-link", who: h.FullName) } else { @StudentFacts.NotRecorded }</dd></div>
+            <div class="sp-row"><dt>Second phone</dt><dd>@if (!string.IsNullOrWhiteSpace(h.SecondaryPhone)) { @Ui.Phone(h.SecondaryPhone, "phone-link", who: h.FullName) } else { <span class="sp-state sp-state--none">None</span> }</dd></div>
+            @if (h.IsManagement)
+            {
+                <div class="sp-row"><dt>Email</dt><dd>@if (!string.IsNullOrWhiteSpace(h.Email)) { <a href="mailto:@h.Email" dir="ltr" class="stp-wrap">@h.Email</a> } else { @StudentFacts.NotRecorded }</dd></div>
+            }
+            <div class="sp-row">
+                <dt>THRYD account</dt>
+                <dd>
+                    @if (h.Account is { } acc)
+                    {
+                        <span class="badge @(acc.IsDisabled ? "badge--neutral" : "badge--success") badge--dot">@(acc.IsDisabled ? "Disabled" : "Active")</span>
+                        <span class="sp-row__note">@(acc.LastLoginAt is { } last ? "Last sign-in " + Ui.DateTime(last) : "Never signed in")</span>
+                    }
+                    else { <span class="sp-state sp-state--none">No account</span> }
+                </dd>
+            </div>
+        </dl>
+        <p class="sp-card__foot-note">The main phone number and the email are changed from Edit profile. Sign-in accounts are managed in Staff Accounts.</p>
+    </section>
+</div>

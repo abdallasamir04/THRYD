@@ -59,7 +59,7 @@ public class TeachersController(ITeacherService teachers, IExcelExportService ex
     }
 
     [HttpGet]
-    public async Task<IActionResult> Edit(int id, CancellationToken ct)
+    public async Task<IActionResult> Edit(int id, [FromServices] ICurrentUser user, [FromServices] Services.StaffRecords.IStaffRecordsService records, CancellationToken ct)
     {
         var teacher = await teachers.GetAsync(id, ct);
         if (teacher is null) return NotFoundResult("This teacher no longer exists.");
@@ -69,6 +69,9 @@ public class TeachersController(ITeacherService teachers, IExcelExportService ex
             FullName = teacher.FullName,
             JobTitle = teacher.JobTitle,
             ContactNumber = teacher.ContactNumber,
+            // The second phone number is part of the restricted staff record: the Super Admin edits it here.
+            CanEditSecondPhone = user.IsSuperAdmin,
+            SecondaryContactNumber = user.IsSuperAdmin ? await records.SecondaryPhoneAsync(id, ct) : null,
             DepartmentId = teacher.DepartmentId,
             Subcategory = teacher.Subcategory,
             Subject = teacher.Subject,
@@ -78,12 +81,18 @@ public class TeachersController(ITeacherService teachers, IExcelExportService ex
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int id, TeacherFormModel model, CancellationToken ct)
+    public async Task<IActionResult> Edit(int id, TeacherFormModel model, [FromServices] ICurrentUser user,
+        [FromServices] Services.StaffRecords.IStaffRecordsService records, CancellationToken ct)
     {
         model.Id = id;
+        model.CanEditSecondPhone = user.IsSuperAdmin;
+        if (model.CanEditSecondPhone && Services.StaffRecords.StaffRecordsService.CheckSecondaryPhone(model.SecondaryContactNumber, model.ContactNumber, out _) is { } phoneError)
+            ModelState.AddModelError(nameof(model.SecondaryContactNumber), phoneError);
         if (ModelState.IsValid)
         {
             var result = await teachers.UpdateAsync(id, model.FullName, model.JobTitle, model.ContactNumber, model.DepartmentId, model.Subcategory, model.Subject, ct);
+            if (result.Succeeded && model.CanEditSecondPhone)
+                result = await records.SaveSecondaryPhoneAsync(id, model.SecondaryContactNumber, "Edit profile", ct);
             if (result.Succeeded) return Saved($"{model.FullName.Trim()} was updated.");
             AddErrors(result);
         }

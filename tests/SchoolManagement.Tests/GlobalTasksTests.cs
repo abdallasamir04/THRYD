@@ -209,7 +209,7 @@ public sealed class GlobalTasksTests(DbFixture fx)
             // Every current staff member exactly once per picker; never a student; not someone whose contract ended.
             await using (var db = fx.NewContext())
             {
-                var staff = await db.StaffMembers.Where(s => s.ContractEndDate == null || s.ContractEndDate >= SchoolWeek.Today).Select(s => s.Id).ToListAsync();
+                var staff = await db.StaffMembers.Where(s => s.ArchivedAt == null && (s.ContractEndDate == null || s.ContractEndDate >= SchoolWeek.Today)).Select(s => s.Id).ToListAsync();
                 foreach (var id in staff) Assert.Equal(1, Regex.Matches(assigned, $"<option value=\"{id}\"").Count);
                 Assert.Equal(staff.Count, Regex.Matches(assigned, "<option value=\"\\d+\"").Count);
             }

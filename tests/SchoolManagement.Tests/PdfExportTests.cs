@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.Extensions.DependencyInjection;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using SchoolManagement.Web.Common;
@@ -225,5 +226,30 @@ public class PdfExportTests(DbFixture fx)
     {
         await using var db = fx.NewContext();
         return await db.Teachers.Where(s => s.Id == id).Select(s => s.FullName).SingleAsync();
+    }
+    [Fact]
+    public async Task A_grid_with_more_columns_than_fit_is_drawn_in_column_blocks_instead_of_failing()
+    {
+        // E.g. a whole-school timetable whose classes use 40 different periods: previously every column was ~2pt wide and
+        // QuestPDF refused the document (500 on the download). Now every column and every lesson is still in the PDF.
+        var columns = Enumerable.Range(1, 40).Select(i => new PdfAxis($"P{i}", $"{7 + i / 10}:{i % 6}0")).ToList();
+        var rows = new[] { "Sunday", "Monday" }.Select(d => new PdfAxis(d)).ToList();
+        var cells = rows.Select((_, r) => (IReadOnlyList<IReadOnlyList<PdfGridEntry>>)columns
+            .Select((_, c) => (IReadOnlyList<PdfGridEntry>)[new PdfGridEntry($"L{r}x{c + 1}", ["Room"])]).ToList()).ToList();
+        var report = new PdfReport
+        {
+            Title = "Wide grid", FileNameParts = ["Wide grid"],
+            Sections = [new PdfGrid { Corner = "Day", Columns = columns, Rows = rows, Cells = cells }],
+        };
+        using var scope = fx.Factory.Services.CreateScope();
+        var pdf = await scope.ServiceProvider.GetRequiredService<IPdfExportService>().RenderAsync(report);
+        using var doc = PdfDocument.Open(pdf);
+        var text = string.Concat(doc.GetPages().Select(p => p.Text));
+        Assert.Contains("P40", text);
+        Assert.Contains("L1x40", text);
+        Assert.Contains("L0x1", text);
+        var squashed = Regex.Replace(text, @"\s+", "");
+        Assert.Contains("Columns1", squashed);
+        Assert.Contains("Columns33", squashed); // three blocks: 1–16, 17–32, 33–40
     }
 }

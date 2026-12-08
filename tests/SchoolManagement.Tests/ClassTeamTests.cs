@@ -326,7 +326,7 @@ public class ClassTeamTests(DbFixture fx)
 
         // Pages: the staff profile shows the section; the class page shows the chosen year's team.
         var client = fx.Factory.CreateClient();
-        var profile = WebUtility.HtmlDecode(await client.GetStringAsync($"/staff/{a}"));
+        var profile = WebUtility.HtmlDecode(await client.GetStringAsync($"/staff/{a}/organization")); // the Organization tab of the staff profile
         Assert.Contains("KG Class Assignments", profile);
         Assert.Contains($"href=\"/classes/{kg1}?panel=team&year={y1}\"", profile);
         Assert.Contains(kg2Name, profile);

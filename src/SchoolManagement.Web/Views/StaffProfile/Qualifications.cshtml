@@ -1,0 +1,51 @@
+@model StaffRecordPage
+@*
+    Staff profile → Qualifications & Education (Super Admin): every qualification recorded (a person can hold several), with
+    the source's own wording kept verbatim (Arabic included) and where it came from. Source values that are not recorded as a
+    qualification yet (e.g. the Staff List's unlabelled column D) can be added from below; nothing is renamed automatically.
+*@
+@{
+    var h = Model.Header;
+    ViewData["Title"] = h.FullName;
+    ViewData["Nav"] = "StaffMembers";
+}
+
+<partial name="_StaffHeader" model="Model" />
+
+<section class="card sp-card" aria-labelledby="ql-title">
+    <div class="sp-card__head">
+        <h2 class="sp-card__title" id="ql-title"><span class="sp-card__icon sp-tone--amber">@Ui.Icon("graduation-cap")</span>Qualifications &amp; education <span class="stp-count">@Model.Qualifications.Count</span></h2>
+        <a class="btn btn--primary btn--sm" href="@h.Href(StaffTab.Qualifications)/add" data-modal>@Ui.Icon("plus", "icon--sm")Add qualification</a>
+    </div>
+    @if (h.OpenQualificationReviews > 0)
+    {
+        <p class="stp-callout">@Ui.Icon("alert-triangle", "icon--sm")<span><strong>@Ui.Plural(h.OpenQualificationReviews, "workbook value awaits", "workbook values await") review.</strong> It is unclear or differs from what is recorded, so nothing was added from it. Decide below, or add it as a qualification.</span></p>
+    }
+    @if (Model.Qualifications.Count == 0)
+    {
+        <div class="empty"><span class="empty__icon">@Ui.Icon("graduation-cap")</span><p class="empty__title">No qualifications recorded</p><p class="empty__text">Add one, or record a value from the source workbooks below.</p></div>
+    }
+    else
+    {
+        <ul class="stp-quals">
+            @foreach (var q in Model.Qualifications)
+            {
+                <li class="stp-qual">
+                    <div class="stp-qual__head">
+                        <span class="stp-qual__icon">@Ui.Icon("graduation-cap")</span>
+                        <div class="stp-qual__heading">
+                            <h3 class="stp-qual__title" dir="auto"><a href="@h.Href(StaffTab.Qualifications)/@q.Id/edit" data-modal title="Show the original wording">@q.Title</a></h3>
+                        </div>
+                        <div class="stp-qual__actions">
+                            <a class="icon-btn icon-btn--primary" href="@h.Href(StaffTab.Qualifications)/@q.Id/edit" data-modal title="Edit" aria-label="Edit @q.Title">@Ui.Icon("pencil")</a>
+                            <form action="@h.Href(StaffTab.Qualifications)/@q.Id/delete" method="post" data-ajax-form data-confirm="Remove “@q.Title”? The removal is kept in the change history." data-confirm-title="Remove this qualification?" data-confirm-button="Remove">
+                                @Html.AntiForgeryToken()
+                                <button class="icon-btn icon-btn--danger" type="submit" title="Remove" aria-label="Remove @q.Title">@Ui.Icon("trash")</button>
+                            </form>
+                        </div>
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+</section>

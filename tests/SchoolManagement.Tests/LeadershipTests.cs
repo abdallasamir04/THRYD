@@ -221,8 +221,9 @@ public class LeadershipTests(DbFixture fx)
             // The member profile links back to the position and keeps the appointment history.
             var profile = await client.GetStringAsync($"/management/members/{a}");
             Assert.Contains("<a href=\"/management/leadership\">School Leadership</a>", profile);   // a leadership member's section
-            Assert.Contains($"href=\"{ManagementPositions.Href(position)}\"", profile);
-            Assert.Contains("Replaced by " + second, profile);
+            var organization = await client.GetStringAsync($"/management/members/{a}/organization");   // the profile's Organization tab
+            Assert.Contains($"href=\"{ManagementPositions.Href(position)}\"", organization);
+            Assert.Contains("Replaced by " + second, organization);
         }
         finally
         {

@@ -1,0 +1,50 @@
+@model StaffSourceResolveForm
+@{
+    var modal = Context.Request.IsAjax();
+    if (modal) { Layout = null; }
+    ViewData["Title"] = "Decide on a source value";
+    ViewData["Nav"] = "StaffMembers";
+    var v = Model.Value;
+}
+<div class="@(modal ? "modal__content" : "card form-page")">
+    <form action="@Model.BaseUrl/source/@v.Id/resolve" method="post" data-ajax-form="@(modal ? "" : null)" data-loading autocomplete="off" style="display:contents">
+        @Html.AntiForgeryToken()
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon("check-circle", "icon--lg")</span>
+            <div>
+                <h2 class="modal__title">Decide on a source value</h2>
+                <p class="modal__sub" dir="auto">@Model.StaffName</p>
+            </div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body">
+            <div asp-validation-summary="All" class="validation-summary-errors"></div>
+            <dl class="sp-rows sp-rows--compact stp-resolve">
+                <div class="sp-row"><dt>Source</dt><dd><bdi dir="auto">@v.Workbook</bdi><span class="sp-row__note">@v.Worksheet · row @v.RowNumber</span></dd></div>
+                <div class="sp-row"><dt>Column</dt><dd dir="auto">@StaffSourceLabels.Column(v)</dd></div>
+                <div class="sp-row"><dt>Value as written</dt><dd><span class="stp-value" dir="auto">@v.Value</span>@if (StaffSourceLabels.DateHint(v) is { } hint) { <span class="sp-row__note">@hint</span> }</dd></div>
+                <div class="sp-row"><dt>In THRYD now</dt><dd>@(Model.Current ?? "Not recorded")</dd></div>
+                <div class="sp-row"><dt>Why it was kept</dt><dd dir="auto">@v.Note</dd></div>
+            </dl>
+            <fieldset class="field stp-choices">
+                <legend class="label">Decision <span class="req" aria-hidden="true">*</span></legend>
+                @foreach (var c in Model.Choices)
+                {
+                    <label class="stp-choice">
+                        <input type="radio" name="choice" value="@c.Value" checked="@(Model.Choice == c.Value)" required />
+                        <span><strong>@c.Label</strong>@if (c.Hint is { } choiceHint) { <small>@choiceHint</small> }</span>
+                    </label>
+                }
+            </fieldset>
+            <div class="field">
+                <label class="label" for="note">Note (optional)</label>
+                <input class="input" id="note" name="note" value="@Model.Note" maxlength="300" dir="auto" placeholder="e.g. confirmed with the employee" />
+            </div>
+            <p class="hint">The decision, who made it and when are kept with the source value; a THRYD change is also recorded in the change history. Other open values of the same field for this person are decided together.</p>
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Cancel</button> } else { <a class="btn btn--secondary" href="@Model.BaseUrl/source">Cancel</a> }
+            <button class="btn btn--primary" type="submit">@Ui.Icon("check")Save decision</button>
+        </div>
+    </form>
+</div>

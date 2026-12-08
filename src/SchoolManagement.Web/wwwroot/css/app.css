@@ -1075,6 +1075,20 @@ a.summary-tile:hover { border-color: var(--color-border-strong); text-decoration
     .footer { padding: 16px 20px 22px; }
     .grid-2 { grid-template-columns: minmax(0, 1fr); }
 }
+/* A table with long content (e.g. file names next to several columns) can opt in to stacking from tablet width: each row
+   becomes a block of labelled fields in a two-column grid, so nothing hides behind a sideways scroll. Phones then use the
+   plain .table--stack layout below (one field per line). */
+@media (max-width: 1023px) {
+    .table--stack-md thead { display: none; }
+    .table--stack-md, .table--stack-md tbody, .table--stack-md td { display: block; width: 100%; }
+    .table--stack-md tr {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 20px;
+        padding: 14px 20px; border-bottom: 1px solid var(--color-border-subtle);
+    }
+    .table--stack-md tbody td { padding: 0 !important; border: 0; }
+    .table--stack-md td:first-child { grid-column: 1 / -1; }    /* the row's title (e.g. the file name) takes the full width */
+    .table--stack-md td[data-label]::before { content: attr(data-label); display: block; color: var(--color-text-faint); font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; }
+}
 @media (max-width: 720px) {
     .kpis { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
     .kpi { padding: 16px; }
@@ -1104,7 +1118,8 @@ a.summary-tile:hover { border-color: var(--color-border-strong); text-decoration
     .table--stack tr { padding: 12px 16px; border-bottom: 1px solid var(--color-border-subtle); }
     .table--stack tbody td { padding: 4px 0 !important; border: 0; }
     .table--stack td[data-label]::before { content: attr(data-label); display: block; color: var(--color-text-faint); font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; }
-    .table--stack .col-actions { text-align: start; padding-top: 8px !important; }
+    /* Full width like every stacked cell: ".table .col-actions { width: 1% }" would otherwise win and push the buttons off-screen. */
+    .table--stack .col-actions { width: 100%; text-align: start; padding-top: 8px !important; }
     .table--stack .col-num { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {

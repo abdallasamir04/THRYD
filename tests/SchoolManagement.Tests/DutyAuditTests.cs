@@ -186,8 +186,8 @@ public class DutyAuditTests(DbFixture fx)
         Assert.DoesNotContain("Averagerating", text);
         Assert.DoesNotContain("rated", text);
 
-        // Ratings stay on the staff profile, which is not this table.
-        Assert.Contains("Average rating", await client.GetStringAsync($"/staff/{primary}"));
+        // Ratings stay on the staff profile (Duties & Performance tab, a Super Admin page), which is not this table.
+        Assert.Contains("Average rating", await fx.Factory.CreateClient().GetStringAsync($"/staff/{primary}/duties"));
     }
 
     [Fact]

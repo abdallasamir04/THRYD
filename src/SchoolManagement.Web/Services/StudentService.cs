@@ -126,7 +126,20 @@ public sealed class StudentService(SchoolDbContext db) : IStudentService
         entity.FullName = TextNormalizer.CleanText(fullName);
         entity.NormalizedName = TextNormalizer.NameKey(fullName);
         entity.SchoolClassId = classId;
-        if (details is not null) ApplyDetails(entity, details);
+        if (details is not null)
+        {
+            // A date of birth changed by an administrator is logged like a student's change (Source = Admin), so the
+            // Student Accounts → Profile changes history is complete. Nothing else is logged here.
+            if (entity.BirthDate != details.BirthDate)
+                db.StudentProfileChanges.Add(new StudentProfileChange
+                {
+                    StudentId = id, Field = StudentProfileField.BirthDate, Source = StudentChangeSource.Admin, ChangedAt = DateTime.UtcNow,
+                    OldValue = entity.BirthDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                    NewValue = details.BirthDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                    ActorName = "Administrator", ReviewedAt = DateTime.UtcNow, ReviewedBy = "Administrator",
+                });
+            ApplyDetails(entity, details);
+        }
         if (!await TrySaveAsync(ct)) return Duplicate();
         return ServiceResult.Ok(id);
     }

@@ -642,7 +642,7 @@ public class FloorAuditTests(DbFixture fx) : IAsyncLifetime
         await using (var db = fx.NewContext())
         {
             var s = For(db, new User(insp.Id, insp.Name), ClockAt(Day, 11, 5));
-            Assert.Contains("manager", (await s.Movements.VoidAsync(id, "Wrong student")).Errors[0].Value);
+            Assert.Equal("Only a Floor Management administrator can void a movement.", (await s.Movements.VoidAsync(id, "Wrong student")).Errors[0].Value);
             var m = For(db, new User(mgr.Id, mgr.Name), ClockAt(Day, 11, 5));
             Assert.False((await m.Movements.VoidAsync(id, " ")).Succeeded);
             Assert.True((await m.Movements.VoidAsync(id, "Wrong student")).Succeeded);

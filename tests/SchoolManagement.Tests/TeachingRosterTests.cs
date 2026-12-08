@@ -29,8 +29,13 @@ public class TeachingRosterTests(DbFixture fx)
 
         // 1. Every source row number, once.
         Assert.Equal(Enumerable.Range(1, 64), rows.Select(r => r.RowNumber));
-        Assert.Equal([31, 49, 51, 55], rows.Where(r => r.IsBlank).Select(r => r.RowNumber));
+        Assert.Equal([49, 51, 55], rows.Where(r => r.IsBlank).Select(r => r.RowNumber));
         Assert.All(rows.Where(r => r.IsBlank), r => Assert.True(r.StaffMemberId is null && r.StaffName is null && r.Departments.Count == 0));
+        // Row 31 has values but no name in the source: kept as written, nobody created, flagged for a person to confirm.
+        var r31 = rows.Single(r => r.RowNumber == 31);
+        Assert.Equal(((string?)null, "G", "G4", (int?)4, (int?)null), (r31.StaffName, r31.Subject, r31.GradeLevels, r31.NumberOfClasses, r31.StaffMemberId));
+        Assert.False(r31.IsBlank);
+        Assert.Contains(r31.ReviewItems, i => i.Kind == RosterReviewKind.IdentityUnresolved && i.Field == "Name");
 
         // 2. Values exactly as written; blank = null, zero = zero; the academic year and source name on every row.
         foreach (var src in TeachingStaff2027.Rows)
@@ -48,10 +53,11 @@ public class TeachingRosterTests(DbFixture fx)
 
         // 3. Row 42: printed values kept, every handwritten observation a review item, no identity.
         var r42 = rows.Single(r => r.RowNumber == 42);
-        Assert.Equal(("Mostafa", "G10", (int?)null), (r42.StaffName, r42.GradeLevels, r42.NumberOfClasses));
+        Assert.Equal(("Mostafa", "G8 and G10 (one appears crossed/modified)", (int?)null), (r42.StaffName, r42.GradeLevels, r42.NumberOfClasses));
         Assert.Null(r42.StaffMemberId);
         Assert.Contains(r42.ReviewItems, i => i.Kind == RosterReviewKind.HandwrittenCorrection && i.Field == "Name" && i.SourceValue == "Mostafa" && i.ObservedValue == "Ali");
-        Assert.Contains(r42.ReviewItems, i => i.Kind == RosterReviewKind.HandwrittenCorrection && i.Field == "Grade Levels" && i.SourceValue == "G10" && i.ObservedValue == "G8");
+        Assert.Contains(r42.ReviewItems, i => i.Kind == RosterReviewKind.HandwrittenCorrection && i.Field == "Grade Levels" && i.SourceValue == "G8 and G10"
+            && i.ObservedValue == "One of the two appears crossed/modified");
         Assert.Contains(r42.ReviewItems, i => i.Kind == RosterReviewKind.HandwrittenCorrection && i.Field == "Number of Classes" && i.ObservedValue == "28");
         Assert.Contains(r42.ReviewItems, i => i.Kind == RosterReviewKind.IdentityUnresolved);
 

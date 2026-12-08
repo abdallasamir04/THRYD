@@ -1,0 +1,60 @@
+@model StudentPortalProfileModel
+@{
+    ViewData["Title"] = "My profile";
+    var s = Model.Student;
+    string Or(string? v, string empty) => string.IsNullOrWhiteSpace(v) ? empty : v;
+}
+<h1 class="sp-title">My profile</h1>
+<p class="sp-sub">The school keeps these details. You can change your photo and your date of birth; the school reviews every change.</p>
+<div class="sp-grid">
+    <section class="sp-card">
+        <h2>@Ui.Icon("image")Photo</h2>
+        <div class="sp-hero">
+            @if (Model.HasPhoto) { <img class="sp-hero__photo" src="/student/photo" alt="Your photo" width="72" height="72" /> }
+            else { <span class="sp-hero__photo sp-hero__photo--empty" aria-hidden="true">@s.FirstName[..1]</span> }
+            <p class="sp-muted">JPG or PNG, up to 5 MB, at least 200 × 200 pixels.</p>
+        </div>
+        <form class="sp-form" method="post" action="/student/profile/photo" enctype="multipart/form-data">
+            @Html.AntiForgeryToken()
+            <input class="input" type="file" name="photo" accept="@StudentPhotoRules.Accept" required aria-label="Choose a photo" />
+            <button class="btn btn--primary" type="submit">@Ui.Icon("upload", "icon--sm")@(Model.HasPhoto ? "Replace photo" : "Add photo")</button>
+        </form>
+        @if (Model.HasPhoto)
+        {
+            <form class="sp-form" method="post" action="/student/profile/photo/remove" onsubmit="return confirm('Remove your photo?');">
+                @Html.AntiForgeryToken()
+                <button class="btn btn--secondary" type="submit">@Ui.Icon("trash", "icon--sm")Remove photo</button>
+            </form>
+        }
+    </section>
+
+    <section class="sp-card">
+        <h2>@Ui.Icon("calendar")Date of birth</h2>
+        <p>@(s.BirthDate is { } b ? b.ToString("d MMMM yyyy") : "Not added yet")</p>
+        <form class="sp-form" method="post" action="/student/profile/birthdate">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="version" value="@s.UpdatedAt.Ticks" />
+            <input class="input" type="date" name="birthDate" value="@(s.BirthDate?.ToString("yyyy-MM-dd"))" max="@SchoolTime.Today.ToString("yyyy-MM-dd")" required aria-label="Date of birth" />
+            <button class="btn btn--primary" type="submit">Save</button>
+        </form>
+    </section>
+
+    <section class="sp-card sp-card--wide">
+        <h2>@Ui.Icon("file-text")School record</h2>
+        <dl class="sp-dl">
+            <dt>Full name</dt><dd>@s.FullName</dd>
+            <dt>Class</dt><dd>@s.ClassName</dd>
+            <dt>Academic year</dt><dd>@Or(Model.YearName, "Not set")</dd>
+            @if (Model.QuarterName is not null) { <dt>Current quarter</dt><dd>@Model.QuarterName</dd> }
+            <dt>List number</dt><dd>@(s.ListNumber?.ToString() ?? "Not recorded")</dd>
+            <dt>Student number</dt><dd>@Or(s.StudentNumber, "Not assigned yet")</dd>
+            <dt>Religion</dt><dd>@s.ReligionText</dd>
+            <dt>Second language</dt><dd>@s.SecondLanguageText</dd>
+            <dt>Admission date</dt><dd>@(s.AdmissionDate is { } a ? a.ToString("d MMM yyyy") : "Not recorded")</dd>
+            <dt>Dismissal</dt><dd>@(s.DismissalMethod?.ToString() ?? "Not recorded")</dd>
+            @* Always the school's current record; empty when the school has not recorded one. *@
+            <dt>Parent contact number</dt><dd>@s.ParentContactNumber</dd>
+        </dl>
+        <p class="sp-muted">If something here is wrong, tell the school office.</p>
+    </section>
+</div>

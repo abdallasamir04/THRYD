@@ -1,0 +1,42 @@
+@model StaffRecordPage
+@*
+    Staff profile → Additional Source Information (Super Admin): every cell of every source workbook row tied to this person,
+    exactly as written, grouped by workbook / worksheet / row, with its column (unlabelled columns by position only) and what
+    was done with it. Conflicts and uncertain dates wait here for a decision; nothing is applied without one.
+*@
+@{
+    var h = Model.Header;
+    ViewData["Title"] = h.FullName;
+    ViewData["Nav"] = "StaffMembers";
+    ViewData["SourceInHeader"] = true;
+    var open = Model.SourceGroups.SelectMany(g => g.Values).Count(v => v.IsOpen);
+}
+
+<partial name="_StaffHeader" model="Model" />
+
+<div class="notice @(open > 0 ? "notice--warning" : "") stp-notice">
+    @Ui.Icon(open > 0 ? "alert-triangle" : "info")
+    <div class="notice__body">
+        @if (open > 0) { <strong>@Ui.Plural(open, "value awaits", "values await") a decision.</strong> }
+        The source workbooks are kept as they were written; THRYD values were never overwritten by them. Open
+        <a href="/staff/source-review">Staff data review</a> for every staff member's open items and the rows that matched no one.
+    </div>
+</div>
+
+@if (Model.SourceGroups.Count == 0)
+{
+    <div class="card"><div class="empty"><span class="empty__icon">@Ui.Icon("database")</span><p class="empty__title">No source information</p><p class="empty__text">This staff member does not appear in the imported staff workbooks.</p></div></div>
+}
+@foreach (var g in Model.SourceGroups)
+{
+    <section class="card sp-card" aria-label="@g.Workbook, @g.Worksheet, row @g.Row">
+        <div class="sp-card__head">
+            <div>
+                <h2 class="sp-card__title"><span class="sp-card__icon sp-tone--indigo">@Ui.Icon("sheet")</span>@StaffSourceLabels.Workbook(g.Workbook, g.Worksheet)</h2>
+                <p class="card__sub"><bdi dir="auto">@g.Workbook</bdi> · @g.Worksheet · row @g.Row · name written “<bdi dir="auto">@g.SourceName.Trim()</bdi>”</p>
+                @if (g.Evidence is { } ev) { <p class="card__sub">Identified by: @ev</p> }
+            </div>
+        </div>
+        <partial name="_SourceValues" model="(g.Values, h, true)" />
+    </section>
+}

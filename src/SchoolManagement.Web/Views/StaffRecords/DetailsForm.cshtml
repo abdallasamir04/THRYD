@@ -1,0 +1,71 @@
+@model RecordDetailsForm
+@*
+    Record details: phone numbers, date of birth, start date and contract. The position comes from the organization structure
+    and is not edited here. Every change is kept in the field history with the reason given.
+*@
+@{
+    var modal = Context.Request.IsAjax();
+    if (modal) { Layout = null; }
+    var x = Model.Input;
+    ViewData["Title"] = "Edit details · " + Model.StaffName;
+    ViewData["Nav"] = "Staff";
+    var back = Context.Request.Headers.Referer.ToString() is { Length: > 0 } referer && Uri.TryCreate(referer, UriKind.Absolute, out var u) ? u.PathAndQuery : "/staff/records";
+}
+@section Head { <link rel="stylesheet" href="~/css/staff-records.css" asp-append-version="true" /> }
+<div class="@(modal ? "modal__content" : "card form-page")" data-modal-wide>
+    <form action="/staff/records/@Model.StaffId/edit" method="post" data-ajax-form="@(modal ? "" : null)" data-loading autocomplete="off" style="display:contents">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="back" value="@back" />
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon("pencil", "icon--lg")</span>
+            <div>
+                <h2 class="modal__title">Edit details</h2>
+                <p class="modal__sub" dir="auto">@Model.StaffName</p>
+            </div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body">
+            <div asp-validation-summary="All" class="validation-summary-errors"></div>
+            <div class="form-grid form-grid--2">
+                <div class="field">
+                    <label class="label" for="d-phone">Phone number</label>
+                    <input class="input" id="d-phone" name="Input.Phone" value="@x.Phone" maxlength="@StaffMember.ContactMaxLength" inputmode="tel" dir="ltr" data-autofocus />
+                    <span data-valmsg-for="Input.Phone" class="field-validation-error"></span>
+                </div>
+                <div class="field">
+                    <label class="label" for="d-phone2">Second phone number</label>
+                    <input class="input" id="d-phone2" name="Input.SecondaryPhone" value="@x.SecondaryPhone" maxlength="@StaffMember.ContactMaxLength" inputmode="tel" dir="ltr" />
+                    <span data-valmsg-for="Input.SecondaryPhone" class="field-validation-error"></span>
+                </div>
+                <div class="field">
+                    <label class="label" for="d-dob">Date of birth</label>
+                    <input class="input" type="date" id="d-dob" name="Input.DateOfBirth" value="@(x.DateOfBirth is { } dob ? StaffRecordsLabels.Iso(dob) : "")" />
+                    <span data-valmsg-for="Input.DateOfBirth" class="field-validation-error"></span>
+                </div>
+                <div class="field">
+                    <label class="label" for="d-start">Start date</label>
+                    <input class="input" type="date" id="d-start" name="Input.StartDate" value="@(x.StartDate is { } sd ? StaffRecordsLabels.Iso(sd) : "")" />
+                    <span data-valmsg-for="Input.StartDate" class="field-validation-error"></span>
+                    <span class="hint">Attendance expects the person from this date. @(Model.CurrentStart is { } cs ? "Now " + StaffRecordsLabels.Day(cs) + "." : "Not recorded yet.")</span>
+                </div>
+                <div class="field">
+                    <label class="label" for="d-contract">Contract</label>
+                    <input class="input" id="d-contract" name="Input.Contract" value="@x.Contract" maxlength="@StaffMember.ContractStatusMaxLength" list="d-contract-values" />
+                    <datalist id="d-contract-values"><option value="Done"></option><option value="Pending"></option></datalist>
+                    <span data-valmsg-for="Input.Contract" class="field-validation-error"></span>
+                    <span class="hint">As the hiring report records it (for example "Done").</span>
+                </div>
+            </div>
+            <div class="field">
+                <label class="label" for="d-reason">Reason for the change (optional)</label>
+                <input class="input" id="d-reason" name="Input.Reason" value="@x.Reason" maxlength="@StaffChangeLog.ReasonMaxLength" dir="auto" placeholder="e.g. confirmed with the employee" />
+                <span data-valmsg-for="Input.Reason" class="field-validation-error"></span>
+            </div>
+            <p class="hint">The position comes from the organization structure and is changed there. Every change here is kept in the history with the previous value.</p>
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Cancel</button> } else { <a class="btn btn--secondary" href="/staff/records">Cancel</a> }
+            <button class="btn btn--primary" type="submit">@Ui.Icon("check")Save details</button>
+        </div>
+    </form>
+</div>

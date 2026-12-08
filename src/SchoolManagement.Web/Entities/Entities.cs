@@ -91,8 +91,92 @@ public class Student : IAuditable
     /// <summary>The parent's phone number as entered (cleaned); see <see cref="Common.WhatsApp"/> for the chat link.</summary>
     public string? ParentContactNumber { get; set; }
 
+    public const int StudentNumberMaxLength = 30;
+
+    /// <summary>
+    /// The school's official student number. Null until the school provides it: THRYD never generates, derives or guesses
+    /// one (not from the id, name, class or list number). Unique when set. Not part of the login e-mail.
+    /// </summary>
+    public string? StudentNumber { get; set; }
+
+    /// <summary>
+    /// The current status (Active for every existing student). <see cref="StudentStatusChange"/> keeps the dated history that
+    /// rosters use for a given day; this column is the latest of it and is updated in the same transaction.
+    /// </summary>
+    public StudentStatus Status { get; set; } = StudentStatus.Active;
+
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
+}
+
+/// <summary>Whether a student currently attends the school. Numbers are stored: add new values, never reuse one.</summary>
+public enum StudentStatus : byte
+{
+    Active = 1,
+    Inactive = 2,
+    Left = 3,
+    Transferred = 4,
+    Graduated = 5,
+}
+
+/// <summary>
+/// One status change of a student, effective from a school date. No row means Active since the student was added. Rows are
+/// never edited or deleted: they are the history that tells every roster whether the student was expected on a given day.
+/// </summary>
+public class StudentStatusChange
+{
+    public const int ReasonMaxLength = 300;
+    public const int ActorMaxLength = 150;
+
+    public int Id { get; set; }
+    public int StudentId { get; set; }
+    public Student Student { get; set; } = null!;
+    public StudentStatus Status { get; set; }
+
+    /// <summary>The first school date the status applies to (a leaver is not expected from this date on).</summary>
+    public DateOnly EffectiveFrom { get; set; }
+    public string? Reason { get; set; }
+    public DateTime ChangedAt { get; set; }
+    public string? ChangedBy { get; set; }
+    public string? ActorUserId { get; set; }
+}
+
+/// <summary>Which student detail a <see cref="StudentProfileChange"/> records. Numbers are stored.</summary>
+public enum StudentProfileField : byte
+{
+    Photo = 1,
+    BirthDate = 2,
+}
+
+/// <summary>Who made a <see cref="StudentProfileChange"/>. Numbers are stored.</summary>
+public enum StudentChangeSource : byte
+{
+    Student = 1,
+    Admin = 2,
+}
+
+/// <summary>
+/// Audit of a change to a student's photo or date of birth: applied immediately, reviewed afterwards by an administrator.
+/// Never deleted.
+/// </summary>
+public class StudentProfileChange
+{
+    public const int ValueMaxLength = 300;
+    public const int ActorMaxLength = 150;
+
+    public int Id { get; set; }
+    public int StudentId { get; set; }
+    public Student Student { get; set; } = null!;
+    public StudentProfileField Field { get; set; }
+    public string? OldValue { get; set; }
+    public string? NewValue { get; set; }
+    public StudentChangeSource Source { get; set; }
+    public DateTime ChangedAt { get; set; }
+    public string? ActorUserId { get; set; }
+    public string? ActorName { get; set; }
+    public string? IpAddress { get; set; }
+    public DateTime? ReviewedAt { get; set; }
+    public string? ReviewedBy { get; set; }
 }
 
 /// <summary>How a student leaves school at the end of the day. Numbers are stored: add new values, never reuse one.</summary>
@@ -159,6 +243,16 @@ public abstract class StaffMember : IAuditable
 
     /// <summary>A second phone number, when the source gives two (kept as written).</summary>
     public string? SecondaryContactNumber { get; set; }
+
+    /// <summary>Date of birth (restricted personal data: Super Admin only). Only a date read with certainty is stored.</summary>
+    public DateOnly? DateOfBirth { get; set; }
+
+    public const int ContractStatusMaxLength = 100;
+    /// <summary>
+    /// The hiring report's "Contract" column as recorded (e.g. "Done"): the state of the hiring contract paperwork. It is a
+    /// record field only: it does not create contract dates and does not change attendance (Super Admin only).
+    /// </summary>
+    public string? ContractStatus { get; set; }
 
     public int? DepartmentId { get; set; }
     public Department? Department { get; set; }

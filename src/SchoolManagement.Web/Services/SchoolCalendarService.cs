@@ -16,7 +16,7 @@ public sealed record CalendarYearOption(int Id, string Name);
 /// </summary>
 public sealed record CalendarEventView(int Id, int YearId, string Title, DateOnly? StartDate, DateOnly? EndDate,
     string? DateLabel, DateOnly ListMonth, CalendarColor Color, string? AccentText, bool NeedsConfirmation, string? Notes, int SortOrder, bool IsHidden,
-    int? PtcEventId = null)
+    int? PtcEventId = null, bool HiddenFromStudents = false)
 {
     public bool IsPtc => PtcEventId is not null;
 
@@ -51,13 +51,26 @@ public sealed record SchoolCalendarPage(
 public sealed record CalendarDayView(int YearId, string YearName, DateOnly Date, CalendarColor Mark, IReadOnlyList<CalendarEventView> Events);
 
 public sealed record CalendarEventInput(string? Title, DateOnly? StartDate, DateOnly? EndDate, string? DateLabel,
-    DateOnly? ListMonth, CalendarColor Color, string? AccentText, bool NeedsConfirmation, string? Notes, int SortOrder, bool IsHidden);
+    DateOnly? ListMonth, CalendarColor Color, string? AccentText, bool NeedsConfirmation, string? Notes, int SortOrder, bool IsHidden,
+    bool HiddenFromStudents = false);
+
+/// <summary>One calendar line as the Student Portal shows it (no notes, ids or colours: what and when only).</summary>
+public sealed record StudentCalendarEvent(string Title, DateOnly? StartDate, DateOnly? EndDate, string? DateLabel, DateOnly ListMonth, bool NeedsConfirmation)
+{
+    public DateOnly? LastDate => EndDate ?? StartDate;
+}
 
 public sealed record CalendarLoadResult(ServiceResult Result, int Events, int Marks, int QuartersSet, IReadOnlyList<string> Kept);
 
 public interface ISchoolCalendarService
 {
     Task<SchoolCalendarPage> PageAsync(int? yearId, CancellationToken ct = default);
+
+    /// <summary>
+    /// The current academic year's events for the Student Portal: every event except those hidden from the calendar or marked
+    /// "Hide from Students" — filtered here, on the server, so a hidden event never reaches a student's browser.
+    /// </summary>
+    Task<(string? YearName, IReadOnlyList<StudentCalendarEvent> Events)> StudentEventsAsync(CancellationToken ct = default);
     Task<CalendarEventView?> EventAsync(int id, CancellationToken ct = default);
     /// <summary>The months an event can be listed under: those of the year's quarters (or of its events).</summary>
     Task<IReadOnlyList<DateOnly>> MonthsAsync(int yearId, CancellationToken ct = default);
@@ -239,7 +252,21 @@ public sealed class SchoolCalendarService(SchoolDbContext db) : ISchoolCalendarS
     private static IQueryable<CalendarEventView> Events(IQueryable<SchoolCalendarEvent> q) =>
         q.AsNoTracking().OrderBy(e => e.ListMonth).ThenBy(e => e.SortOrder).ThenBy(e => e.Id)
             .Select(e => new CalendarEventView(e.Id, e.AcademicYearId, e.Title, e.StartDate, e.EndDate, e.DateLabel, e.ListMonth,
-                e.Color, e.AccentText, e.NeedsConfirmation, e.Notes, e.SortOrder, e.IsHidden, null));
+                e.Color, e.AccentText, e.NeedsConfirmation, e.Notes, e.SortOrder, e.IsHidden, null, e.HiddenFromStudents));
+
+    public async Task<(string? YearName, IReadOnlyList<StudentCalendarEvent> Events)> StudentEventsAsync(CancellationToken ct = default)
+    {
+        var years = await db.AcademicYears.AsNoTracking().OrderByDescending(y => y.Name).Select(y => new CalendarYearOption(y.Id, y.Name)).ToListAsync(ct);
+        if (years.Count == 0) return (null, []);
+        var quarters = await db.AcademicQuarters.AsNoTracking().OrderBy(q => q.Number).ToListAsync(ct);
+        var year = DefaultYear(years, quarters);
+        var events = await db.SchoolCalendarEvents.AsNoTracking()
+            .Where(e => e.AcademicYearId == year.Id && !e.IsHidden && !e.HiddenFromStudents)
+            .OrderBy(e => e.ListMonth).ThenBy(e => e.SortOrder).ThenBy(e => e.Id)
+            .Select(e => new StudentCalendarEvent(e.Title, e.StartDate, e.EndDate, e.DateLabel, e.ListMonth, e.NeedsConfirmation))
+            .ToListAsync(ct);
+        return (year.Name, events);
+    }
 
     // ------------------------------------------------------------------ events
 
@@ -306,6 +333,7 @@ public sealed class SchoolCalendarService(SchoolDbContext db) : ISchoolCalendarS
         e.Notes = notes;
         e.SortOrder = input.SortOrder;
         e.IsHidden = input.IsHidden;
+        e.HiddenFromStudents = input.HiddenFromStudents;
         await db.SaveChangesAsync(ct);
         return ServiceResult.Ok(e.Id);
     }

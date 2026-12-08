@@ -1,0 +1,42 @@
+@model ProfileChangesModel
+@*
+    Profile changes made by students (photo, date of birth): applied at once and audited (Decision 17); the Super Admin
+    reviews them here afterwards and corrects any wrong value on the student's record.
+*@
+@{
+    ViewData["Title"] = "Student profile changes";
+    ViewData["Nav"] = "StudentAccounts";
+}
+<div class="page-head">
+    <div class="page-head__text">
+        <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/students/accounts">Student accounts</a></li><li><span aria-current="page">Profile changes</span></li></ol>
+        <h1 class="page-title">Profile changes</h1>
+        <p class="page-sub">Changes students made to their photo or date of birth. They apply immediately; review them here.</p>
+    </div>
+    <div class="page-head__actions">
+        @if (Model.All) { <a class="btn btn--secondary" href="/students/accounts/changes">Show only not reviewed</a> } else { <a class="btn btn--secondary" href="/students/accounts/changes?all=true">Show all</a> }
+    </div>
+</div>
+<section class="card table-card">
+    <div class="card__head"><h2 class="card__title">@Ui.Icon("clipboard-check")@(Model.All ? "All changes" : "Not reviewed") (@Model.Rows.Count)</h2></div>
+    @if (Model.Rows.Count == 0) { <div class="card__body"><p class="hint">Nothing to review.</p></div> }
+    else
+    {
+        <div class="table-wrap"><table class="table table--stack">
+            <thead><tr><th scope="col">When</th><th scope="col">Student</th><th scope="col">Field</th><th scope="col">From</th><th scope="col">To</th><th scope="col">By</th><th scope="col">Review</th></tr></thead>
+            <tbody>@foreach (var c in Model.Rows)
+            {
+                <tr>
+                    <td data-label="When">@Ui.DateTime(c.ChangedAt)</td>
+                    <td data-label="Student"><a href="/students/accounts/@c.StudentId">@c.StudentName</a><br /><span class="hint">@c.ClassName</span></td>
+                    <td data-label="Field">@StudentProfileFields.Label(c.Field)</td>
+                    <td data-label="From">@(c.OldValue ?? "—")</td>
+                    <td data-label="To">@(c.NewValue ?? "—")</td>
+                    <td data-label="By">@(c.Source == StudentChangeSource.Student ? "Student" : c.ActorName)</td>
+                    <td data-label="Review">@if (c.ReviewedAt is { } at) { <span class="hint">@Ui.DateTime(at) · @c.ReviewedBy</span> }
+                        else { <form method="post" action="/students/accounts/changes/@c.Id/review">@Html.AntiForgeryToken()<button class="btn btn--secondary btn--sm" type="submit">@Ui.Icon("check", "icon--sm")Reviewed</button></form> }</td>
+                </tr>
+            }</tbody>
+        </table></div>
+    }
+</section>

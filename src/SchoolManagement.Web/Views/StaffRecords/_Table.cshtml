@@ -1,0 +1,120 @@
+@model (IReadOnlyList<EmployeeRecordRow> Rows, bool IsNew, string Back)
+@{
+    var isNew = Model.IsNew;
+}
+<div class="srx-table-wrap">
+    <table class="srx-table @(isNew ? "srx-table--new" : "srx-table--current")" data-srx-table>
+        <caption class="visually-hidden">@(isNew ? "New employees" : "Current employees"). Select a column header to sort.</caption>
+        <colgroup>
+            <col class="srx-col-no" />
+            <col class="srx-col-name" />
+            <col class="srx-col-position" />
+            @if (isNew) { <col class="srx-col-date srx-opt" /> }
+            <col class="srx-col-date @(isNew ? "" : "srx-opt")" />
+            <col class="srx-col-qual" />
+            @if (isNew) { <col class="srx-col-year srx-opt" /> }
+            <col class="srx-col-phone" />
+            @if (isNew) { <col class="srx-col-contract srx-opt" /> }
+            <col class="srx-col-note" />
+            <col class="srx-col-actions" />
+        </colgroup>
+        <thead>
+            <tr>
+                <th scope="col" aria-sort="none"><button type="button" class="srx-sort" data-sort="number" title="The list's running number (column M)"><span>No.</span>@Ui.Icon("arrow-up-down", "icon--xs")</button></th>
+                <th scope="col" aria-sort="none"><button type="button" class="srx-sort" data-sort="text"><span>Employee Name</span>@Ui.Icon("arrow-up-down", "icon--xs")</button></th>
+                <th scope="col" aria-sort="none"><button type="button" class="srx-sort" data-sort="text"><span>@(isNew ? "Job" : "Position")</span>@Ui.Icon("arrow-up-down", "icon--xs")</button></th>
+                @if (isNew)
+                {
+                    <th scope="col" class="srx-opt" aria-sort="none"><button type="button" class="srx-sort" data-sort="date"><span>Date of Birth</span>@Ui.Icon("arrow-up-down", "icon--xs")</button></th>
+                }
+                <th scope="col" class="@(isNew ? "" : "srx-opt")" aria-sort="none"><button type="button" class="srx-sort" data-sort="date"><span>Start Date</span>@Ui.Icon("arrow-up-down", "icon--xs")</button></th>
+                <th scope="col" aria-sort="none"><button type="button" class="srx-sort" data-sort="text"><span>Educational Qualification</span>@Ui.Icon("arrow-up-down", "icon--xs")</button></th>
+                @if (isNew)
+                {
+                    <th scope="col" class="srx-opt" aria-sort="none"><button type="button" class="srx-sort" data-sort="number"><span>Graduation Year</span>@Ui.Icon("arrow-up-down", "icon--xs")</button></th>
+                }
+                <th scope="col" aria-sort="none"><button type="button" class="srx-sort" data-sort="text"><span>Phone Number</span>@Ui.Icon("arrow-up-down", "icon--xs")</button></th>
+                @if (isNew)
+                {
+                    <th scope="col" class="srx-opt" aria-sort="none"><button type="button" class="srx-sort" data-sort="text"><span>Contract</span>@Ui.Icon("arrow-up-down", "icon--xs")</button></th>
+                }
+                <th scope="col" aria-sort="none"><button type="button" class="srx-sort" data-sort="text"><span>Notes</span>@Ui.Icon("arrow-up-down", "icon--xs")</button></th>
+                <th scope="col" class="srx-actions"><span class="visually-hidden">Actions</span></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var r in Model.Rows)
+            {
+                var q = r.Qualification;
+                var qHref = q.Id is { } qid ? $"/staff/records/{r.StaffId}/qualification?qid={qid}" : $"/staff/records/{r.StaffId}/qualification";
+                var search = string.Join(" ", new[] { r.Name, r.Position, r.SourceJob, q.Title, q.SourceText, r.Phone, r.SecondaryPhone, r.Note.Text, r.Note.Original, r.Contract, "#" + r.StaffId }
+                    .Where(s => !string.IsNullOrWhiteSpace(s)));
+                <tr data-row data-search="@search" data-status="@StaffRecordsLabels.StatusKey(q)" data-notes="@(r.Note.Id is null ? "0" : "1")">
+                    <td class="srx-no num" data-label="No." data-value="@(r.ListNumber?.ToString() ?? "")">@(r.ListNumber?.ToString() ?? "—")</td>
+                    <td class="srx-name" data-label="Employee Name" data-value="@r.Name">
+                        <a href="/staff/records/@r.StaffId" data-modal class="srx-name__link"><bdi dir="auto">@r.Name</bdi></a>
+                        <span class="srx-sub">#@r.StaffId</span>
+                        @if (r.OpenItems > 0) { <span class="srx-flag" title="@Ui.Plural(r.OpenItems, "source item", "source items") awaiting a decision">@Ui.Icon("alert-circle", "icon--xs")@r.OpenItems to review</span> }
+                    </td>
+                    <td class="srx-position" data-label="@(isNew ? "Job" : "Position")" data-value="@r.Position"><span class="srx-clamp" dir="auto">@(r.Position ?? "—")</span></td>
+                    @if (isNew)
+                    {
+                        <td class="srx-opt" data-label="Date of Birth" data-value="@(r.Birth.Recorded is { } b ? StaffRecordsLabels.Iso(b) : "")">
+                            <partial name="_DateCell" model='(r.Birth, "dates")' />
+                        </td>
+                    }
+                    <td class="@(isNew ? "" : "srx-opt")" data-label="Start Date" data-value="@(r.Start.Recorded is { } st ? StaffRecordsLabels.Iso(st) : r.Start.Readings.Count == 1 ? StaffRecordsLabels.Iso(r.Start.Readings[0]) : "")">
+                        <partial name="_DateCell" model='(r.Start, "start-dates")' />
+                    </td>
+                    <td class="srx-qual" data-label="Educational Qualification" data-value="@(q.Title ?? q.SourceText ?? "")">
+                        <a class="srx-cell-btn" href="@qHref" data-modal aria-label="Edit the qualification of @r.Name">
+                            @if (q.Title is not null)
+                            {
+                                <span class="srx-clamp srx-qual__title">@q.Title</span>
+                            }
+                            else if (q.SourceText is not null)
+                            {
+                                <span class="srx-clamp srx-qual__source" dir="auto" lang="ar">@q.SourceText</span>
+                            }
+                            else
+                            {
+                                <span class="srx-muted">No qualification recorded</span>
+                            }
+                            <span class="srx-status srx-status--@StaffRecordsLabels.Tone(q.Status)" title="@StaffRecordsLabels.StatusHint(q.Status)">@StaffRecordsLabels.Status(q.IsMissing ? null : q.Status)</span>
+                        </a>
+                    </td>
+                    @if (isNew)
+                    {
+                        <td class="srx-opt num" data-label="Graduation Year" data-value="@(r.GraduationYear?.ToString() ?? "")">
+                            @if (r.GraduationYear is { } gy) { <span title="@(r.GraduationYearFromSource ? "From the hiring report; no qualification record yet" : null)" class="@(r.GraduationYearFromSource ? "srx-muted" : null)">@gy</span> } else { <span class="srx-muted">—</span> }
+                        </td>
+                    }
+                    <td class="srx-phone" data-label="Phone Number" data-value="@r.Phone">
+                        @if (string.IsNullOrWhiteSpace(r.Phone)) { <span class="srx-muted">—</span> } else { @Ui.Phone(r.Phone, icon: false, who: r.Name) }
+                        @if (r.PhoneInReview) { <a class="srx-flag" href="/staff/records?section=review#conflicts" title="A source gives a different number">@Ui.Icon("alert-circle", "icon--xs")Differs in source</a> }
+                    </td>
+                    @if (isNew)
+                    {
+                        <td class="srx-opt" data-label="Contract" data-value="@r.Contract">@(r.Contract ?? "—")</td>
+                    }
+                    <td class="srx-note" data-label="Notes" data-value="@r.Note.Text">
+                        <a class="srx-cell-btn srx-cell-btn--note" href="/staff/records/@r.StaffId/notes" data-modal aria-label="@(r.Note.Id is null ? "Add a note for " : "Edit the note of ")@r.Name">
+                            @if (r.Note.Text is not null)
+                            {
+                                <span class="srx-clamp" dir="auto">@r.Note.Text</span>
+                                @if (r.Note.Translated) { <span class="srx-tag" title="Translated from the Arabic note; the original is kept">Translated</span> }
+                            }
+                            else
+                            {
+                                <span class="srx-add">@Ui.Icon("plus", "icon--xs")Add note</span>
+                            }
+                        </a>
+                    </td>
+                    <td class="srx-actions">
+                        <a class="btn btn--secondary btn--sm" href="/staff/records/@r.StaffId" data-modal aria-label="Details of @r.Name">@Ui.Icon("eye", "icon--sm")<span>Details</span></a>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

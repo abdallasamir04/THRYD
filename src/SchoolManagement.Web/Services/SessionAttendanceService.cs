@@ -189,7 +189,8 @@ public static class Lessons
         if (classIds.Count == 0) return [];
         var dayEndUtc = SchoolTime.Current.StartOfDayUtc(date.AddDays(1));
         var movedLater = db.StudentTransfers.Where(t => t.TransferredAt >= dayEndUtc);
-        var candidates = await db.Students.AsNoTracking()
+        // Only students who were Active that day (a leaver is not expected after the date they left).
+        var candidates = await db.Students.AsNoTracking().ActiveOn(db, date)
             .Where(s => classIds.Contains(s.SchoolClassId) || movedLater.Any(t => t.StudentId == s.Id && classIds.Contains(t.FromClassId)))
             .Select(s => new
             {
@@ -205,11 +206,14 @@ public static class Lessons
             .Select(s => new StudentPick(s.Id, s.FullName, s.ClassId, names.GetValueOrDefault(s.ClassId, ""))).ToList();
     }
 
-    /// <summary>The student's class on a date (current class unless a later transfer moved them).</summary>
+    /// <summary>
+    /// The student's class on a date (current class unless a later transfer moved them); null when the student was not Active
+    /// that day (see <see cref="StudentStatusScope.ActiveOn"/>), so nothing is recorded for a leaver after leaving.
+    /// </summary>
     public static async Task<StudentPick?> StudentOnAsync(SchoolDbContext db, int studentId, DateOnly date, CancellationToken ct)
     {
         var dayEndUtc = SchoolTime.Current.StartOfDayUtc(date.AddDays(1));
-        var s = await db.Students.AsNoTracking().Where(x => x.Id == studentId).Select(x => new
+        var s = await db.Students.AsNoTracking().ActiveOn(db, date).Where(x => x.Id == studentId).Select(x => new
         {
             x.Id, x.FullName, x.SchoolClassId,
             ThatDay = db.StudentTransfers.Where(t => t.StudentId == x.Id && t.TransferredAt >= dayEndUtc).OrderBy(t => t.TransferredAt).Select(t => (int?)t.FromClassId).FirstOrDefault(),

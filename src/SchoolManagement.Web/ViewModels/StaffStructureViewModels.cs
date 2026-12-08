@@ -304,6 +304,14 @@ public sealed class ManagementMemberFormModel
     [EmailAddress(ErrorMessage = "Enter a valid email address.")]
     public string? Email { get; set; }
 
+    /// <summary>The second phone number (Super Admin only: shown and saved only when <see cref="CanEditSecondPhone"/>).</summary>
+    [Display(Name = "Second phone number")]
+    [StringLength(StaffMember.ContactMaxLength, ErrorMessage = "Use {1} characters or fewer.")]
+    [RegularExpression(@"^\s*\+?[0-9٠-٩۰-۹][0-9٠-٩۰-۹ ()\-.]*[0-9٠-٩۰-۹]\s*$",
+        ErrorMessage = "Use digits, spaces or dashes, with an optional + at the start.")]
+    public string? SecondaryContactNumber { get; set; }
+    public bool CanEditSecondPhone { get; set; }
+
     [Display(Name = "Appointed on")]
     public DateOnly? AppointedOn { get; set; }
 

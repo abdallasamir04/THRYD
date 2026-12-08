@@ -1,0 +1,41 @@
+@model (string Name, int StaffId, IReadOnlyList<RecordHistoryRow> Rows)
+@{
+    var modal = Context.Request.IsAjax();
+    if (modal) { Layout = null; }
+    ViewData["Title"] = "Change history · " + Model.Name;
+    ViewData["Nav"] = "Staff";
+    var field = ViewData["Field"] as string;
+    var baseUrl = $"/staff/records/{Model.StaffId}";
+}
+@section Head { <link rel="stylesheet" href="~/css/staff-records.css" asp-append-version="true" /> }
+<div class="@(modal ? "modal__content" : "card form-page")" data-modal-wide>
+    <div class="modal__head">
+        <span class="modal__icon">@Ui.Icon("clock", "icon--lg")</span>
+        <div>
+            <h2 class="modal__title">Change history</h2>
+            <p class="modal__sub" dir="auto">@Model.Name@(field is not null ? " · " + StaffRecordsWorkspace.HistoryFields[field] : "")</p>
+        </div>
+        @if (modal) { <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button> }
+    </div>
+    <div class="modal__body">
+        <nav class="srx-chips" aria-label="Filter by field">
+            <a href="@baseUrl/history" data-modal aria-current="@(field is null ? "true" : null)">All fields</a>
+            @foreach (var (key, label) in StaffRecordsWorkspace.HistoryFields)
+            {
+                <a href="@baseUrl/history?field=@Uri.EscapeDataString(key)" data-modal aria-current="@(field == key ? "true" : null)">@label</a>
+            }
+        </nav>
+        @if (Model.Rows.Count == 0)
+        {
+            <p class="srx-none">No changes recorded@(field is not null ? " for this field" : "").</p>
+        }
+        else
+        {
+            <partial name="_HistoryList" model="Model.Rows" />
+        }
+        <p class="hint">Every change made in THRYD is kept here with the previous and new value, who made it, when, and where. Entries are never edited or deleted.</p>
+    </div>
+    <div class="modal__foot">
+        <a class="btn btn--secondary" href="@baseUrl" data-modal>@Ui.Icon("arrow-left", "icon--sm")Back to the record</a>
+    </div>
+</div>

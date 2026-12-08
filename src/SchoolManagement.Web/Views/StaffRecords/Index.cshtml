@@ -1,0 +1,107 @@
+@model StaffRecordsPage
+@*
+    Staff → Staff Records (Super Admin): the employee records organized like the source workbooks. "Current Employees" follows the
+    Staff List (Sheet1, "Current employees"); "New Employees" follows the hiring report ("New employees"). Review lists everything
+    the sources leave for a decision. Source and extraction details are never shown as employee fields: they live in each
+    record's "Source & audit" section and in Review.
+*@
+@{
+    ViewData["Title"] = "Staff Records";
+    ViewData["Nav"] = "Staff";
+    var section = Model.Section;
+    var qualificationsToReview = Model.Review.Qualifications.Count(q => q.Status == QualificationStatus.NeedsReview);
+    string Tab(RecordsSection s) => s switch { RecordsSection.New => "new", RecordsSection.Review => "review", _ => "current" };
+    var back = "/staff/records?section=" + Tab(section);
+}
+@section Head { <link rel="stylesheet" href="~/css/staff-records.css" asp-append-version="true" /> }
+
+<div class="page-head srx-head">
+    <div class="page-head__text">
+        <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/staff">Staff</a></li><li><span aria-current="page">Staff Records</span></li></ol>
+        <h1 class="page-title">Staff Records</h1>
+        <p class="page-sub">Employee information as kept in the Staff List and the hiring report: qualifications, contact details, dates, contract and notes. Every change is recorded with who made it and when.</p>
+    </div>
+</div>
+
+<ul class="srx-tiles" aria-label="Staff Records totals">
+    <li><a class="srx-tile" href="/staff/records?section=current" aria-current="@(section == RecordsSection.Current ? "true" : null)">
+        <span class="srx-tile__icon">@Ui.Icon("users")</span><span class="srx-tile__value num">@Model.Current.Count</span><span class="srx-tile__label">Current employees</span></a></li>
+    <li><a class="srx-tile" href="/staff/records?section=new" aria-current="@(section == RecordsSection.New ? "true" : null)">
+        <span class="srx-tile__icon">@Ui.Icon("user-plus")</span><span class="srx-tile__value num">@Model.New.Count</span><span class="srx-tile__label">New employees</span></a></li>
+    <li><a class="srx-tile @(qualificationsToReview > 0 ? "srx-tile--warn" : "")" href="/staff/records?section=review#qualifications">
+        <span class="srx-tile__icon">@Ui.Icon("graduation-cap")</span><span class="srx-tile__value num">@qualificationsToReview</span><span class="srx-tile__label">Qualifications to review</span></a></li>
+    <li><a class="srx-tile @(Model.Review.Open > 0 ? "srx-tile--warn" : "")" href="/staff/records?section=review" aria-current="@(section == RecordsSection.Review ? "true" : null)">
+        <span class="srx-tile__icon">@Ui.Icon("list-checks")</span><span class="srx-tile__value num">@Model.Review.Open</span><span class="srx-tile__label">Open review items</span></a></li>
+</ul>
+
+<nav class="srx-tabs segmented" aria-label="Staff Records sections">
+    <a href="/staff/records?section=current" aria-current="@(section == RecordsSection.Current ? "true" : null)">@Ui.Icon("users", "icon--sm")Current Employees <span class="count">@Model.Current.Count</span></a>
+    <a href="/staff/records?section=new" aria-current="@(section == RecordsSection.New ? "true" : null)">@Ui.Icon("user-plus", "icon--sm")New Employees <span class="count">@Model.New.Count</span></a>
+    <a href="/staff/records?section=review" aria-current="@(section == RecordsSection.Review ? "true" : null)">@Ui.Icon("list-checks", "icon--sm")Review <span class="count">@Model.Review.Open</span></a>
+</nav>
+
+@if (section == RecordsSection.Review)
+{
+    <partial name="_Review" model="Model.Review" />
+}
+else
+{
+    var isNew = section == RecordsSection.New;
+    var rows = isNew ? Model.New : Model.Current;
+    <section class="card srx-section srx-section--@(isNew ? "new" : "current")" aria-labelledby="srx-title" data-srx>
+        <div class="srx-section__head">
+            <div>
+                <h2 class="card__title" id="srx-title">@Ui.Icon(isNew ? "user-plus" : "users")@(isNew ? "New Employees" : "Current Employees")</h2>
+                <p class="card__sub">@(isNew
+                    ? "Employees on the hiring report (\"New employees\"), in its order. Dates of birth and start dates from the report are shown as unconfirmed until they are confirmed."
+                    : "Every current staff member, in the order of the Staff List (\"Current employees\"). Staff not on the list follow at the end.")</p>
+            </div>
+        </div>
+        <div class="srx-toolbar" role="search">
+            <label class="srx-search">
+                <span class="visually-hidden">Search employees</span>
+                @Ui.Icon("search", "icon--sm")
+                <input class="input" type="search" placeholder="Search name, position, qualification, phone or note" data-srx-search autocomplete="off" />
+            </label>
+            <label class="srx-filter">
+                <span class="srx-filter__label">Qualification</span>
+                <select class="input" data-srx-filter="status">
+                    <option value="">All statuses</option>
+                    <option value="verified">Verified</option>
+                    <option value="unverified">Unverified</option>
+                    <option value="review">Needs Review</option>
+                    <option value="incomplete">Incomplete</option>
+                    <option value="missing">Not Available</option>
+                </select>
+            </label>
+            <label class="srx-filter">
+                <span class="srx-filter__label">Notes</span>
+                <select class="input" data-srx-filter="notes">
+                    <option value="">All</option>
+                    <option value="1">With a note</option>
+                    <option value="0">Without a note</option>
+                </select>
+            </label>
+            <label class="srx-filter srx-filter--size">
+                <span class="srx-filter__label">Rows</span>
+                <select class="input" data-srx-size>
+                    <option value="25" selected>25</option>
+                    <option value="50">50</option>
+                    <option value="100">100</option>
+                </select>
+            </label>
+        </div>
+        <partial name="_Table" model="(rows, isNew, back)" />
+        <div class="srx-empty" data-srx-empty hidden>
+            <span class="srx-empty__icon">@Ui.Icon("search")</span>
+            <p class="srx-empty__title">No employees match these filters.</p>
+            <button class="btn btn--secondary btn--sm" type="button" data-srx-reset>Clear filters</button>
+        </div>
+        <div class="srx-foot">
+            <p class="srx-foot__count" data-srx-count aria-live="polite">@Ui.Plural(rows.Count, "employee", "employees")</p>
+            <nav class="srx-pager" data-srx-pager aria-label="Pages"></nav>
+        </div>
+    </section>
+}
+
+@section Scripts { <script src="~/js/staff-records.js" asp-append-version="true"></script> }

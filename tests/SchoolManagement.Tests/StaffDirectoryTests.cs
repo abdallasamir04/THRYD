@@ -45,7 +45,8 @@ public class StaffDirectoryTests(DbFixture fx)
         var ids = Cards(page);
         await using (var db = fx.NewContext())
         {
-            var all = await db.StaffMembers.Select(s => s.Id).ToListAsync();
+            // The directory is current staff: archived (former) staff are kept but not listed.
+            var all = await db.StaffMembers.Where(s => s.ArchivedAt == null).Select(s => s.Id).ToListAsync();
             Assert.Equal(all.Count, ids.Count);                // everyone…
             Assert.Equal(ids.Count, ids.Distinct().Count());   // …once
             Assert.Equal(all.OrderBy(i => i), ids.OrderBy(i => i));
@@ -140,7 +141,7 @@ public class StaffDirectoryTests(DbFixture fx)
             Assert.Empty(academic.Intersect(managers));
             Assert.Empty(support.Intersect(managers));
             var all = management.Concat(academic).Concat(support).ToList();
-            Assert.Equal(await db.StaffMembers.CountAsync(), all.Count);
+            Assert.Equal(await db.StaffMembers.CountAsync(s => s.ArchivedAt == null), all.Count); // current staff only
             Assert.Equal(all.Count, all.Distinct().Count());
             Assert.Contains(teacher, academic);
             Assert.Contains(librarian, support);

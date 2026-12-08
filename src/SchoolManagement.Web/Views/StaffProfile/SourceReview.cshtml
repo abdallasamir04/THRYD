@@ -1,0 +1,144 @@
+@model SourceReview
+@*
+    Staff → Staff workbook review (Super Admin): what the imported staff workbooks left for a person to decide. Conflicts and
+    uncertain dates are kept with their original value and source and are never applied without a decision. Unmatched rows
+    (people in a workbook who are not THRYD staff, or whose identity is not confirmed) are kept here: no staff record or account
+    was created for them.
+*@
+@{
+    ViewData["Title"] = "Staff workbook review";
+    ViewData["Nav"] = "Staff";
+    string Profile(SourceReviewItem i) => $"/staff/{i.Value.StaffMemberId}/source";
+}
+<div class="page-head">
+    <div class="page-head__text">
+        <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/staff">Staff</a></li><li><a href="/staff/data-review">Data review</a></li><li><span aria-current="page">Staff workbook review</span></li></ol>
+        <h1 class="page-title">Staff workbook review</h1>
+        <p class="page-sub">Values from the staff workbooks that need a Super Admin's decision, and the rows that matched no staff member. Every value is shown exactly as written, with its workbook, worksheet, row and column.</p>
+    </div>
+    <div class="page-head__actions">
+        <a class="btn btn--secondary" href="/staff/data-review">@Ui.Icon("arrow-left")Data review</a>
+    </div>
+</div>
+
+<ul class="summary-tiles" aria-label="Review totals">
+    <li><a class="summary-tile @(Model.Conflicts.Count > 0 ? "summary-tile--bad" : "")" href="#conflicts"><span class="summary-tile__value num">@Model.Conflicts.Count</span><span class="summary-tile__label">@Ui.Icon("alert-triangle", "icon--sm")Conflicts</span></a></li>
+    <li><a class="summary-tile" href="#verify"><span class="summary-tile__value num">@Model.Verification.Count</span><span class="summary-tile__label">@Ui.Icon("calendar", "icon--sm")Needs verification</span></a></li>
+    <li><a class="summary-tile summary-tile--muted" href="#unmatched"><span class="summary-tile__value num">@Model.Unmatched.Count</span><span class="summary-tile__label">@Ui.Icon("user", "icon--sm")Unmatched rows</span></a></li>
+    <li><a class="summary-tile summary-tile--ok" href="#reviewed"><span class="summary-tile__value num">@Model.Reviewed.Count</span><span class="summary-tile__label">@Ui.Icon("check-circle", "icon--sm")Decided</span></a></li>
+</ul>
+<p class="muted stp-review-note">@Ui.Plural(Model.TotalValues, "source value", "source values") kept, for @Ui.Plural(Model.StaffWithValues, "staff member", "staff members").</p>
+
+@foreach (var (id, title, icon, sub, items) in new[]
+{
+    ("conflicts", "Conflicts", "alert-triangle", "A source value differs from THRYD or from another source (e.g. a different phone number). THRYD's value is kept until you decide.", Model.Conflicts),
+    ("verify", "Needs verification", "calendar", "Dates whose day and month could be swapped, placeholder-looking dates and implausible values. They were not applied.", Model.Verification),
+})
+{
+    <section class="card table-card" id="@id" aria-labelledby="@id-title">
+        <div class="card__head">
+            <div>
+                <h2 class="card__title" id="@id-title">@Ui.Icon(icon)@title <span class="stp-count">@items.Count</span></h2>
+                <p class="card__sub">@sub</p>
+            </div>
+        </div>
+        @if (items.Count == 0)
+        {
+            <div class="empty"><p class="empty__text">Nothing open.</p></div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table table--stack stp-source">
+                    <thead><tr><th scope="col">Staff member</th><th scope="col">Source</th><th scope="col">Value (as written)</th><th scope="col">In THRYD</th><th scope="col">Why</th><th scope="col" class="col-actions"><span class="visually-hidden">Actions</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var i in items)
+                        {
+                            var v = i.Value;
+                            <tr>
+                                <td data-label="Staff member"><a href="@Profile(i)" dir="auto"><strong>@i.StaffName</strong></a><div class="person__meta">#@v.StaffMemberId</div></td>
+                                <td data-label="Source"><bdi dir="auto">@v.Workbook</bdi><div class="person__meta">@v.Worksheet · row @v.RowNumber · @StaffSourceLabels.Column(v)</div></td>
+                                <td data-label="Value"><span class="stp-value" dir="auto">@v.Value</span>@if (StaffSourceLabels.DateHint(v) is { } hint) { <div class="person__meta">@hint</div> }</td>
+                                <td data-label="In THRYD">@(i.CurrentValue ?? "—")</td>
+                                <td data-label="Why" dir="auto"><span class="person__meta">@v.Note</span></td>
+                                <td class="col-actions"><a class="btn btn--secondary btn--sm" href="/staff/@v.StaffMemberId/source/@v.Id/resolve" data-modal>@Ui.Icon("check-circle", "icon--sm")Decide</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+}
+
+<section class="card table-card" id="unmatched" aria-labelledby="unmatched-title">
+    <div class="card__head">
+        <div>
+            <h2 class="card__title" id="unmatched-title">@Ui.Icon("user")Unmatched rows <span class="stp-count">@Model.Unmatched.Count</span></h2>
+            <p class="card__sub">People in the workbooks who are not THRYD staff members, or whose identity is not confirmed. No staff record or account was created; their values are kept as written.</p>
+        </div>
+    </div>
+    @if (Model.Unmatched.Count == 0)
+    {
+        <div class="empty"><p class="empty__text">Every workbook row matched a staff member.</p></div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table table--stack stp-source">
+                <thead><tr><th scope="col">Name as written</th><th scope="col">Source</th><th scope="col">Values</th><th scope="col">Why it was not attached</th></tr></thead>
+                <tbody>
+                    @foreach (var g in Model.Unmatched)
+                    {
+                        <tr>
+                            <td data-label="Name"><strong dir="auto">@g.SourceName.Trim()</strong></td>
+                            <td data-label="Source"><bdi dir="auto">@g.Workbook</bdi><div class="person__meta">@g.Worksheet · row @g.Row</div></td>
+                            <td data-label="Values">
+                                <ul class="stp-cells">
+                                    @foreach (var v in g.Values.Where(v => v.Column is not "A" and not "B"))
+                                    {
+                                        <li><span class="stp-cells__col">@StaffSourceLabels.Column(v)</span> <span class="stp-value" dir="auto">@v.Value</span></li>
+                                    }
+                                </ul>
+                            </td>
+                            <td data-label="Why" dir="auto"><span class="person__meta">@g.Evidence</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+<section class="card table-card" id="reviewed" aria-labelledby="reviewed-title">
+    <div class="card__head">
+        <div>
+            <h2 class="card__title" id="reviewed-title">@Ui.Icon("check-circle")Decided <span class="stp-count">@Model.Reviewed.Count</span></h2>
+            <p class="card__sub">Decisions taken on source values, newest first.</p>
+        </div>
+    </div>
+    @if (Model.Reviewed.Count == 0)
+    {
+        <div class="empty"><p class="empty__text">No decisions yet.</p></div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table table--stack stp-source">
+                <thead><tr><th scope="col">Staff member</th><th scope="col">Value (as written)</th><th scope="col">Decision</th><th scope="col">By</th></tr></thead>
+                <tbody>
+                    @foreach (var i in Model.Reviewed)
+                    {
+                        var v = i.Value;
+                        <tr>
+                            <td data-label="Staff member">@if (v.StaffMemberId is not null) { <a href="@Profile(i)" dir="auto">@i.StaffName</a> } else { <span dir="auto">@v.SourceName</span> }</td>
+                            <td data-label="Value"><span class="stp-value" dir="auto">@v.Value</span><div class="person__meta">@StaffSourceLabels.Column(v) · row @v.RowNumber</div></td>
+                            <td data-label="Decision" dir="auto">@v.Resolution</td>
+                            <td data-label="By">@v.ReviewedBy<div class="person__meta">@Ui.DateTime(v.ReviewedAt!.Value)</div></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

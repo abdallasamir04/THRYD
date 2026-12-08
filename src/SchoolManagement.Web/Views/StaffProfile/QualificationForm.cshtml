@@ -1,0 +1,82 @@
+@inject SchoolManagement.Web.Services.ICurrentUser CurrentUser
+@model StaffQualificationForm
+@{
+    var modal = Context.Request.IsAjax();
+    if (modal) { Layout = null; }
+    var editing = Model.Input.Id is not null;
+    ViewData["Title"] = editing ? "Edit qualification" : "Add qualification";
+    ViewData["Nav"] = "StaffMembers";
+    var maxYear = SchoolWeek.Today.Year + 1;
+}
+<div class="@(modal ? "modal__content" : "card form-page")">
+    <form action="@Model.BaseUrl/qualifications/save" method="post" data-ajax-form="@(modal ? "" : null)" data-loading autocomplete="off" style="display:contents">
+        @Html.AntiForgeryToken()
+        @if (editing) { <input type="hidden" name="Input.Id" value="@Model.Input.Id" /> }
+        @if (Model.FromSource is { } sid) { <input type="hidden" name="FromSource" value="@sid" /> }
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon("graduation-cap", "icon--lg")</span>
+            <div>
+                <h2 class="modal__title">@(editing ? "Edit qualification" : "Add qualification")</h2>
+                <p class="modal__sub" dir="auto">@Model.StaffName</p>
+            </div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body">
+            <div asp-validation-summary="All" class="validation-summary-errors"></div>
+            @if (editing && CurrentUser.IsSuperAdmin)
+            {
+                <input type="hidden" name="Input.EditOriginal" value="true" />
+                <div class="field">
+                    <label class="label" for="OriginalText">Original wording</label>
+                    <textarea class="input" id="OriginalText" name="Input.OriginalText" rows="2" maxlength="@StaffQualification.OriginalTextMaxLength" dir="auto">@Model.Input.OriginalText</textarea>
+                    <span class="hint">Exactly as it was written, e.g. ليسانس حقوق.</span>
+                </div>
+            }
+            else if (Model.Input.OriginalText is { } original)
+            {
+                <div class="stp-original">
+                    <span class="stp-original__label">Original wording</span>
+                    <bdi class="stp-original__text" dir="auto">@original</bdi>
+                </div>
+            }
+            <div class="field">
+                <label class="label" for="Title">Qualification / degree <span class="req" aria-hidden="true">*</span></label>
+                <input class="input" id="Title" name="Input.Title" value="@Model.Input.Title" maxlength="@StaffQualification.TitleMaxLength" dir="auto" required
+                       data-val="true" data-val-required="Enter the qualification or degree." />
+                <span data-valmsg-for="Input.Title" class="field-validation-error"></span>
+                <span class="hint">Write it as it is known; the original source text stays unchanged.</span>
+            </div>
+            <div class="form-grid form-grid--2">
+                <div class="field">
+                    <label class="label" for="Specialization">Specialization</label>
+                    <input class="input" id="Specialization" name="Input.Specialization" value="@Model.Input.Specialization" maxlength="@StaffQualification.SpecializationMaxLength" dir="auto" />
+                    <span data-valmsg-for="Specialization" class="field-validation-error"></span>
+                </div>
+                <div class="field">
+                    <label class="label" for="Institution">Institution</label>
+                    <input class="input" id="Institution" name="Input.Institution" value="@Model.Input.Institution" maxlength="@StaffQualification.InstitutionMaxLength" dir="auto" />
+                    <span data-valmsg-for="Institution" class="field-validation-error"></span>
+                </div>
+                <div class="field">
+                    <label class="label" for="GraduationYear">Graduation year</label>
+                    <input class="input" type="number" id="GraduationYear" name="Input.GraduationYear" value="@Model.Input.GraduationYear" min="@StaffQualification.MinYear" max="@maxYear" step="1" inputmode="numeric" />
+                    <span data-valmsg-for="GraduationYear" class="field-validation-error"></span>
+                </div>
+                <div class="field">
+                    <label class="label" for="Grade">Grade</label>
+                    <input class="input" id="Grade" name="Input.Grade" value="@Model.Input.Grade" maxlength="@StaffQualification.GradeMaxLength" dir="auto" />
+                    <span data-valmsg-for="Grade" class="field-validation-error"></span>
+                </div>
+            </div>
+            <div class="field">
+                <label class="label" for="QNotes">Notes</label>
+                <textarea class="input" id="QNotes" name="Input.Notes" rows="2" maxlength="@StaffQualification.NotesMaxLength" dir="auto">@Model.Input.Notes</textarea>
+                <span data-valmsg-for="Notes" class="field-validation-error"></span>
+            </div>
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Cancel</button> } else { <a class="btn btn--secondary" href="@Model.BaseUrl/qualifications">Cancel</a> }
+            <button class="btn btn--primary" type="submit">@Ui.Icon("check")Save qualification</button>
+        </div>
+    </form>
+</div>

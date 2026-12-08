@@ -262,8 +262,8 @@ public sealed class ArrivalService(SchoolDbContext db, ISettingsService settings
     /// <summary>Adds one record for a student and day; an existing record is reported, never changed (one record per student per day).</summary>
     private async Task<(bool Created, string? Error)> AddOneAsync(int studentId, DateOnly date, Action<StudentArrivalRecord> fill, CancellationToken ct)
     {
-        var student = await db.Students.AsNoTracking().Where(s => s.Id == studentId).Select(s => new { s.Id, s.SchoolClassId }).FirstOrDefaultAsync(ct);
-        if (student is null) return (false, "This student no longer exists.");
+        var student = await db.Students.AsNoTracking().ActiveOn(db, date).Where(s => s.Id == studentId).Select(s => new { s.Id, s.SchoolClassId }).FirstOrDefaultAsync(ct);
+        if (student is null) return (false, await NotOnRollAsync(studentId, ct));
         if (await db.StudentArrivals.AnyAsync(r => r.StudentId == studentId && r.ArrivalDate == date, ct)) return (false, null);
         var record = new StudentArrivalRecord { StudentId = studentId, SchoolClassId = student.SchoolClassId, ArrivalDate = date, RecordedBy = currentUser.Name };
         fill(record);
@@ -368,9 +368,9 @@ public sealed class ArrivalService(SchoolDbContext db, ISettingsService settings
 
         foreach (var entry in entries.DistinctBy(e => e.StudentId))
         {
-            var student = await db.Students.AsNoTracking().Where(s => s.Id == entry.StudentId)
+            var student = await db.Students.AsNoTracking().ActiveOn(db, date).Where(s => s.Id == entry.StudentId)
                 .Select(s => new { s.Id, s.SchoolClassId }).FirstOrDefaultAsync(ct);
-            if (student is null) { results.Add(new(entry.StudentId, false, "This student no longer exists.")); continue; }
+            if (student is null) { results.Add(new(entry.StudentId, false, await NotOnRollAsync(entry.StudentId, ct))); continue; }
 
             var existing = await db.StudentArrivals.AsNoTracking().Where(r => r.StudentId == entry.StudentId && r.ArrivalDate == date)
                 .Select(r => new { r.Status, r.ArrivalTime, r.RecordedBy }).FirstOrDefaultAsync(ct);
@@ -558,10 +558,19 @@ public sealed class ArrivalService(SchoolDbContext db, ISettingsService settings
             list.Count(r => r.Outcome == ArrivalOutcome.Absent));
     }
 
-    /// <summary>Students in the directory on that date (added on or before it), optionally of one class.</summary>
+    /// <summary>Why a student cannot get a record on a date: removed, or not Active that day (e.g. after leaving).</summary>
+    private async Task<string> NotOnRollAsync(int studentId, CancellationToken ct) =>
+        await db.Students.AnyAsync(s => s.Id == studentId, ct)
+            ? "This student was not active on that date."
+            : "This student no longer exists.";
+
+    /// <summary>
+    /// Students in the directory on that date (added on or before it and Active that day), optionally of one class. The
+    /// automatic finalizer uses this too, so it never writes absences for a student after the date they left.
+    /// </summary>
     private async Task<List<(int Id, string FullName, int ClassId, string ClassName)>> ExpectedStudentsAsync(DateOnly date, int? classId, CancellationToken ct)
     {
-        var q = db.Students.AsNoTracking();
+        var q = db.Students.AsNoTracking().ActiveOn(db, date);
         if (classId is { } c) q = q.Where(s => s.SchoolClassId == c);
         var list = await q.OrderBy(s => s.SchoolClass.SortOrder).ThenBy(s => s.FullName)
             .Select(s => new { s.Id, s.FullName, s.SchoolClassId, ClassName = s.SchoolClass.Name, s.CreatedAt })

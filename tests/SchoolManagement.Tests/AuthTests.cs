@@ -31,9 +31,12 @@ public class AuthTests(DbFixture fx)
     private static readonly Regex Token = new("name=\"__RequestVerificationToken\" type=\"hidden\" value=\"([^\"]+)\"");
     private static WebApplicationFactory<Program>? _signIn;
 
-    /// <summary>The application with sign-in required (as in normal use), sharing the test database.</summary>
+    /// <summary>
+    /// The application with sign-in required and staff sign-in allowed (Accounts:SuperAdminOnly = false), sharing the test
+    /// database: the least-privilege staff access these tests cover. The default Super Admin portal is in SuperAdminPortalTests.
+    /// </summary>
     private WebApplicationFactory<Program> SignInHost => _signIn ??= fx.Factory.WithWebHostBuilder(b => b.ConfigureAppConfiguration((_, c) =>
-        c.AddInMemoryCollection(new Dictionary<string, string?> { ["Authentication:Enabled"] = "true", ["PtcPortal:SubmitPermitLimit"] = "1000" })));
+        c.AddInMemoryCollection(new Dictionary<string, string?> { ["Authentication:Enabled"] = "true", ["Accounts:SuperAdminOnly"] = "false", ["PtcPortal:SubmitPermitLimit"] = "1000", ["RateLimits:Login:PerEmailPermitLimit"] = "1000" })));
 
     private sealed class Admin : ICurrentUser
     {
@@ -76,14 +79,16 @@ public class AuthTests(DbFixture fx)
         return (staffId, credential!);
     }
 
-    private async Task<(HttpClient Client, HttpResponseMessage Response)> PostLoginAsync(string email, string password, HttpClient? client = null)
+    private async Task<(HttpClient Client, HttpResponseMessage Response)> PostLoginAsync(string email, string password, HttpClient? client = null, string? returnUrl = null)
     {
         client ??= SignInHost.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var page = await (await client.GetAsync("/account/login")).Content.ReadAsStringAsync();
-        var response = await client.PostAsync("/account/login", new FormUrlEncodedContent(new Dictionary<string, string>
+        var form = new Dictionary<string, string>
         {
             ["__RequestVerificationToken"] = Token.Match(page).Groups[1].Value, ["Email"] = email, ["Password"] = password, ["RememberMe"] = "false",
-        }));
+        };
+        if (returnUrl is not null) form["ReturnUrl"] = returnUrl;
+        var response = await client.PostAsync("/account/login", new FormUrlEncodedContent(form));
         return (client, response);
     }
 
@@ -163,6 +168,21 @@ public class AuthTests(DbFixture fx)
     }
 
     // ------------------------------------------------------------------ sign-in
+
+    [Fact]
+    public async Task A_staff_account_signs_in_on_the_shared_page_and_lands_on_its_own_page_never_in_the_student_portal()
+    {
+        var (_, cred) = await AccountAsync();
+        var (_, plain) = await PostLoginAsync(cred.Email, cred.Password);
+        Assert.Equal("/me", plain.Headers.Location?.OriginalString);                              // the existing staff experience
+        foreach (var hostile in new[] { "/student", "/student/profile", "/STUDENT?x=1", "https://evil.example/", "//evil.example" })
+        {
+            var (_, r) = await PostLoginAsync(cred.Email, cred.Password, returnUrl: hostile);
+            Assert.Equal("/me", r.Headers.Location?.OriginalString);                              // never the portal, never off-site
+        }
+        var (_, back) = await PostLoginAsync(cred.Email, cred.Password, returnUrl: "/ptc/my");
+        Assert.Equal("/ptc/my", back.Headers.Location?.OriginalString);                           // its own pages still come back
+    }
 
     [Fact]
     public async Task A_generated_password_signs_in_and_keeps_working_with_no_forced_change()
@@ -245,7 +265,7 @@ public class AuthTests(DbFixture fx)
     {
         var (_, cred) = await AccountAsync();                                                     // a real account exists
         var off = fx.Factory.WithWebHostBuilder(b => b.ConfigureAppConfiguration((_, c) =>
-            c.AddInMemoryCollection(new Dictionary<string, string?> { ["Authentication:Enabled"] = "false", ["PtcPortal:SubmitPermitLimit"] = "1000" })));
+            c.AddInMemoryCollection(new Dictionary<string, string?> { ["Authentication:Enabled"] = "false", ["PtcPortal:SubmitPermitLimit"] = "1000", ["RateLimits:Login:PerEmailPermitLimit"] = "1000" })));
         var client = off.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         foreach (var page in new[] { "/", "/staff", "/settings", "/ptc", "/students/hub", "/classes", "/timetables", "/duties", "/tasks" })
         {

@@ -1,0 +1,575 @@
+/*
+ * THRYD sign-in portal (Views/Account/Login.cshtml), after the user's reference (E:\noo\Analysis output 2.png).
+ *
+ * One full-screen canvas: a top bar; the welcome, capability cards and a preview of the real dashboard layout on the
+ * left; the sign-in card on the right, its bottom edge level with the preview's (side by side, never overlapping);
+ * a quiet footer.
+ *
+ * No theme system of its own: colours, surfaces, borders, radii and shadows are app.css tokens, so the page follows the
+ * app's light and dark themes. The only theme-specific rules deepen the dark canvas towards the dashboard hero's navy.
+ */
+
+.lp {
+    --lp-gutter: clamp(20px, 4.5vw, 72px);
+    --lp-width: 1296px;
+    --lp-pad: 32px;      /* the welcome frame and the sign-in card share one inner padding */
+    --lp-vgap: 20px;     /* one gap between the welcome, the module cards and the preview */
+    --lp-skeleton: color-mix(in srgb, var(--color-text-faint) 20%, transparent);
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100dvh;
+    margin: 0;
+    background:
+        radial-gradient(52% 46% at 8% -4%, color-mix(in srgb, var(--color-primary) 13%, transparent), transparent 72%),
+        radial-gradient(42% 44% at 100% 38%, color-mix(in srgb, #0e9bb5 9%, transparent), transparent 72%),
+        var(--color-bg);
+    overflow-x: hidden;
+}
+:root[data-theme="dark"] .lp {
+    background:
+        radial-gradient(52% 46% at 8% -4%, rgb(91 63 217 / 0.26), transparent 72%),
+        radial-gradient(42% 44% at 100% 38%, rgb(14 155 181 / 0.12), transparent 72%),
+        linear-gradient(165deg, #151a3c 0%, #10162f 48%, var(--color-bg) 100%);
+}
+.lp { position: relative; isolation: isolate; }
+.lp::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+        linear-gradient(to right, color-mix(in srgb, var(--color-border) 55%, transparent) 1px, transparent 1px),
+        linear-gradient(to bottom, color-mix(in srgb, var(--color-border) 55%, transparent) 1px, transparent 1px);
+    background-size: 56px 56px;
+    -webkit-mask-image: radial-gradient(70% 60% at 22% 18%, #000 0%, transparent 72%);
+    mask-image: radial-gradient(70% 60% at 22% 18%, #000 0%, transparent 72%);
+    opacity: 0.55;
+}
+:root[data-theme="dark"] .lp::before { opacity: 0.35; }
+.lp a:hover { text-decoration: none; }
+
+/* ------------------------------------------------------------------ top bar and footer */
+.lp-top,
+.lp-foot {
+    width: min(100%, calc(var(--lp-width) + 2 * var(--lp-gutter)));
+    margin: 0 auto;
+    padding-inline: var(--lp-gutter);
+}
+.lp-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 24px; }
+.lp-logo { display: block; width: 148px; height: auto; }
+.lp-logo--dark { display: none; }
+:root[data-theme="dark"] .lp-logo--light { display: none; }
+:root[data-theme="dark"] .lp-logo--dark { display: block; }
+.lp-top__end { display: flex; align-items: center; gap: 16px; }
+.lp-top__secure { display: inline-flex; align-items: center; gap: 7px; color: var(--color-text-muted); font-size: 0.84rem; font-weight: 600; }
+.lp-top__secure .icon { color: var(--color-success-ink); }
+.lp-foot { padding-block: 20px 24px; text-align: center; color: var(--color-text-faint); font-size: 0.78rem; }
+
+/* ------------------------------------------------------------------ the stage */
+.lp-stage {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 432px;
+    grid-template-areas: "left auth";
+    align-content: center;
+    column-gap: clamp(40px, 5vw, 80px);
+    row-gap: var(--lp-vgap);
+    width: min(100%, calc(var(--lp-width) + 2 * var(--lp-gutter)));
+    margin: 0 auto;
+    padding: 8px var(--lp-gutter);
+}
+
+/* The left column: one gap between its three parts; when the sign-in card is the taller side (an error message), the
+   preview takes the extra height so the gaps stay equal. */
+.lp-left { grid-area: left; display: flex; flex-direction: column; gap: var(--lp-vgap); min-width: 0; }
+.lp-left > .lp-preview { flex: 1; }
+
+/* ------------------------------------------------------------------ tones (the dashboard's card colours) */
+.lp-cap--violet, .lp-pv-stat--violet, .lp-pv-icon--violet { --tone: var(--color-primary); --tone-soft: var(--tint-primary); --tone-ink: var(--color-primary-ink); }
+.lp-cap--blue, .lp-pv-stat--blue, .lp-pv-icon--blue { --tone: #2563eb; --tone-soft: var(--color-info-soft); --tone-ink: var(--color-info-ink); }
+.lp-cap--teal, .lp-pv-stat--teal, .lp-pv-icon--teal { --tone: #0e9bb5; --tone-soft: color-mix(in srgb, #0e9bb5 13%, transparent); --tone-ink: #0e7490; }
+.lp-cap--green, .lp-pv-stat--green, .lp-pv-icon--green { --tone: var(--color-success); --tone-soft: var(--color-success-soft); --tone-ink: var(--color-success-ink); }
+:root[data-theme="dark"] .lp-cap--teal, :root[data-theme="dark"] .lp-pv-stat--teal, :root[data-theme="dark"] .lp-pv-icon--teal { --tone-ink: #67e8f9; --tone-soft: rgb(14 155 181 / 0.18); }
+
+/* ------------------------------------------------------------------ welcome */
+.lp-intro { grid-area: intro; min-width: 0; }
+/* The hero: one quiet framed surface holding the headline and description, with the same brand hairline
+   across its top edge as the sign-in card. */
+.lp-hero {
+    position: relative;
+    padding: var(--lp-pad);
+    border-radius: 22px;
+    border: 1px solid color-mix(in srgb, var(--color-border) 80%, transparent);
+    background:
+        radial-gradient(90% 120% at 0% 0%, color-mix(in srgb, var(--color-primary) 7%, transparent), transparent 62%),
+        color-mix(in srgb, var(--color-surface) 52%, transparent);
+    box-shadow: 0 1px 2px rgb(var(--shadow-rgb) / 0.04), 0 24px 48px -36px rgb(var(--shadow-rgb) / 0.32);
+}
+:root[data-theme="dark"] .lp-hero {
+    background:
+        radial-gradient(90% 120% at 0% 0%, rgb(120 145 255 / 0.09), transparent 62%),
+        color-mix(in srgb, var(--color-surface) 38%, transparent);
+}
+.lp-hero::before {
+    content: "";
+    position: absolute;
+    top: -1px;
+    left: 28px;
+    right: 28px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-primary-ink) 70%, transparent) 30%, rgb(103 232 249 / 0.7) 65%, transparent);
+}
+.lp-hero__title {
+    margin: 0;
+    color: var(--color-text-strong);
+    font-size: clamp(2.1rem, 2.9vw, 2.75rem);
+    font-weight: 780;
+    line-height: 1.1;
+    letter-spacing: -0.018em;
+    text-wrap: balance;
+}
+/* Gradient text: the small end padding keeps the last letter's edge inside the painted area. */
+.lp-hero__brand {
+    padding-inline-end: 0.06em;
+    background: var(--gradient-brand);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+:root[data-theme="dark"] .lp-hero__brand { background-image: linear-gradient(90deg, #c4b5fd 0%, var(--color-primary-ink) 45%, #67e8f9 100%); }
+.lp-hero__lead { margin: 12px 0 0; color: var(--color-text-muted); font-size: 0.97rem; line-height: 1.6; text-wrap: pretty; }
+
+.lp-caps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: var(--lp-vgap) 0 0; padding: 0; list-style: none; }
+.lp-cap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    min-height: 58px;
+    padding: 10px 14px 10px 12px;
+    border-radius: 14px;
+    border: 1px solid var(--color-border);
+    background: color-mix(in srgb, var(--color-surface) 78%, transparent);
+    box-shadow: 0 1px 2px rgb(var(--shadow-rgb) / 0.04);
+    transition: border-color 0.2s var(--ease), transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+.lp-cap:hover {
+    border-color: color-mix(in srgb, var(--tone) 45%, var(--color-border));
+    transform: translateY(-2px);
+    box-shadow: 0 12px 24px -16px color-mix(in srgb, var(--tone) 60%, transparent);
+}
+.lp-cap__icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--tone-soft);
+    color: var(--tone-ink);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 18%, transparent);
+}
+.lp-cap__label { color: var(--color-text-strong); font-size: 0.85rem; font-weight: 700; line-height: 1.25; }
+
+/* ------------------------------------------------------------------ dashboard preview: real sections, sample shapes */
+.lp-preview {
+    grid-area: preview;
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr);
+    min-width: 0;
+    overflow: hidden;
+    border-radius: 20px;
+    border: 1px solid var(--color-border);
+    background: color-mix(in srgb, var(--color-surface) 88%, transparent);
+    box-shadow: 0 1px 2px rgb(var(--shadow-rgb) / 0.04), 0 28px 56px -30px rgb(var(--shadow-rgb) / 0.34);
+    animation: lp-rise 0.6s var(--ease) both;
+}
+.lp-preview__rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 16px 0;
+    border-right: 1px solid var(--color-border-subtle);
+    background: color-mix(in srgb, var(--color-surface-soft) 55%, transparent);
+}
+.lp-preview__rail img { width: 22px; height: 22px; margin-bottom: 8px; }
+.lp-preview__nav { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; color: var(--color-text-faint); }
+.lp-preview__nav.is-active { background: var(--tint-primary); color: var(--color-primary-ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 20%, transparent); }
+.lp-preview__body { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 16px 18px 18px; }
+.lp-preview__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lp-preview__title { color: var(--color-text-strong); font-size: 0.95rem; font-weight: 800; }
+.lp-preview__badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: var(--radius-pill);
+    border: 1px dashed var(--color-border);
+    color: var(--color-text-faint);
+    font-size: 0.68rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.lp-preview__badge .icon { width: 13px; height: 13px; }
+
+/* The dashboard's cards: a coloured top edge, the icon, the label; the figure is a blank shape. */
+.lp-preview__stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.lp-pv-stat,
+.lp-pv-panel { min-width: 0; border-radius: 14px; border: 1px solid var(--color-border-subtle); background: var(--color-surface); }
+.lp-pv-stat { display: flex; flex-direction: column; gap: 9px; padding: 12px; animation: lp-rise 0.6s var(--ease) both; }
+.lp-pv-stat:nth-child(2) { animation-delay: 0.05s; }
+.lp-pv-stat:nth-child(3) { animation-delay: 0.1s; }
+.lp-pv-stat:nth-child(4) { animation-delay: 0.15s; }
+.lp-pv-stat__label { color: var(--color-text); font-size: 0.78rem; font-weight: 700; }
+.lp-pv-line { display: block; width: 58%; height: 7px; border-radius: 4px; background: var(--lp-skeleton); }
+.lp-pv-icon { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--tone-soft); color: var(--tone-ink); }
+.lp-pv-icon .icon { width: 15px; height: 15px; }
+
+.lp-preview__panels { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 12px; }
+.lp-pv-panel { display: flex; flex-direction: column; padding: 14px 16px; animation: lp-rise 0.6s 0.15s var(--ease) both; }
+.lp-pv-panel__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-bottom: 8px; }
+.lp-pv-panel__title { margin: 0; color: var(--color-text-strong); font-size: 0.8rem; font-weight: 800; white-space: nowrap; }
+.lp-pv-panel--today .lp-pv-panel__title { margin-bottom: 12px; }
+
+/* Attendance trend: two calm series in the brand's own colours over a soft fill; faint guides; no axis values. */
+.lp { --lp-series-a: var(--color-primary); --lp-series-b: #0e9bb5; }
+:root[data-theme="dark"] .lp { --lp-series-a: #a78bfa; --lp-series-b: #22d3ee; }
+.lp-pv-legend { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-faint); font-size: 0.68rem; font-weight: 600; white-space: nowrap; }
+.lp-pv-key { width: 14px; height: 3px; margin-left: 8px; border-radius: 2px; }
+.lp-pv-key:first-child { margin-left: 0; }
+.lp-pv-key--students { background: var(--lp-series-a); }
+.lp-pv-key--staff { background: repeating-linear-gradient(90deg, var(--lp-series-b) 0 4px, transparent 4px 6px); }
+.lp-pv-chart { flex: 1; min-height: 92px; }
+.lp-pv-chart svg { display: block; width: 100%; height: 100%; overflow: visible; animation: lp-reveal 1.2s 0.25s var(--ease) both; }
+.lp-pv-grid { fill: none; stroke: var(--color-border-subtle); stroke-width: 1; stroke-dasharray: 2 5; vector-effect: non-scaling-stroke; }
+.lp-pv-area-top { stop-color: var(--lp-series-a); stop-opacity: 0.2; }
+.lp-pv-area-bottom { stop-color: var(--lp-series-a); stop-opacity: 0; }
+.lp-pv-series { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.lp-pv-series--students { stroke: var(--lp-series-a); }
+.lp-pv-series--staff { stroke: var(--lp-series-b); stroke-dasharray: 4 4; }
+
+/* Today: the day's real modules as quiet rows (icon and name), no values. */
+.lp-pv-today { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.lp-pv-today li { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.lp-pv-today .lp-pv-icon { width: 24px; height: 24px; border-radius: 7px; }
+.lp-pv-today .lp-pv-icon .icon { width: 13px; height: 13px; }
+.lp-pv-today li > span:last-child { overflow: hidden; color: var(--color-text-muted); font-size: 0.75rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+
+@keyframes lp-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes lp-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lp-reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* ------------------------------------------------------------------ the sign-in card */
+.lp-auth {
+    grid-area: auth;
+    align-self: stretch;    /* top level with the welcome frame, bottom level with the preview */
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    isolation: isolate;
+    min-width: 0;
+    padding: var(--lp-pad);
+    border-radius: 24px;
+    border: 1px solid var(--color-border);
+    background:
+        radial-gradient(120% 60% at 100% 0%, color-mix(in srgb, var(--color-primary) 6%, transparent), transparent 60%),
+        var(--color-surface);
+    box-shadow: 0 1px 2px rgb(var(--shadow-rgb) / 0.05), 0 32px 64px -32px rgb(var(--shadow-rgb) / 0.38);
+    animation: lp-rise 0.6s 0.05s var(--ease) both;
+}
+:root[data-theme="dark"] .lp-auth {
+    background:
+        radial-gradient(120% 60% at 100% 0%, rgb(120 145 255 / 0.08), transparent 60%),
+        color-mix(in srgb, var(--color-surface) 90%, transparent);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+}
+/* A hairline of the brand across the card's top edge. */
+.lp-auth::before {
+    content: "";
+    position: absolute;
+    top: -1px;
+    left: 28px;
+    right: 28px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-primary-ink) 70%, transparent) 35%, rgb(103 232 249 / 0.7) 70%, transparent);
+}
+.lp-auth__brand { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
+.lp-auth__mark { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 13px; border: 1px solid var(--color-border); background: var(--color-surface-soft); }
+.lp-auth__mark img { width: 28px; height: 28px; }
+.lp-auth__title { margin: 0; color: var(--color-text-strong); font-size: 1.55rem; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; }
+.lp-auth__sub { margin: 6px 0 0; color: var(--color-text-muted); font-size: 0.93rem; }
+
+.lp-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 24px 0 0;
+    padding: 11px 14px;
+    border-radius: var(--radius-md);
+    border: 1px solid transparent;
+    font-size: 0.875rem;
+    line-height: 1.45;
+}
+.lp-alert .icon { flex: none; margin-top: 2px; }
+.lp-alert--error { background: var(--color-error-soft); color: var(--color-error-ink); border-color: color-mix(in srgb, var(--color-error) 24%, transparent); }
+.lp-alert--info { background: var(--color-info-soft); color: var(--color-info-ink); border-color: color-mix(in srgb, var(--color-info-ink) 18%, transparent); }
+.lp-alert a { color: inherit; font-weight: 700; text-decoration: underline; }
+
+/* The card is as tall as the left column; any spare height is shared equally above and below the form (auto margins),
+   so the form sits balanced between the heading and the footer. The padding is the minimum spacing. */
+.lp-form { display: flex; flex-direction: column; gap: 20px; margin-block: auto; padding: 32px 0 28px; }
+.lp-field { display: flex; flex-direction: column; gap: 8px; }
+.lp-label { color: var(--color-text); font-size: 0.85rem; font-weight: 700; }
+.lp-control { position: relative; display: flex; align-items: center; }
+.lp-control__icon {
+    position: absolute;
+    left: 14px;
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: var(--color-text-faint);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+    transition: stroke 0.15s var(--ease);
+}
+.lp-input {
+    width: 100%;
+    height: 48px;
+    padding: 0 14px 0 44px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-input-border);
+    background: var(--color-input-bg);
+    color: var(--color-text-strong);
+    font: inherit;
+    font-size: 0.95rem;
+    transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+.lp-input--pw { padding-right: 52px; }
+.lp-input::placeholder { color: var(--color-placeholder); }
+.lp-input:hover { border-color: var(--color-border-strong); }
+.lp-input:focus { outline: none; border-color: var(--color-primary); box-shadow: 0 0 0 4px var(--tint-primary); }
+:root[data-theme="dark"] .lp-input:focus { box-shadow: 0 0 0 4px rgb(120 145 255 / 0.2); }
+.lp-control:focus-within .lp-control__icon { stroke: var(--color-primary-ink); }
+.lp-input[aria-invalid="true"] { border-color: var(--color-error); }
+.lp-input[aria-invalid="true"]:focus { box-shadow: 0 0 0 4px var(--color-error-soft); }
+/* Browser autofill stays inside the theme. */
+.lp-input:-webkit-autofill,
+.lp-input:-webkit-autofill:hover,
+.lp-input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--color-text-strong);
+    -webkit-box-shadow: 0 0 0 40px var(--color-input-bg) inset;
+    caret-color: var(--color-text-strong);
+}
+.lp-reveal {
+    position: absolute;
+    right: 5px;
+    display: inline-grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--color-text-faint);
+    cursor: pointer;
+    transition: color 0.15s var(--ease), background 0.15s var(--ease);
+}
+.lp-reveal:hover { color: var(--color-text); background: var(--color-surface-soft); }
+.lp-reveal svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.lp-reveal__hide { display: none; }
+.lp-reveal[aria-pressed="true"] .lp-reveal__show { display: none; }
+.lp-reveal[aria-pressed="true"] .lp-reveal__hide { display: block; }
+.lp-field__error, .lp-field__hint { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 0.8rem; }
+.lp-field__error { color: var(--color-error-ink); font-weight: 600; }
+.lp-field__hint { color: var(--color-warning-ink); }
+.lp-field__error[hidden], .lp-field__hint[hidden] { display: none; }
+
+.lp-check {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    width: fit-content;
+    color: var(--color-text);
+    font-size: 0.875rem;
+    cursor: pointer;
+    user-select: none;
+}
+.lp-check input { position: absolute; opacity: 0; width: 20px; height: 20px; margin: 0; cursor: pointer; }
+.lp-check__box {
+    display: inline-grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    border: 1.5px solid var(--color-input-border);
+    background: var(--color-input-bg);
+    color: var(--color-on-brand);
+    transition: background 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+.lp-check__box .icon { width: 13px; height: 13px; opacity: 0; transform: scale(0.6); transition: opacity 0.15s var(--ease), transform 0.15s var(--ease); }
+.lp-check:hover .lp-check__box { border-color: var(--color-primary); }
+.lp-check input:checked + .lp-check__box { background: var(--color-primary); border-color: var(--color-primary); }
+.lp-check input:checked + .lp-check__box .icon { opacity: 1; transform: none; }
+.lp-check input:focus-visible + .lp-check__box { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+
+/* The primary action in the brand gradient (--gradient-brand, the sidebar mark's). */
+.lp-submit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    height: 50px;
+    margin-top: 4px;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: var(--gradient-brand);
+    color: var(--color-on-brand);
+    font: inherit;
+    font-size: 0.97rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.18) inset, 0 10px 22px -10px rgb(91 63 217 / 0.6);
+    transition: transform 0.15s var(--ease), box-shadow 0.15s var(--ease), filter 0.15s var(--ease);
+}
+.lp-submit:hover { filter: brightness(1.06); box-shadow: 0 1px 0 rgb(255 255 255 / 0.18) inset, 0 14px 26px -10px rgb(91 63 217 / 0.7); }
+.lp-submit:active { transform: translateY(1px); }
+.lp-submit:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
+.lp-submit__arrow { display: inline-flex; transition: transform 0.15s var(--ease); }
+.lp-submit:hover .lp-submit__arrow { transform: translateX(3px); }
+.lp-submit__spinner {
+    display: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2.5px solid rgb(255 255 255 / 0.35);
+    border-top-color: #fff;
+    animation: lp-spin 0.7s linear infinite;
+}
+.lp-submit[aria-busy="true"] { cursor: progress; filter: saturate(0.85); transform: none; }
+.lp-submit[aria-busy="true"] .lp-submit__spinner { display: inline-block; }
+.lp-submit[aria-busy="true"] .lp-submit__arrow { display: none; }
+@keyframes lp-spin { to { transform: rotate(360deg); } }
+
+.lp-secure {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 9px;
+    margin: 0;    /* the footer rests on the card's bottom edge (the form's auto margins push it there) */
+    padding-top: 20px;
+    border-top: 1px solid var(--color-border-subtle);
+    color: var(--color-text-faint);
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+.lp-secure .icon { flex: none; margin-top: 2px; }
+.lp-secure a { color: var(--color-primary-ink); font-weight: 700; }
+
+/* ------------------------------------------------------------------ responsive */
+/* Short desktop screens: a tighter rhythm so the whole composition stays in view. */
+@media (min-width: 1024px) and (max-height: 860px) {
+    .lp-top { padding-block: 16px; }
+    .lp-foot { padding-block: 12px 16px; }
+    .lp { --lp-pad: 26px; --lp-vgap: 16px; }
+    .lp-hero__title { font-size: clamp(1.9rem, 2.5vw, 2.4rem); }
+    .lp-hero__lead { margin-top: 8px; line-height: 1.5; }
+    .lp-pv-today { gap: 6px; }
+    .lp-cap { min-height: 52px; padding-block: 8px; }
+    .lp-preview__body { gap: 12px; padding: 14px 16px 16px; }
+    .lp-auth__brand { margin-bottom: 18px; }
+    .lp-form { gap: 15px; padding: 24px 0 20px; }
+    .lp-secure { padding-top: 14px; }
+}
+/* Very short screens: the bars and the stage give up a little padding. */
+@media (min-width: 1024px) and (max-height: 740px) {
+    .lp-top { padding-block: 12px; }
+    .lp-foot { padding-block: 8px 12px; }
+    .lp-stage { padding-block: 4px; }
+    .lp-pv-panel { padding: 12px; }
+    .lp-pv-panel--today .lp-pv-panel__title { margin-bottom: 8px; }
+    .lp-cap { min-height: 48px; padding-block: 6px; }
+    .lp { --lp-pad: 22px; --lp-vgap: 14px; }
+    .lp-hero__title { font-size: clamp(1.8rem, 2.3vw, 2.2rem); }
+    .lp-hero__lead { margin-top: 6px; font-size: 0.92rem; }
+    .lp-pv-today { gap: 4px; }
+    .lp-pv-stat { gap: 7px; padding-block: 10px; }
+}
+/* Very short laptop windows (1366×768 screens): the last few pixels come from the page chrome and the preview stats. */
+@media (min-width: 1024px) and (max-height: 680px) {
+    .lp-top { padding-block: 8px; }
+    .lp-foot { padding-block: 4px 8px; }
+    .lp { --lp-pad: 20px; --lp-vgap: 12px; }
+    .lp-stage { padding-block: 0; }
+    .lp-cap { min-height: 44px; padding-block: 4px; }
+    .lp-preview__body { gap: 10px; padding-block: 10px 12px; }
+    .lp-pv-stat { padding-block: 8px; }
+    .lp-pv-panel { padding-block: 10px; }
+    .lp-auth__brand { margin-bottom: 14px; }
+    .lp-form { gap: 12px; padding: 18px 0 14px; }
+    .lp-secure { padding-top: 10px; }
+}
+/* Smaller laptops: a narrower card; capability labels may take two lines; the preview keeps its trend only. */
+@media (min-width: 1024px) and (max-width: 1199px) {
+    .lp-stage { grid-template-columns: minmax(0, 1fr) 380px; column-gap: 40px; }
+    .lp-caps { gap: 10px; }
+    .lp-cap { gap: 8px; padding-inline: 8px; }
+    .lp-cap__icon { width: 28px; height: 28px; border-radius: 9px; }
+    .lp-cap__label { font-size: 0.78rem; }
+    .lp-preview__stats { gap: 10px; }
+    .lp-pv-stat { padding: 11px 10px; }
+    .lp-pv-stat__label { font-size: 0.74rem; }
+    .lp-preview__panels { grid-template-columns: minmax(0, 1fr); }
+    .lp-pv-panel--today { display: none; }    /* the trend alone, at full width */
+    .lp-preview__badge { font-size: 0.64rem; }
+}
+/* Tablet: one column. Welcome, then the sign-in card, then the preview, all on the same canvas. */
+@media (max-width: 1023px) {
+    .lp-stage {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "intro" "auth" "preview";
+        align-content: start;
+        row-gap: 28px;
+        max-width: 720px;
+        padding-block: 16px 8px;
+    }
+    .lp-left { display: contents; }    /* its parts become rows: welcome, sign-in, preview */
+    .lp-auth { align-self: start; }
+}
+/* Phone: the sign-in comes straight after a short welcome; the preview and capability cards step aside. */
+@media (max-width: 639px) {
+    .lp { --lp-gutter: 16px; }
+    .lp-top { padding-block: 14px; }
+    .lp-logo { width: 118px; }
+    .lp-top__secure { display: none; }    /* no room on a phone; the card carries the help line */
+    .lp-stage { row-gap: 22px; padding-block: 8px; }
+    .lp-caps, .lp-preview { display: none; }
+    .lp { --lp-pad: 20px; }
+    .lp-hero { border-radius: 18px; }
+    .lp-hero::before { left: 20px; right: 20px; }
+    .lp-hero__title { font-size: clamp(1.4rem, 6.5vw, 1.85rem); }
+    .lp-hero__lead { margin-top: 8px; font-size: 0.92rem; line-height: 1.5; }
+    .lp-auth { border-radius: 20px; }
+    .lp-auth__brand { margin-bottom: 18px; }
+    .lp-form { gap: 16px; padding-top: 24px; }
+    .lp-secure { margin-top: 20px; padding-top: 16px; }
+    .lp-foot { padding-block: 14px 18px; }
+    .lp-auth__title { font-size: 1.4rem; }
+    .lp-auth__mark { width: 42px; height: 42px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lp-preview, .lp-pv-stat, .lp-pv-panel, .lp-auth, .lp-pv-area, .lp-pv-chart svg { animation: none; }
+    .lp-cap { transition: none; }
+    .lp-cap:hover { transform: none; }
+    .lp-input, .lp-submit, .lp-submit__arrow, .lp-check__box, .lp-check__box .icon, .lp-reveal, .lp-control__icon { transition: none; }
+    .lp-submit__spinner { animation-duration: 1.6s; }
+}

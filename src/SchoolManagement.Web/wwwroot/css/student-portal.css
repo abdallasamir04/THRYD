@@ -1,0 +1,117 @@
+/* THRYD Student Portal: a compact shell on the app's own colours (app.css variables, light and dark). Phone first: a top bar
+   and a tab bar; the content is one centred column of up to 1100px. Touch targets are at least 44px.
+
+   One column for everything: the top bar, the tabs and the page share --sp-inline, so the logo, the first tab and the page
+   title start on the same vertical line at every width. One spacing rhythm: 16px between blocks of a page, 12px between the
+   parts of a card (gap), no per-element margins in the views. */
+
+.sp {
+    --sp-col: 1100px;
+    --sp-gutter: 16px;
+    --sp-inline: max(var(--sp-gutter), calc((100% - var(--sp-col)) / 2 + var(--sp-gutter)));
+    min-height: 100vh; display: flex; flex-direction: column; background: var(--color-bg); color: var(--color-text);
+}
+
+.sp-top {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px var(--sp-inline); background: var(--color-surface); border-bottom: 1px solid var(--color-border);
+}
+.sp-top__brand { display: inline-flex; align-items: center; min-height: 44px; }
+.sp-logo { height: 26px; width: auto; }
+.sp-logo--dark { display: none; }
+:root[data-theme="dark"] .sp-logo--light { display: none; }
+:root[data-theme="dark"] .sp-logo--dark { display: inline; }
+.sp-top__me { display: flex; align-items: center; gap: 10px; }
+.sp-top__me form { margin: 0; }
+.sp-top__me .btn { min-height: 44px; }
+.sp-top__name { font-weight: 700; }
+.sp-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex: none; }
+.sp-avatar--empty { display: inline-grid; place-items: center; background: var(--tint-primary); color: var(--color-primary-ink); font-weight: 800; }
+
+.sp-tabs {
+    position: sticky; top: 65px; z-index: 19;
+    display: flex; gap: 4px; overflow-x: auto; padding: 6px var(--sp-inline);
+    background: var(--color-surface); border-bottom: 1px solid var(--color-border);
+}
+.sp-tab {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: var(--radius-pill);
+    color: var(--color-text-muted); font-weight: 600; white-space: nowrap; text-decoration: none;
+}
+.sp-tab:hover { text-decoration: none; background: var(--tint-primary); color: var(--color-primary-ink); }
+.sp-tab.is-active { background: var(--tint-primary); color: var(--color-primary-ink); }
+
+/* Phones: the five tabs share the width (icon over label) so none is hidden off-screen. */
+@media (max-width: 600px) {
+    .sp-top { padding-block: 8px; }
+    .sp-top__name { display: none; }
+    .sp-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; padding: 4px; top: 61px; overflow: visible; }
+    .sp-tab { flex-direction: column; justify-content: center; gap: 2px; min-height: 52px; padding: 4px 2px; border-radius: var(--radius-md); font-size: 0.72rem; }
+}
+
+.sp-main { flex: 1; width: 100%; max-width: var(--sp-col); margin: 0 auto; padding: 20px var(--sp-gutter) 32px; }
+.sp-main > * + * { margin-top: 16px; }
+.sp-main > .sp-title + .sp-sub { margin-top: 4px; }
+.sp-flash { margin: 0; }
+.sp-foot { padding: 16px; text-align: center; color: var(--color-text-muted); font-size: 0.85rem; }
+
+.sp-title { font-size: 1.5rem; font-weight: 800; margin: 0; }
+.sp-sub { color: var(--color-text-muted); margin: 0 0 4px; }
+.sp-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 720px) { .sp-grid { grid-template-columns: 1fr 1fr; } }
+.sp-card {
+    display: flex; flex-direction: column; gap: 12px; min-width: 0;
+    background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card); padding: 20px;
+}
+.sp-card > * { margin: 0; }
+.sp-card h2 { font-size: 1.05rem; display: flex; align-items: center; gap: 8px; }
+.sp-card--wide { grid-column: 1 / -1; }
+/* The card's "more" link rests on its bottom edge, so cards side by side end their links on one line. */
+.sp-card > .sp-card__more { margin-top: auto; }
+details.sp-card { display: block; }
+details.sp-card > summary { cursor: pointer; font-weight: 700; min-height: 24px; }
+details.sp-card > summary + * { margin-top: 12px; }
+
+.sp-hero { display: flex; flex-direction: row; align-items: center; gap: 16px; }
+.sp-hero > p { margin: 0; }
+.sp-hero__photo { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; flex: none; }
+.sp-hero__photo--empty { display: grid; place-items: center; background: var(--tint-primary); color: var(--color-primary-ink); font-size: 1.6rem; font-weight: 800; }
+.sp-hero__name { font-size: 1.25rem; font-weight: 800; margin: 0; }
+.sp-hero__meta { color: var(--color-text-muted); margin: 2px 0 0; }
+
+.sp-tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+@media (min-width: 560px) { .sp-tiles { grid-template-columns: repeat(4, 1fr); } }
+.sp-tile { border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 12px; }
+.sp-tile__value { font-size: 1.5rem; font-weight: 800; margin: 0; font-variant-numeric: tabular-nums; }
+.sp-tile__label { color: var(--color-text-muted); margin: 0; font-size: 0.85rem; }
+
+.sp-list { list-style: none; margin: 0; padding: 0; }
+.sp-list li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--color-border); }
+.sp-list li:last-child { border-bottom: 0; }
+.sp-muted { color: var(--color-text-muted); }
+.sp-period.is-now { background: var(--tint-primary); border-radius: var(--radius-sm); padding-left: 8px; padding-right: 8px; }
+.sp-period--break { color: var(--color-text-muted); font-style: italic; }
+
+.sp-dl { display: grid; grid-template-columns: minmax(140px, 40%) 1fr; gap: 10px 16px; margin: 0; }
+.sp-dl dt { color: var(--color-text-muted); }
+.sp-dl dd { margin: 0; font-weight: 600; }
+
+.sp-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.sp-form .btn, .sp-form .input { min-height: 44px; }
+
+.sp-days { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 900px) {
+    .sp-days { grid-template-columns: repeat(5, 1fr); }
+    .sp-days .sp-card { padding: 16px; }
+    /* Narrow day columns: the time goes under the lesson instead of beside it. */
+    .sp-days .sp-list li { flex-direction: column; gap: 2px; }
+}
+.sp-month { max-width: 320px; }
+.sp-day.is-today { outline: 2px solid var(--color-primary); }
+.sp-weeknav { display: flex; gap: 8px; flex-wrap: wrap; }
+.sp-weeknav .btn { min-height: 44px; }
+
+.sp-table { width: 100%; border-collapse: collapse; }
+.sp-table th, .sp-table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--color-border); }
+.sp-table th { color: var(--color-text-muted); font-weight: 600; font-size: 0.85rem; }

@@ -1,0 +1,21 @@
+@model (DateCell Cell, string Anchor)
+@{
+    var c = Model.Cell;
+}
+@if (c.Recorded is { } d)
+{
+    <span class="srx-date">@StaffRecordsLabels.Day(d)</span>
+}
+else if (c.SourceText is not null)
+{
+    var readings = string.Join(" or ", c.Readings.Select(StaffRecordsLabels.Day));
+    <span class="srx-date srx-date--source" title="From a source workbook, not confirmed: @(c.Readings.Count == 0 ? "not a readable date" : readings)">
+        @if (c.Readings.Count == 0) { @c.SourceText }
+        else { for (var i = 0; i < c.Readings.Count; i++) { if (i > 0) { <span class="srx-or">or</span> } <span class="srx-reading">@StaffRecordsLabels.Day(c.Readings[i])</span> } }
+    </span>
+    <a class="srx-status srx-status--@(c.IsAmbiguous ? "warning" : "muted")" href="/staff/records?section=review#@Model.Anchor">@(c.IsAmbiguous ? "To verify" : "Unconfirmed")</a>
+}
+else
+{
+    <span class="srx-muted">—</span>
+}

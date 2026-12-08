@@ -1,0 +1,121 @@
+@model StaffRecordPage
+@*
+    The identity header of every staff profile tab (teachers and the Management Team alike): photo (the HR Avatar document when
+    one is an image, else initials — never a stock picture), name, staff ID, position, department / unit, status and contact,
+    the Edit action, then the tabs. Restricted values (date of birth, account, photo) are only given to the Super Admin.
+*@
+@{
+    var h = Model.Header;
+    var tab = Model.Tab;
+    var editHref = h.IsManagement ? $"/management/members/{h.Id}/edit" : $"/teachers/edit/{h.Id}";
+}
+<span data-refresh-on-save hidden></span>
+
+<ol class="crumbs sp-crumbs">
+    <li><a href="/">Dashboard</a></li>
+    <li><a href="/staff">Staff</a></li>
+    @if (h.IsManagement) { <li><a href="/management">Management Team</a></li> }
+    <li><a href="@h.SectionHref">@h.SectionName</a></li>
+    @if (tab == StaffTab.Overview)
+    {
+        <li dir="auto"><span aria-current="page">@h.FullName</span></li>
+    }
+    else
+    {
+        <li dir="auto"><a href="@h.BaseUrl">@h.FullName</a></li>
+        <li><span aria-current="page">@StaffSourceLabels.TabName(tab)</span></li>
+    }
+</ol>
+
+<section class="stp-hero" aria-label="Staff member">
+    <div class="sp-portrait stp-hero__portrait @(h.PhotoUrl is null ? "sp-portrait--empty" : null)">
+        @if (h.PhotoUrl is { } photo)
+        {
+            <img class="sp-portrait__img" src="@photo" alt="Photo of @h.FullName" width="104" height="104" decoding="async" />
+        }
+        else
+        {
+            <span class="sp-portrait__initials avatar--@Ui.Tone(h.FullName)" role="img" aria-label="No photo recorded for @h.FullName">@Ui.Initials(h.FullName)</span>
+        }
+    </div>
+    <div class="stp-hero__identity">
+        <div class="stp-hero__title">
+            <h1 class="stp-hero__name" dir="auto">@h.FullName</h1>
+            <span class="badge badge--@h.Status.Tone badge--dot" title="@h.Status.Hint">@h.Status.Label</span>
+        </div>
+        <p class="stp-hero__position">
+            @if (h.Org.Primary is { } primary)
+            {
+                <span class="badge badge--primary">@Ui.Icon(OrgLabels.RoleIcon(primary.RoleType))@primary.DisplayTitle</span>
+                @if (h.Org.Current.Count > 1) { <a class="stp-hero__more" href="@h.Href(StaffTab.Organization)">+ @Ui.Plural(h.Org.Current.Count - 1, "other position", "other positions")</a> }
+            }
+            else if (h.Member is { } m && (m.HasPosition || m.PendingConfirmation))
+            {
+                <span class="badge @(m.HasPosition ? "badge--primary" : "badge--warning")">@Ui.Icon(m.Position is { } p ? ManagementPositions.Icon(p) : m.PendingConfirmation ? "alert-triangle" : "briefcase")@m.PositionName</span>
+            }
+            else if (h.Org.PendingConfirmation)
+            {
+                <span class="badge badge--warning">@Ui.Icon("alert-triangle")@OrgLabels.PendingPosition</span>
+            }
+            else
+            {
+                <span dir="auto">@(h.JobTitle ?? h.TypeName)</span>
+            }
+            @if (h.IsHead) { <span class="hod-badge">@Ui.Icon("crown")Head of Department</span> }
+        </p>
+    </div>
+    <div class="stp-hero__actions">
+        @if (h.IsManagement || h.CanSeeRecord)
+        {
+            <a class="btn btn--secondary" href="/management/tasks/create?memberId=@h.Id" data-modal>@Ui.Icon("plus")New task</a>
+        }
+        @if (h.CanSeeRecord || h.IsManagement)
+        {
+            <a class="btn btn--primary" href="@editHref" data-modal>@Ui.Icon("pencil")Edit profile</a>
+        }
+    </div>
+    <dl class="stp-hero__facts">
+        <div><dt>Staff ID</dt><dd class="num">#@h.Id</dd></div>
+        <div>
+            <dt>Department</dt>
+            <dd>
+                @if (h.Department is { } dept)
+                {
+                    <a class="badge badge--class" href="/staff/departments/@h.DepartmentId">@dept@(string.IsNullOrEmpty(h.Subcategory) ? "" : " · " + h.Subcategory)</a>
+                }
+                else { <span>@h.TypeName</span> }
+            </dd>
+        </div>
+        <div><dt>Unit</dt><dd dir="auto">@if (h.OrgUnit is { } unit) { @unit } else { @StudentFacts.NotAssigned }</dd></div>
+        <div>
+            <dt>Phone</dt>
+            <dd>@if (!string.IsNullOrWhiteSpace(h.Phone)) { @Ui.Phone(h.Phone, "phone-link", who: h.FullName) } else { @StudentFacts.NotRecorded }</dd>
+        </div>
+        @if (h.CanSeeRecord && !string.IsNullOrWhiteSpace(h.SecondaryPhone))
+        {
+            <div><dt>Second phone</dt><dd>@Ui.Phone(h.SecondaryPhone, "phone-link", who: h.FullName)</dd></div>
+        }
+        @if (!string.IsNullOrWhiteSpace(h.Email)) { <div><dt>Email</dt><dd><a href="mailto:@h.Email" dir="ltr" class="stp-wrap">@h.Email</a></dd></div> }
+    </dl>
+</section>
+
+<nav class="stp-nav" aria-label="Staff profile">
+    <ul class="stp-tabs" style="--stp-tab-count:@h.Tabs.Count">
+        @foreach (var t in h.Tabs)
+        {
+            var count = t switch
+            {
+                StaffTab.Tasks => h.Tasks.Open,
+                StaffTab.Qualifications => h.Qualifications,
+                StaffTab.Notes => h.Notes,
+                _ => 0,
+            };
+            <li>
+                <a class="stp-tab" href="@h.Href(t)" aria-current="@(t == tab ? "page" : null)">
+                    <span class="stp-tab__icon">@Ui.Icon(StaffSourceLabels.TabIcon(t))@if (count > 0) { <span class="stp-tab__count" aria-label="@count">@count</span> }</span>
+                    <span class="stp-tab__label">@StaffSourceLabels.TabName(t)</span>
+                </a>
+            </li>
+        }
+    </ul>
+</nav>

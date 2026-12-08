@@ -1,0 +1,114 @@
+@model StudentAccountDetailsModel
+@*
+    One student's account (Super Admin only): login e-mail and state, create / reset (the new password goes only into the
+    workbook), status changes with their dated history (a leaver's account is disabled; records are kept), profile changes and
+    the account audit. No password is ever shown.
+*@
+@{
+    var r = Model.Row;
+    ViewData["Title"] = r.FullName + " · Student account";
+    ViewData["Nav"] = "StudentAccounts";
+    var statuses = Enum.GetValues<StudentStatus>();
+}
+<div class="page-head">
+    <div class="page-head__text">
+        <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/students/accounts">Student accounts</a></li><li><span aria-current="page">@r.FullName</span></li></ol>
+        <h1 class="page-title">@r.FullName</h1>
+        <p class="page-sub">@r.ClassName · @StudentStatusScope.Label(r.Status) · <a href="/students/profile/@r.StudentId/personal">Student profile</a></p>
+    </div>
+</div>
+
+<div class="grid-2">
+    <section class="card">
+        <div class="card__head"><h2 class="card__title">@Ui.Icon("lock")Account</h2></div>
+        <div class="card__body form-grid">
+            @if (r.UserId is null)
+            {
+                <p class="hint">No account yet.</p>
+                @if (Model.CanManage && r.Status == StudentStatus.Active)
+                {
+                    <form method="post" action="/students/accounts/@r.StudentId/create">@Html.AntiForgeryToken()
+                        <div><button class="btn btn--primary" type="submit">@Ui.Icon("user-plus", "icon--sm")Create account</button></div></form>
+                }
+            }
+            else
+            {
+                <dl class="dl">
+                    <dt>Login e-mail</dt><dd>@r.Email</dd>
+                    <dt>State</dt><dd>@(r.Disabled ? "Disabled" : r.LockedOut ? "Locked (15 minutes after 5 wrong passwords)" : "Active")</dd>
+                    <dt>Last sign-in</dt><dd>@(r.LastLoginAt is { } l ? Ui.DateTime(l) : "Never")</dd>
+                    <dt>Password issued</dt><dd>@(r.PasswordIssuedAt is { } p ? Ui.DateTime(p) : "—")</dd>
+                </dl>
+                @if (Model.CanManage && r.Status == StudentStatus.Active)
+                {
+                    <form class="form-grid" method="post" action="/students/accounts/@r.StudentId/reset" onsubmit="return confirm('Reset this password? The current one stops working; the new one is only in the new workbook.');">@Html.AntiForgeryToken()
+                        <div><button class="btn btn--secondary" type="submit">@Ui.Icon("refresh", "icon--sm")Reset password</button></div>
+                        <p class="hint">Students cannot change their password. A reset also unlocks the account.</p></form>
+                }
+            }
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card__head"><h2 class="card__title">@Ui.Icon("flag")Status</h2></div>
+        <div class="card__body form-grid">
+            @if (Model.CanManage)
+            {
+                <form method="post" action="/students/accounts/@r.StudentId/status" class="form-grid">@Html.AntiForgeryToken()
+                    <div class="field"><label class="label" for="newStatus">New status</label><select class="select" id="newStatus" name="newStatus">
+                        @foreach (var s in statuses.Where(s => s != r.Status)) { <option value="@((byte)s)">@StudentStatusScope.Label(s)</option> }</select></div>
+                    <div class="field"><label class="label" for="effectiveFrom">From (school date)</label><input class="input" type="date" id="effectiveFrom" name="effectiveFrom" value="@Model.Today.ToString("yyyy-MM-dd")" max="@Model.Today.ToString("yyyy-MM-dd")" /></div>
+                    <div class="field"><label class="label" for="reason">Reason</label><input class="input" id="reason" name="reason" maxlength="@StudentStatusChange.ReasonMaxLength" /></div>
+                    <p class="hint">A student who is not Active is no longer expected from that date (no automatic absences), and their account is disabled. Every earlier record is kept.</p>
+                    <div><button class="btn btn--secondary" type="submit">Change status</button></div>
+                </form>
+            }
+            @if (Model.StatusHistory.Count == 0) { <p class="hint">Active since added (no changes).</p> }
+            else
+            {
+                <ul class="timeline">@foreach (var h in Model.StatusHistory) { <li class="timeline__item timeline__item--accepted"><strong>@StudentStatusScope.Label(h.Status)</strong> from @h.EffectiveFrom.ToString("d MMM yyyy") — @(h.Reason ?? "no reason") <span class="hint">(@h.ChangedBy, @Ui.DateTime(h.ChangedAt))</span></li> }</ul>
+            }
+        </div>
+    </section>
+</div>
+
+<section class="card table-card">
+    <div class="card__head"><h2 class="card__title">@Ui.Icon("clipboard-check")Profile changes</h2></div>
+    @if (Model.Changes.Count == 0) { <div class="card__body"><p class="hint">None.</p></div> }
+    else
+    {
+        <div class="table-wrap"><table class="table table--stack">
+            <thead><tr><th scope="col">When</th><th scope="col">Field</th><th scope="col">From</th><th scope="col">To</th><th scope="col">By</th><th scope="col">Reviewed</th></tr></thead>
+            <tbody>@foreach (var c in Model.Changes)
+            {
+                <tr><td data-label="When">@Ui.DateTime(c.ChangedAt)</td><td data-label="Field">@StudentProfileFields.Label(c.Field)</td><td data-label="From">@(c.OldValue ?? "—")</td><td data-label="To">@(c.NewValue ?? "—")</td>
+                    <td data-label="By">@(c.Source == StudentChangeSource.Student ? "Student" : c.ActorName)</td><td data-label="Reviewed">@(c.ReviewedAt is { } at ? $"{Ui.DateTime(at)} · {c.ReviewedBy}" : "Not yet")</td></tr>
+            }</tbody>
+        </table></div>
+    }
+</section>
+
+<section class="card table-card">
+    <div class="card__head"><h2 class="card__title">@Ui.Icon("activity")Account history</h2></div>
+    @if (Model.Audit.Count == 0) { <div class="card__body"><p class="hint">None.</p></div> }
+    else
+    {
+        <div class="table-wrap"><table class="table table--stack">
+            <thead><tr><th scope="col">When</th><th scope="col">Action</th><th scope="col">By</th><th scope="col">Detail</th></tr></thead>
+            <tbody>@foreach (var e in Model.Audit)
+            {
+                <tr><td data-label="When">@Ui.DateTime(e.At)</td><td data-label="Action">@ActionLabel(e.Action)</td><td data-label="By">@(e.ActorName ?? "—")</td>
+                    <td data-label="Detail">@string.Join(" · ", new[] { e.OldValue is null && e.NewValue is null ? null : $"{e.OldValue ?? "—"} → {e.NewValue ?? "—"}", e.Detail }.Where(x => x is not null))</td></tr>
+            }</tbody>
+        </table></div>
+    }
+</section>
+
+@functions {
+    /// <summary>"PasswordReset" → "Password reset".</summary>
+    private static string ActionLabel(AccountAuditAction action)
+    {
+        var words = System.Text.RegularExpressions.Regex.Replace(action.ToString(), "(?<=[a-z])(?=[A-Z])", " ").ToLowerInvariant();
+        return char.ToUpperInvariant(words[0]) + words[1..];
+    }
+}

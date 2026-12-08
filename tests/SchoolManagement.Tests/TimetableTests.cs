@@ -47,6 +47,7 @@ public class TimetableTests(DbFixture fx)
             var first = await periods.EditAsync(id, input, PeriodScope.AllClasses, null, null);
             return first.NeedsConfirmation ? await periods.EditAsync(id, input, PeriodScope.AllClasses, null, first.Plan!.Fingerprint) : first;
         }
+        await using var isolated = await fx.SchoolWidePeriodsOnlyAsync(); // other tests' class-only periods off, restored at the end
         try
         {
             Assert.Contains((await periods.EditAsync(SlotId(7), Times(new(10, 0), new(9, 0)), PeriodScope.AllClasses, null, null)).Result.Errors, e => e.Key == "EndTime");
