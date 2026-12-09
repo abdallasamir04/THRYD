@@ -195,6 +195,7 @@ E:\noo\SchoolManagement\src\SchoolManagement.Web\bin\Debug\net9.0\Microsoft.Exte
 E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\w59k1z53aj-xe0tyaquf6.gz
 E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\3zu913ayaz-45xbeobea7.gz
 E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\vp18mgcunj-urq2b0iiht.gz
+E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\9abxw91v7o-ulb5fnnd63.gz
 E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\pci4775eeo-1jnk80joej.gz
 E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\3xo317jhws-ir7qj3ti3s.gz
 E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\swcgdwicc7-ljsi81s9sf.gz
@@ -202,7 +203,7 @@ E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\udt
 E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\0isvi0q29i-divvg48kct.gz
 E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\f75k7ow48w-azg31qvuya.gz
 E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\f1ca5lzdew-fs75m4b51y.gz
-E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\echixku99h-n3fsz1c4c3.gz
+E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\echixku99h-ywp8fwk6uu.gz
 E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\jai03u83kw-e0rpkgswen.gz
 E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\egw0xl22fj-meyvkjy2fa.gz
 E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\74jpudd1ir-j91b3pmavb.gz
@@ -212,7 +213,8 @@ E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\83q
 E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\eff0nzo8j0-nx5semqfkx.gz
 E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\7gfjytqs7x-nyltfhckyk.gz
 E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\umzr248tch-l8aqikme6l.gz
-E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\5qewlkqvjg-69b736srnx.gz
+E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\5qewlkqvjg-gneu3udf5j.gz
+E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\rg2jmelhtr-sk7w3lpwc0.gz
 E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\47zk4cdizn-sck8wyn3ok.gz
 E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\uriw4824mv-ps33fagvnp.gz
 E:\noo\SchoolManagement\src\SchoolManagement.Web\obj\Debug\net9.0\compressed\guoce3qsw1-61n19gt1b8.gz

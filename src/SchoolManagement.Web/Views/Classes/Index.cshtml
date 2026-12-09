@@ -1,11 +1,15 @@
-@model HubViewModel
+@model ClassesHubViewModel
 @*
-    Classes landing page: four stage cards (KG Stages, Elementary, Middle School, High School), the same
-    large cards as the Staff landing page. A class's stage comes from its grade (see ClassStages).
+    Classes landing page: one toolbar (All classes and the four report downloads), the school's class totals, then the
+    four stage cards (KG Stages, Elementary, Middle School, High School). A class's stage comes from its grade (see
+    ClassStages). Styles: classes.css.
 *@
 @{
     ViewData["Title"] = Model.Title;
-    ViewData["Nav"] = Model.Nav;
+    ViewData["Nav"] = "Classes";
+}
+@section Head {
+    <link rel="stylesheet" href="~/css/classes.css" asp-append-version="true" />
 }
 
 <div class="page-head">
@@ -19,43 +23,42 @@
         <h1 class="page-title">@Model.Title</h1>
         <p class="page-sub">@Model.Subtitle</p>
     </div>
-    <div class="page-head__actions">
-        <a class="btn btn--secondary" href="/classes/all">@Ui.Icon("list")All classes</a>
+</div>
+
+<div class="cls-toolbar">
+    <div class="cls-toolbar__group">
+        <a class="btn btn--secondary btn--sm" href="/classes/all">@Ui.Icon("list")All classes</a>
+        @foreach (var (label, href, icon) in Model.Extra)
+        {
+            <a class="cls-toolbar__link" href="@href">@Ui.Icon(icon, "icon--sm")@label</a>
+        }
+    </div>
+    <div class="cls-toolbar__group cls-toolbar__group--end">
+        <span class="cls-toolbar__label">@Ui.Icon("download", "icon--sm")Download</span>
         @* Four independent downloads (not on the stage pages; the two Students downloads also sit on the Students list). PDF = red icon, Excel = green icon. *@
         <div class="class-downloads" role="group" aria-label="Download reports">
             <a class="btn btn--secondary btn--download dl-pdf" href="/classes/pdf" data-download="/classes/pdf" download
                title="Classes summary as a PDF (portrait)" aria-label="Download Summary PDF">@Ui.Icon("file-pdf")<span><span class="dl-verb">Download </span>Summary PDF</span></a>
             <a class="btn btn--secondary btn--download dl-xlsx" href="/classes/summary-excel" download
                title="Classes summary as an Excel workbook (.xlsx)" aria-label="Download Summary Excel">@Ui.Icon("sheet")<span><span class="dl-verb">Download </span>Summary Excel</span></a>
+            <span class="cls-toolbar__sep" aria-hidden="true"></span>
             <partial name="_StudentRegisterDownloads" />
         </div>
     </div>
 </div>
 
-<nav class="hub hub--large" aria-label="Class stages">
-    @foreach (var c in Model.Cards)
-    {
-        <a class="hub-card hub-card--@c.Tone" href="@c.Href">
-            <span class="hub-card__icon" aria-hidden="true">@Ui.Icon(c.Icon)</span>
-            <span class="hub-card__body">
-                <span class="hub-card__title">@c.Title</span>
-                <span class="hub-card__text">@c.Description</span>
-                @if (c.Meta is not null)
-                {
-                    <span class="hub-card__meta">@c.Meta</span>
-                }
-            </span>
-            <span class="hub-card__go" aria-hidden="true">@Ui.Icon("arrow-right")</span>
-        </a>
-    }
-</nav>
+@{ ViewData["StatsLabel"] = "School totals"; }
+<partial name="_Stats" model="Model.Overview" />
 
-@if (Model.Extra.Count > 0)
-{
-    <div class="hub-extra">
-        @foreach (var (label, href, icon) in Model.Extra)
-        {
-            <a class="chip" href="@href">@Ui.Icon(icon)@label</a>
-        }
+<section class="cls-section" aria-labelledby="cls-stages-title">
+    <div class="cls-section__head">
+        <h2 class="cls-section__title" id="cls-stages-title">Stages</h2>
+        <span class="cls-section__meta">@Ui.Plural(Model.Cards.Count, "stage", "stages") · open one to see its grades and classes</span>
     </div>
-}
+    <nav class="cls-stages" aria-label="Class stages">
+        @foreach (var c in Model.Cards)
+        {
+            <partial name="_StageCard" model="c" />
+        }
+    </nav>
+</section>

@@ -1,0 +1,40 @@
+@model ClassStageCard
+@*
+    One stage card (Classes landing) or group card (Elementary): the whole card is one link. Grade range, name,
+    description (or the group's grades), then classes / students / free seats and the share of places filled.
+    The tone comes from hub-card--{tone} (--hub / --hub-soft); the card's own layout is in classes.css.
+*@
+@{
+    var c = Model;
+    var s = c.Stats;
+}
+<a class="hub-card hub-card--@c.Tone" href="@c.Href">
+    <span class="cls-card__head">
+        <span class="cls-card__icon" aria-hidden="true">@Ui.Icon(c.Icon)</span>
+        <span class="cls-card__range">@c.Range</span>
+        <span class="cls-card__go" aria-hidden="true">@Ui.Icon("arrow-right")</span>
+    </span>
+    <span class="hub-card__title">@c.Title</span>
+    @if (c.Grades.Count > 0)
+    {
+        <span class="cls-card__grades">
+            @foreach (var (label, count) in c.Grades)
+            {
+                <span class="cls-card__grade"><span class="cls-card__grade-name">@label</span><span class="cls-card__grade-count">@Ui.Plural(count, "class", "classes")</span></span>
+            }
+        </span>
+    }
+    else
+    {
+        <span class="cls-card__text">@c.Description</span>
+    }
+    <span class="cls-card__stats">
+        <span class="cls-card__stat"><span class="cls-card__value num">@Ui.Count(s.Classes)</span><span class="cls-card__label">@(s.Classes == 1 ? "Class" : "Classes")</span></span>
+        <span class="cls-card__stat"><span class="cls-card__value num">@Ui.Count(s.Students)</span><span class="cls-card__label">@(s.Students == 1 ? "Student" : "Students")</span></span>
+        <span class="cls-card__stat"><span class="cls-card__value num">@Ui.Count(s.Free)</span><span class="cls-card__label">Seats free</span></span>
+    </span>
+    <span class="cls-card__fill">
+        <span class="cls-meter@(s.Percent >= 100 && s.Places > 0 ? " is-full" : "")" aria-hidden="true"><span class="cls-meter__fill" style="width:@(s.Meter)%"></span></span>
+        <span class="cls-card__pct"><span class="num">@s.Percent%</span> of @Ui.Count(s.Places) places filled</span>
+    </span>
+</a>

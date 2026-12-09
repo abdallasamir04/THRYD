@@ -8,6 +8,9 @@
     ViewData["Nav"] = "Classes";
     var inactive = Model.TotalClasses - Model.ActiveClasses;
 }
+@section Head {
+    <link rel="stylesheet" href="~/css/classes.css" asp-append-version="true" />
+}
 
 <div class="page-head">
     <div class="page-head__text">

@@ -1,7 +1,9 @@
 @model HubViewModel
 @*
-    Landing page of the Staff section (Staff, Academic Staff, Management Team): large navigation cards.
-    Each whole card is one link to the feature it describes.
+    Landing page of a section (Staff, Academic Staff, Management Team, Students, Belongings, Behavioural / Discipline,
+    Duties, Management): header (title, one-line description, actions on the right), the section's navigation cards (each
+    whole card is one link) and, when there are any, quick links to related pages. Styles: thryd-system.css (.hub,
+    .hub-card, .hub-extra) — the same navigation card on every landing page.
 *@
 @{
     ViewData["Title"] = Model.Title;
@@ -21,7 +23,7 @@
     </div>
     @if (Model.StudentDownloads)
     {
-        <div class="page-head__actions page-head__actions--below">
+        <div class="page-head__actions">
             <div class="class-downloads" role="group" aria-label="Download students">
                 <partial name="_StudentRegisterDownloads" />
             </div>
@@ -29,30 +31,38 @@
     }
 </div>
 
-<nav class="hub @(Model.Large ? "hub--large" : "") @(Model.Variant is null ? "" : "hub--" + Model.Variant)" aria-label="@Model.Title sections">
-    @foreach (var c in Model.Cards)
-    {
-        <a class="hub-card hub-card--@c.Tone" href="@c.Href">
-            <span class="hub-card__icon" aria-hidden="true">@Ui.Icon(c.Icon)</span>
-            <span class="hub-card__body">
-                <span class="hub-card__title">@c.Title</span>
-                <span class="hub-card__text">@c.Description</span>
-                @if (c.Meta is not null)
-                {
-                    <span class="hub-card__meta">@c.Meta</span>
-                }
-            </span>
-            <span class="hub-card__go" aria-hidden="true">@Ui.Icon("arrow-right")</span>
-        </a>
-    }
-</nav>
+<section class="ds-section" aria-labelledby="hub-sections">
+    <h2 class="ds-label" id="hub-sections">Sections <span class="ds-label__count">@Model.Cards.Count</span></h2>
+    <nav class="hub @(Model.Large ? "hub--large" : "") @(Model.Variant is null ? "" : "hub--" + Model.Variant)" aria-label="@Model.Title sections">
+        @foreach (var c in Model.Cards)
+        {
+            <a class="hub-card hub-card--@c.Tone" href="@c.Href">
+                <span class="hub-card__icon" aria-hidden="true">@Ui.Icon(c.Icon)</span>
+                <span class="hub-card__body">
+                    <span class="hub-card__title">@c.Title</span>
+                    <span class="hub-card__text">@c.Description</span>
+                    @if (c.Meta is not null)
+                    {
+                        <span class="hub-card__meta">@c.Meta</span>
+                    }
+                </span>
+                <span class="hub-card__go" aria-hidden="true">@Ui.Icon("arrow-right")</span>
+            </a>
+        }
+    </nav>
+</section>
 
 @if (Model.Extra.Count > 0)
 {
-    <div class="hub-extra">
-        @foreach (var (label, href, icon) in Model.Extra)
-        {
-            <a class="chip" href="@href">@Ui.Icon(icon)@label</a>
-        }
-    </div>
+    <section class="ds-section" aria-labelledby="hub-links">
+        <h2 class="ds-label" id="hub-links">Quick links</h2>
+        <div class="hub-extra">
+            @foreach (var (label, href, icon) in Model.Extra)
+            {
+                @* "Staff Attendance — today's register…": the name, then its description on a second line. *@
+                var dash = label.IndexOf(" — ", StringComparison.Ordinal);
+                <a class="chip" href="@href">@Ui.Icon(icon)<span class="hub-extra__text">@if (dash > 0) { <span>@label[..dash]</span><small>@(char.ToUpperInvariant(label[dash + 3]) + label[(dash + 4)..])</small> } else { <span>@label</span> }</span>@Ui.Icon("chevron-right", "hub-extra__go")</a>
+            }
+        </div>
+    </section>
 }

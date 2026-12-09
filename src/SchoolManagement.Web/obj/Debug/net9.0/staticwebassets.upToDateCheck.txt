@@ -1,6 +1,7 @@
 wwwroot\css\academic-belongings.css
 wwwroot\css\app.css
 wwwroot\css\belongings.css
+wwwroot\css\classes.css
 wwwroot\css\discipline-policy.css
 wwwroot\css\floor-audit.css
 wwwroot\css\floor-management.css
@@ -19,6 +20,7 @@ wwwroot\css\staff-records.css
 wwwroot\css\staff.css
 wwwroot\css\student-portal.css
 wwwroot\css\student-profile.css
+wwwroot\css\thryd-system.css
 wwwroot\css\thryd-ui.css
 wwwroot\css\timetable-import.css
 wwwroot\favicon.ico
@@ -75,6 +77,7 @@ wwwroot\lib\jquery\LICENSE.txt
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\academic-belongings.css
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\app.css
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\belongings.css
+E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\classes.css
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\discipline-policy.css
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\floor-audit.css
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\floor-management.css
@@ -93,6 +96,7 @@ E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\staff-records.css
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\staff.css
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\student-portal.css
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\student-profile.css
+E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\thryd-system.css
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\thryd-ui.css
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\css\timetable-import.css
 E:\noo\SchoolManagement\src\SchoolManagement.Web\wwwroot\favicon.ico

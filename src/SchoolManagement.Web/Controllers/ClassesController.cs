@@ -127,20 +127,55 @@ public class ClassesController(IClassService classes, IClassTeamService teams, I
 
         var all = await classes.ListAsync(null, null, ct);
         var outside = all.Count(c => ClassStages.Locate(c.Name) is null);
-        var extra = new List<(string Label, string Href, string Icon)> { ("All classes", "/classes/all", "list") };
+        var extra = new List<(string Label, string Href, string Icon)>();
         if (outside > 0) extra.Add(($"{Ui.Plural(outside, "class", "classes")} outside the four stages", "/classes/stages/other", "info"));
-        return View(new HubViewModel
+        return View(new ClassesHubViewModel
         {
             Title = "Classes",
             Subtitle = "Choose a stage to see its classes and add new ones. Every class belongs to the stage of its grade.",
             Crumbs = [("Dashboard", "/"), ("Classes", null)],
-            Large = true,
-            Nav = "Classes",
-            Cards = ClassStages.All.Select(s => new HubCard(s.Href, s.Icon, s.Title, s.Description,
-                Meta(all.Where(c => ClassStages.Locate(c.Name)?.Stage == s).ToList()), s.Tone)).ToList(),
+            IsLanding = true,
+            Overview = ClassStats.Of(all),
+            Cards = ClassStages.All.Select(s => StageCard(s, all)).ToList(),
             Extra = extra,
         });
     }
+
+    // ---------- stage navigation (display only) ----------
+
+    private static ClassStageCard StageCard(ClassStages.Stage s, IReadOnlyList<ClassRow> all)
+    {
+        var rows = all.Where(c => ClassStages.Locate(c.Name)?.Stage == s).ToList();
+        return new ClassStageCard(s.Href, s.Icon, s.Tone, s.Title, StageRange(s), s.Description, ClassStats.Of(rows), []);
+    }
+
+    private static ClassStageCard GroupCard(ClassStages.Stage s, ClassStages.Group g, int index, IReadOnlyList<ClassRow> all)
+    {
+        var rows = InGroup(all, g);
+        var grades = ClassStages.ShownGrades(g, rows.Select(r => r.Name))
+            .Select(n => (new ClassGrade(g.Code, n).Label, rows.Count(r => ClassStages.GradeOf(r.Name)?.Number == n))).ToList();
+        return new ClassStageCard(s.GroupHref(g), index == 0 ? "door" : "school", s.Tone, g.Title, g.Grades,
+            $"{g.Grades}: {GradeList(g)} classes.", ClassStats.Of(rows), grades);
+    }
+
+    /// <summary>"Pre-K – KG2", "Grades 1–6", "Grades 7–9", "Grade 10 onward": the stage's grades in a few characters.</summary>
+    private static string StageRange(ClassStages.Stage s)
+    {
+        var first = s.Groups[0];
+        var last = s.Groups[^1];
+        string Label(ClassStages.Group g, int n) => new ClassGrade(g.Code, n).Label;
+        if (last.MaxGrade is null) return first == last ? first.Grades : $"{Label(first, first.MinGrade)} onward";
+        if (first.Code != last.Code) return $"{Label(first, first.MinGrade)} – {Label(last, last.MaxGrade.Value)}";
+        return first.Code == "G" ? $"Grades {first.MinGrade}–{last.MaxGrade}" : $"{Label(first, first.MinGrade)} – {Label(last, last.MaxGrade.Value)}";
+    }
+
+    /// <summary>The four stages as tabs, with their class counts; <paramref name="current"/> is marked.</summary>
+    private static IReadOnlyList<ClassStageTab> StageTabs(ClassStages.Stage? current, IReadOnlyList<ClassRow> all) =>
+        ClassStages.All.Select(s => new ClassStageTab(s.Title, s.Href, all.Count(c => ClassStages.Locate(c.Name)?.Stage == s), s == current)).ToList();
+
+    /// <summary>A Cards-layout stage's groups as tabs (Lower / Upper Elementary).</summary>
+    private static IReadOnlyList<ClassStageTab> GroupTabs(ClassStages.Stage s, ClassStages.Group? current, IReadOnlyList<ClassRow> all) =>
+        s.Layout != StageLayout.Cards ? [] : s.Groups.Select(g => new ClassStageTab(g.Title, s.GroupHref(g), InGroup(all, g).Count, g == current)).ToList();
 
     /// <summary>The full class list with search, status filter and cards / table layouts.</summary>
     [HttpGet]
@@ -186,15 +221,15 @@ public class ClassesController(IClassService classes, IClassTeamService teams, I
             case StageLayout.Single:
                 return View("Stage", GroupPage(s, s.Groups[0], all));
             case StageLayout.Cards:
-                return View("~/Views/Staff/Hub.cshtml", new HubViewModel
+                return View("Groups", new ClassesHubViewModel
                 {
                     Title = s.Title,
                     Subtitle = s.Description,
                     Crumbs = [("Dashboard", "/"), ("Classes", "/classes"), (s.Title, null)],
-                    Large = true,
-                    Nav = "Classes",
-                    Cards = s.Groups.Select((g, i) => new HubCard(s.GroupHref(g), i == 0 ? "door" : "school", g.Title,
-                        $"{g.Grades}: {GradeList(g)} classes.", Meta(InGroup(all, g)), i == 0 ? "cyan" : "blue")).ToList(),
+                    Overview = ClassStats.Of(s.Groups.SelectMany(g => InGroup(all, g))),
+                    Cards = s.Groups.Select((g, i) => GroupCard(s, g, i, all)).ToList(),
+                    Tone = s.Tone,
+                    Tabs = StageTabs(s, all),
                 });
             default:
                 return View("Stage", new ClassStagePageViewModel
@@ -203,6 +238,8 @@ public class ClassesController(IClassService classes, IClassTeamService teams, I
                     Subtitle = s.Description,
                     Crumbs = [("Dashboard", "/"), ("Classes", "/classes"), (s.Title, null)],
                     Blocks = s.Groups.Select(g => new ClassBlock(g.Title, g.Grades, g.CanAdd ? AddHref(g) : null, s.GroupHref(g), InGroup(all, g))).ToList(),
+                    Tone = s.Tone,
+                    Tabs = StageTabs(s, all),
                 });
         }
     }
@@ -487,9 +524,6 @@ public class ClassesController(IClassService classes, IClassTeamService teams, I
         return grades.Count == 1 ? grades[0] : $"{string.Join(", ", grades[..^1])} and {grades[^1]}";
     }
 
-    private static string Meta(IReadOnlyCollection<ClassRow> rows) =>
-        $"{Ui.Plural(rows.Count, "class", "classes")} · {Ui.Plural(rows.Sum(c => c.StudentCount), "student", "students")}";
-
     /// <summary>A group's page: one block of class cards per grade (Pre-K is a single block; Add class is in the page head).</summary>
     private static ClassStagePageViewModel GroupPage(ClassStages.Stage s, ClassStages.Group g, IReadOnlyList<ClassRow> all)
     {
@@ -512,6 +546,9 @@ public class ClassesController(IClassService classes, IClassTeamService teams, I
             Crumbs = crumbs,
             Blocks = blocks,
             AddHref = g.CanAdd ? AddHref(g) : null,
+            Tone = s.Tone,
+            Tabs = StageTabs(s, all),
+            SubTabs = GroupTabs(s, g, all),
             Note = g.IsOpenEnded
                 ? "To start a new grade (for example G11), choose it in Add class. Its classes then appear here under High School."
                 : null,

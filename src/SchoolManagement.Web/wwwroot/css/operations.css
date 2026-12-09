@@ -1311,3 +1311,15 @@ a.ses-slot__link:hover { text-decoration: none; border-color: var(--color-primar
 .revisions__table td.faint { font-style: italic; }
 .dsub__revision { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 0.82rem; color: var(--color-text-muted); }
 .dsub__revision .icon { color: var(--color-primary); }
+
+/* ---------------------------------------------------------------- Student Attendance overview (2026-12-09 redesign):
+   the day bar spans the page (picker at the end), the two day panels stack with their counting rules in a quiet footer. */
+.att-daybar .week-nav { width: 100%; }
+.att-daybar .week-nav__picker { margin-inline-start: auto; }
+.att-day__grid { display: flex; flex-direction: column; gap: 16px; }
+.att-date { margin-inline-start: 2px; padding: 2px 9px; border-radius: 99px; background: var(--color-surface-soft); color: var(--color-text-muted); font-size: 0.74rem; font-weight: 700; }
+.att-stats > .card__head { min-height: 58px; }
+.att-stats > .summary-tiles { margin: 0; }
+.att-note { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--color-text-muted); font-size: 0.78rem; line-height: 1.5; }
+.att-note .icon { flex: none; margin-top: 2px; color: var(--color-text-faint); }
+.att-alert-list .att-alert:first-child { border-top-color: var(--color-border-subtle); }

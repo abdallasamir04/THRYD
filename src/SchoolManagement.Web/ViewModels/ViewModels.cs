@@ -281,6 +281,17 @@ public sealed class ClassStagePageViewModel
     public required IReadOnlyList<ClassBlock> Blocks { get; init; }
     public string? AddHref { get; init; }
     public string? Note { get; init; }
+
+    /// <summary>The stage's accent (violet, blue, teal, indigo): meters and grade marks on the page.</summary>
+    public string Tone { get; init; } = "violet";
+
+    /// <summary>The four stages as tabs (the current one marked); empty on the Other classes page.</summary>
+    public IReadOnlyList<ClassStageTab> Tabs { get; init; } = [];
+
+    /// <summary>Elementary groups as a second row of tabs (Lower / Upper Elementary pages only).</summary>
+    public IReadOnlyList<ClassStageTab> SubTabs { get; init; } = [];
+
+    public ClassStats Stats => ClassStats.Of(Blocks.SelectMany(b => b.Classes));
     public int Classes => Blocks.Sum(b => b.Classes.Count);
     public int Students => Blocks.Sum(b => b.Classes.Sum(c => c.StudentCount));
     public int Capacity => Blocks.Sum(b => b.Classes.Where(c => c.IsActive).Sum(c => c.Capacity));

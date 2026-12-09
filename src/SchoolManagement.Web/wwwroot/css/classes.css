@@ -1,0 +1,281 @@
+/*
+ * Classes module (/classes, stage and grade pages, All classes): toolbar, totals strip, stage cards, stage tabs,
+ * the grade board and the class cards. Loaded only by the Classes views (@section Head). Tokens only (app.css), so the
+ * light and dark themes both apply; one accent per page (the stage's tone), red only for full classes and Delete.
+ */
+
+/* ---------- Page accent ---------- */
+.cls-page { display: contents; }
+.cls-page, .cls-tone--violet { --cls: var(--tone-violet); --cls-soft: var(--tone-violet-soft); }
+.cls-tone--blue { --cls: var(--tone-blue); --cls-soft: var(--tone-blue-soft); }
+.cls-tone--teal { --cls: var(--tone-teal); --cls-soft: var(--tone-teal-soft); }
+.cls-tone--indigo { --cls: var(--tone-indigo); --cls-soft: var(--tone-indigo-soft); }
+.cls-tone--cyan { --cls: var(--tone-cyan); --cls-soft: var(--tone-cyan-soft); }
+:root { --cls: var(--color-primary-ink); --cls-soft: var(--tint-primary); --cls-track: color-mix(in srgb, var(--color-text) 9%, transparent); }
+
+/* ---------- Meter (share of places filled) ---------- */
+.cls-meter { position: relative; display: block; width: 100%; height: 6px; border-radius: var(--radius-pill); background: var(--cls-track); overflow: hidden; }
+.cls-meter__fill { display: block; height: 100%; border-radius: inherit; background: var(--hub, var(--cls)); transition: width 0.4s var(--ease); }
+.cls-meter.is-full .cls-meter__fill { background: var(--color-error-ink); }
+
+/* ---------- Toolbar (landing): navigation left, the four downloads right ---------- */
+.cls-toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
+    padding: 8px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface);
+    box-shadow: var(--shadow-card);
+}
+.cls-toolbar__group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.cls-toolbar__group--end { margin-inline-start: auto; }
+.cls-toolbar__label { display: inline-flex; align-items: center; gap: 6px; padding-inline: 6px 2px; color: var(--color-text-faint); font-size: 0.74rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.cls-toolbar__link { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 10px; color: var(--color-text-muted); font-size: 0.8rem; font-weight: 700; }
+.cls-toolbar__link:hover { background: var(--tint-hover); color: var(--color-text); text-decoration: none; }
+.cls-toolbar .class-downloads { gap: 6px; align-items: center; }
+.cls-toolbar .class-downloads .btn { min-height: 34px; padding: 6px 12px; gap: 7px; font-size: 0.8125rem; border-radius: 10px; border-color: var(--color-border); }
+.cls-toolbar .class-downloads .btn:hover { border-color: var(--color-border-strong); }
+.cls-toolbar .class-downloads .icon { width: 16px; height: 16px; }
+.cls-toolbar .dl-verb { display: none; }
+.cls-toolbar__sep { width: 1px; height: 22px; margin-inline: 4px; background: var(--color-border); }
+.cls-toolbar .btn:focus-visible, .cls-toolbar__link:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+
+/* ---------- Totals strip ---------- */
+.cls-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.cls-kpi {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "icon label" "value value" "meta meta";
+    align-items: center; align-content: start; gap: 4px 10px; min-width: 0; padding: 14px 16px;
+    border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-card);
+}
+.cls-kpi__icon { grid-area: icon; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--cls-soft); color: var(--cls); }
+.cls-kpi__icon .icon { width: 16px; height: 16px; }
+.cls-kpi__label { grid-area: label; color: var(--color-text-muted); font-size: 0.78rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cls-kpi__value { grid-area: value; margin-top: 6px; color: var(--color-text-strong); font-size: 1.6rem; font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.cls-kpi__meta { grid-area: meta; display: flex; flex-direction: column; gap: 7px; min-width: 0; color: var(--color-text-faint); font-size: 0.75rem; font-weight: 600; }
+.cls-kpi--meter .cls-kpi__meta { margin-top: 4px; }
+.cls-kpi__note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cls-kpi__alert { color: var(--color-error-ink); font-weight: 700; }
+
+/* ---------- Section heading ---------- */
+.cls-section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.cls-section__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.cls-section__title { font-size: 1rem; font-weight: 800; }
+.cls-section__meta { color: var(--color-text-faint); font-size: 0.8rem; font-weight: 600; }
+
+/* ---------- Stage / group cards (the whole card is the link; tone from hub-card--{tone}) ---------- */
+.cls-stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.cls-stages--pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cls-stages .hub-card {
+    display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 18px; border-radius: var(--radius-lg);
+    min-height: 0;
+}
+.cls-stages .hub-card::before { display: none; }
+.cls-stages .hub-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--hub) 50%, var(--color-border)); }
+.cls-card__head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.cls-card__icon { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 11px; background: var(--hub-soft); color: var(--hub); }
+.cls-card__icon .icon { width: 20px; height: 20px; }
+.cls-card__range { flex: 1; min-width: 0; color: var(--color-text-faint); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cls-card__go { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 9px; color: var(--color-text-faint); transition: background-color 0.2s, color 0.2s, transform 0.2s var(--ease); }
+.cls-card__go .icon { width: 16px; height: 16px; }
+.cls-stages .hub-card:hover .cls-card__go, .cls-stages .hub-card:focus-visible .cls-card__go { background: var(--hub-soft); color: var(--hub); transform: translateX(2px); }
+[dir="rtl"] .cls-card__go .icon { transform: scaleX(-1); }
+[dir="rtl"] .cls-stages .hub-card:hover .cls-card__go { transform: translateX(-2px); }
+.cls-stages .hub-card__title { font-size: 1.1rem; font-weight: 800; line-height: 1.25; }
+.cls-card__text {
+    margin-top: 4px; color: var(--color-text-muted); font-size: 0.82rem; line-height: 1.45;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; min-height: calc(2 * 1.45em);
+}
+.cls-card__grades { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.cls-card__grade { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px 4px 5px; border-radius: 9px; background: var(--color-surface-soft); border: 1px solid var(--color-border-subtle); font-size: 0.75rem; font-weight: 600; color: var(--color-text-muted); }
+.cls-card__grade-name { padding: 1px 6px; border-radius: 6px; background: var(--hub-soft); color: var(--hub); font-weight: 800; }
+.cls-card__stats {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: auto; padding-top: 16px;
+}
+.cls-card__stats::before { content: ""; grid-column: 1 / -1; height: 1px; margin-top: -2px; margin-bottom: 6px; background: var(--color-border-subtle); }
+.cls-card__stat { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cls-card__value { color: var(--color-text-strong); font-size: 1.3rem; font-weight: 800; line-height: 1.1; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.cls-card__label { color: var(--color-text-faint); font-size: 0.72rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cls-card__fill { display: flex; flex-direction: column; gap: 7px; margin-top: 14px; }
+.cls-card__pct { color: var(--color-text-faint); font-size: 0.74rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cls-card__pct .num { color: var(--color-text); font-weight: 800; }
+
+/* ---------- Stage tabs ---------- */
+.cls-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.cls-tabs {
+    position: relative; display: inline-flex; align-self: flex-start; gap: 2px; min-width: 0; max-width: 100%; padding: 4px; overflow-x: auto; scrollbar-width: none;
+    border: 1px solid var(--color-border); border-radius: 13px; background: var(--color-surface);
+}
+.cls-tabs::-webkit-scrollbar { display: none; }
+.cls-tab {
+    display: inline-flex; align-items: center; gap: 8px; flex: none; padding: 7px 12px; border-radius: 9px;
+    color: var(--color-text-muted); font-size: 0.82rem; font-weight: 700; white-space: nowrap;
+    transition: background-color 0.15s, color 0.15s;
+}
+.cls-tab:hover { background: var(--tint-hover); color: var(--color-text); text-decoration: none; }
+.cls-tab:focus-visible { outline: 3px solid var(--color-focus); outline-offset: -1px; }
+.cls-tab__count { min-width: 22px; padding: 1px 7px; border-radius: var(--radius-pill); background: var(--color-surface-soft); color: var(--color-text-faint); font-size: 0.72rem; font-weight: 800; text-align: center; }
+.cls-tab[aria-current] { background: var(--color-surface-raised); color: var(--color-text-strong); box-shadow: inset 0 0 0 1px var(--color-border), var(--shadow-card); }
+.cls-tab[aria-current] .cls-tab__count { background: var(--cls-soft); color: var(--cls); }
+.cls-tabs--sub { border-style: dashed; background: transparent; }
+
+.cls-note { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 14px; border-radius: var(--radius-md); background: var(--cls-soft); color: var(--color-text-muted); font-size: 0.82rem; font-weight: 600; }
+.cls-note .icon { flex: none; color: var(--cls); }
+
+/* ---------- Grade board: one column per grade, its classes stacked inside ---------- */
+.cls-board { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+.cls-grade {
+    display: flex; flex-direction: column; min-width: 0; padding: 16px;
+    border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-card);
+}
+.cls-grade__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.cls-grade__heading { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cls-grade__title { display: flex; align-items: center; gap: 9px; font-size: 1.15rem; font-weight: 800; letter-spacing: -0.01em; }
+.cls-grade__title::before { content: ""; flex: none; width: 4px; height: 18px; border-radius: 2px; background: var(--cls); }
+.cls-grade__title a { color: inherit; }
+.cls-grade__title a:hover { color: var(--cls); text-decoration: none; }
+.cls-grade__sub { padding-inline-start: 13px; color: var(--color-text-faint); font-size: 0.78rem; font-weight: 600; }
+.stage-block__actions { display: flex; flex: none; align-items: center; gap: 6px; }
+.cls-grade__open { width: 34px; height: 34px; }
+.cls-grade .btn--primary { background: var(--cls-soft); color: var(--cls); box-shadow: none; }
+.cls-grade .btn--primary:hover { background: var(--color-primary); color: var(--color-on-brand); }
+.cls-grade .btn:focus-visible, .cls-grade__open:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+
+.cls-grade__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 14px 0 0; }
+.cls-grade__stats > div { display: flex; flex-direction: column-reverse; gap: 2px; min-width: 0; padding: 8px 10px; border-radius: 10px; background: var(--color-surface-soft); }
+.cls-grade__stats dt { color: var(--color-text-faint); font-size: 0.7rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cls-grade__stats dd { margin: 0; color: var(--color-text-strong); font-size: 1.05rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.cls-grade__fill { display: flex; align-items: center; gap: 10px; margin: 12px 0 0; }
+.cls-grade__fill .cls-meter { flex: 1; }
+.cls-grade__pct { flex: none; color: var(--color-text-faint); font-size: 0.74rem; font-weight: 600; white-space: nowrap; }
+.cls-grade__pct .num { color: var(--color-text); font-weight: 800; }
+
+/* A grade that has the board's full width (one grade on the page, or every grade below 1200px): title, totals, meter and
+   actions in one row above its classes, so the totals do not stretch across the page. */
+.cls-board { container: board / inline-size; }
+@container board (min-width: 760px) {
+    .cls-board--single .cls-grade {
+        display: grid; grid-template-columns: minmax(150px, max-content) max-content minmax(160px, 1fr) max-content;
+        grid-template-areas: "heading stats fill actions" "list list list list"; align-items: center; column-gap: 24px;
+    }
+    .cls-board--single .cls-grade__head { display: contents; }
+    .cls-board--single .cls-grade__heading { grid-area: heading; }
+    .cls-board--single .stage-block__actions { grid-area: actions; }
+    .cls-board--single .cls-grade__stats { grid-area: stats; margin: 0; grid-template-columns: repeat(3, minmax(92px, max-content)); }
+    .cls-board--single .cls-grade__fill { grid-area: fill; margin: 0; }
+    .cls-board--single .cls-grade .class-grid, .cls-board--single .cls-grade .cls-empty { grid-area: list; }
+}
+@media (max-width: 1200px) {
+    @container board (min-width: 760px) {
+        .cls-grade {
+            display: grid; grid-template-columns: minmax(150px, max-content) max-content minmax(160px, 1fr) max-content;
+            grid-template-areas: "heading stats fill actions" "list list list list"; align-items: center; column-gap: 24px;
+        }
+        .cls-grade__head { display: contents; }
+        .cls-grade__heading { grid-area: heading; }
+        .stage-block__actions { grid-area: actions; }
+        .cls-grade__stats { grid-area: stats; margin: 0; grid-template-columns: repeat(3, minmax(92px, max-content)); }
+        .cls-grade__fill { grid-area: fill; margin: 0; }
+        .cls-grade .class-grid, .cls-grade .cls-empty { grid-area: list; }
+    }
+}
+
+/* Classes inside a grade (and on All classes): equal-width cards. */
+.class-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 12px; margin: 0; padding: 18px; list-style: none; }
+.cls-grade .class-grid { margin-top: 14px; padding: 14px 0 0; border-top: 1px solid var(--color-border-subtle); }
+
+.cls-empty {
+    display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 14px; padding: 22px 16px; text-align: center;
+    border: 1px dashed var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface-sunken);
+}
+.cls-empty__icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--cls-soft); color: var(--cls); }
+.cls-empty__icon .icon { width: 18px; height: 18px; }
+.cls-empty__title { color: var(--color-text-strong); font-size: 0.9rem; font-weight: 800; }
+.cls-empty__text { color: var(--color-text-muted); font-size: 0.8rem; margin-bottom: 6px; }
+
+/* ---------- Class card ---------- */
+.class-card {
+    position: relative; display: flex; flex-direction: column; gap: 0; min-width: 0; padding: 14px 14px 10px;
+    border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-surface-raised); box-shadow: none;
+    transition: border-color 0.2s, box-shadow 0.2s var(--ease), transform 0.2s var(--ease);
+}
+.class-card:hover { transform: none; border-color: var(--color-border-strong); box-shadow: var(--shadow-hover); }
+.class-card__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.class-card__name { min-width: 0; border-radius: 6px; }
+.class-card__name:hover { text-decoration: none; }
+.class-card__name:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.class-card__code {
+    display: block; min-width: 0; padding: 0; height: auto; background: none; border-radius: 0;
+    color: var(--color-text-strong); font-size: 1.05rem; font-weight: 800; letter-spacing: 0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.class-card__name:hover .class-card__code { color: var(--cls); }
+.class-card__badges { display: inline-flex; flex: none; align-items: center; gap: 4px; }
+.class-card__badges .badge { padding-block: 2px; font-size: 0.7rem; }
+
+.class-card__body { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 12px; }
+.class-card__count { display: flex; align-items: baseline; gap: 2px; margin: 0; font-size: 1rem; line-height: 1; }
+.class-card__count strong { color: var(--color-text-strong); font-size: 1.65rem; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.class-card__cap { color: var(--color-text-faint); font-size: 0.95rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.class-card__pct { margin: 0; color: var(--color-text-muted); font-size: 0.8rem; font-weight: 800; }
+.class-card__meter { margin-top: 9px; }
+.class-card__label { margin-top: 7px; color: var(--color-text-faint); font-size: 0.74rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.class-card.is-full .class-card__seats, .class-card.is-full .class-card__pct { color: var(--color-error-ink); font-weight: 700; }
+
+.class-card__foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 12px; padding-top: 8px;
+    border-top: 1px solid var(--color-border-subtle);
+}
+.class-card__link {
+    display: inline-flex; align-items: center; gap: 6px; min-width: 0; padding: 6px 8px; margin-inline-start: -8px; border-radius: 8px;
+    color: var(--color-text-muted); font-size: 0.8rem; font-weight: 700; white-space: nowrap;
+}
+.class-card__link .icon { flex: none; color: var(--cls); }
+.class-card__link:hover { background: var(--tint-hover); color: var(--color-text-strong); text-decoration: none; }
+.class-card__link:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 1px; }
+.class-card .row-actions { align-items: center; flex: none; }
+.class-card .icon-btn { width: 32px; height: 32px; border-radius: 8px; }
+.class-card .icon-btn .icon { width: 16px; height: 16px; }
+
+/* Inactive: muted figures, dashed outline; the actions stay fully usable. */
+.class-card.is-inactive { background: var(--color-surface); border-style: dashed; }
+.class-card.is-inactive .class-card__code { background: none; }
+.class-card.is-inactive .class-card__code, .class-card.is-inactive .class-card__count strong { color: var(--color-text-muted); }
+.class-card.is-inactive .cls-meter__fill { background: var(--color-text-faint); }
+
+/* Actions (cards and the All classes table): Activate in green, Delete set apart and red. */
+.row-actions { align-items: center; }
+.row-actions__sep { width: 1px; height: 18px; margin-inline: 3px; background: var(--color-border); }
+.icon-btn--activate { color: var(--color-success-ink); }
+.icon-btn--activate:hover { background: var(--color-success-soft); color: var(--color-success-ink); }
+.icon-btn--danger { color: color-mix(in srgb, var(--color-error-ink) 80%, var(--color-text-muted)); }
+.icon-btn:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 1px; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1239px) {
+    .cls-stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cls-card__text { min-height: 0; }
+}
+/* Below ~1200px three grade columns get too narrow for a class card: each grade takes the full width, its cards flow in a row. */
+@media (max-width: 1200px) {
+    .cls-board { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 860px) {
+    .cls-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+}
+@media (max-width: 720px) {
+    .cls-toolbar { flex-direction: column; align-items: stretch; }
+    .cls-toolbar__group { justify-content: space-between; }
+    .cls-toolbar__group--end { flex-direction: column; align-items: stretch; margin-inline-start: 0; gap: 6px; }
+    .cls-toolbar__sep { display: none; }
+    .cls-toolbar .class-downloads { gap: 6px; }
+    .cls-stages, .cls-stages--pair { grid-template-columns: minmax(0, 1fr); }
+    .cls-card__text { min-height: 0; }
+    .cls-tabs { display: flex; width: 100%; }
+}
+@media (max-width: 480px) {
+    .cls-kpi { padding: 12px; }
+    .cls-kpi__value { font-size: 1.35rem; }
+    .cls-grade { padding: 14px; }
+    .cls-grade__head { flex-wrap: wrap; }
+    .class-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .cls-meter__fill, .cls-card__go, .class-card { transition: none; }
+    .cls-stages .hub-card:hover, .cls-stages .hub-card:hover .cls-card__go { transform: none; }
+}

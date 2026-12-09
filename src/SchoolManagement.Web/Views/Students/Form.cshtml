@@ -143,7 +143,7 @@
             @* Student profile details: all optional, so a student whose information is not known yet is still saved as is. *@
             <fieldset class="student-details">
                 <legend class="student-details__legend">@Ui.Icon("user", "icon--sm")Profile details <span class="muted">— optional</span></legend>
-                <div class="form-grid">
+                <div class="form-grid form-grid--2">
                     <div class="field">
                         <label class="label" asp-for="BirthDate">Birth date</label>
                         <input class="input picker" type="date" id="BirthDate" name="BirthDate" value="@(Model.BirthDate is { } bd ? SchoolWeek.Iso(bd) : "")"

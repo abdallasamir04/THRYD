@@ -22,10 +22,24 @@
     </div>
 </div>
 
-<nav class="segmented sa-tabs" aria-label="School Attendance">
-    <a href="/arrivals" aria-current="true">@Ui.Icon("check-circle", "icon--sm")Daily Attendance</a>
-    <a href="/arrivals/history">@Ui.Icon("chart", "icon--sm")Attendance History &amp; Reports</a>
-</nav>
+<div class="sa-controls">
+    <nav class="segmented sa-tabs" aria-label="School Attendance">
+        <a href="/arrivals" aria-current="true">@Ui.Icon("check-circle", "icon--sm")Daily Attendance</a>
+        <a href="/arrivals/history">@Ui.Icon("chart", "icon--sm")Attendance History &amp; Reports</a>
+    </nav>
+    <form class="sa-class" method="get" action="/arrivals" data-list-filter="#sa-daily" aria-label="Class">
+        @if (!isToday) { <input type="hidden" name="date" value="@date" /> }
+        <label class="sa-class__label" for="sa-class">@Ui.Icon("door", "icon--sm")Class</label>
+        <select class="select" id="sa-class" name="classId" data-searchable>
+            <option value="">Choose a class…</option>
+            <option value="all" selected="@Model.AllClasses">All classes</option>
+            @foreach (var cls in Model.Classes)
+            {
+                <option value="@cls.Id" selected="@(Model.ClassId == cls.Id)" data-note="@(cls.IsActive ? $"{cls.StudentCount} students" : "Inactive")">@cls.Name</option>
+            }
+        </select>
+    </form>
+</div>
 
 <section class="sa-today" aria-label="Day">
     <div class="sa-today__date">
@@ -55,18 +69,6 @@
     </div>
 </section>
 
-<form class="sa-class" method="get" action="/arrivals" data-list-filter="#sa-daily" aria-label="Class">
-    @if (!isToday) { <input type="hidden" name="date" value="@date" /> }
-    <label class="sa-class__label" for="sa-class">@Ui.Icon("door", "icon--sm")Class</label>
-    <select class="select" id="sa-class" name="classId" data-searchable>
-        <option value="">Choose a class…</option>
-        <option value="all" selected="@Model.AllClasses">All classes</option>
-        @foreach (var cls in Model.Classes)
-        {
-            <option value="@cls.Id" selected="@(Model.ClassId == cls.Id)" data-note="@(cls.IsActive ? $"{cls.StudentCount} students" : "Inactive")">@cls.Name</option>
-        }
-    </select>
-</form>
 
 <div id="sa-daily" data-ajax-list aria-live="polite">
     <partial name="_Daily" model="Model" />

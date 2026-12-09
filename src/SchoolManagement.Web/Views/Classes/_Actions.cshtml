@@ -1,4 +1,5 @@
 @model ClassRow
+@* Edit, Activate / Deactivate and (set apart, in red) Delete: the class card and the All classes table. *@
 <div class="row-actions">
     <a class="icon-btn icon-btn--primary" href="/classes/edit/@Model.Id" data-modal title="Edit" aria-label="Edit @Model.Name">@Ui.Icon("pencil")</a>
     <form asp-controller="Classes" asp-action="ToggleActive" asp-route-id="@Model.Id" method="post" data-ajax-form
@@ -8,7 +9,8 @@
           data-confirm-title="@(Model.IsActive ? "Deactivate this class?" : "Activate this class?")"
           data-confirm-button="@(Model.IsActive ? "Deactivate" : "Activate")" data-confirm-tone="warning">
         <input type="hidden" name="active" value="@(Model.IsActive ? "false" : "true")" />
-        <button class="icon-btn icon-btn--primary" type="submit" title="@(Model.IsActive ? "Deactivate" : "Activate")" aria-label="@(Model.IsActive ? "Deactivate" : "Activate") @Model.Name">@Ui.Icon("power")</button>
+        <button class="icon-btn icon-btn--primary @(Model.IsActive ? "icon-btn--deactivate" : "icon-btn--activate")" type="submit" title="@(Model.IsActive ? "Deactivate" : "Activate")" aria-label="@(Model.IsActive ? "Deactivate" : "Activate") @Model.Name">@Ui.Icon("power")</button>
     </form>
+    <span class="row-actions__sep" aria-hidden="true"></span>
     <a class="icon-btn icon-btn--danger" href="/classes/delete/@Model.Id" data-modal title="Delete" aria-label="Delete @Model.Name">@Ui.Icon("trash")</a>
 </div>

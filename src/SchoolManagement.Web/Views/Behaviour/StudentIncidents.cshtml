@@ -15,22 +15,23 @@
     var open = Model.Incidents.Count(i => !i.IsClosed);
 }
 
+<div class="stu">
 <partial name="~/Views/Students/_StudentHeader.cshtml" model="Model" />
 
 <partial name="_Confidential" model="true" />
 
-<section class="sp-incidents" aria-labelledby="inc-title">
-    <div class="sp-block-head sp-block-head--row">
+<section class="stu-section" aria-labelledby="inc-title">
+    <div class="stu-section__head stu-section__head--row">
         <div>
-            <h2 class="sp-block__title" id="inc-title">Incident history</h2>
-            <p class="sp-block__sub">@Ui.Plural(Model.Incidents.Count, "incident report", "incident reports") naming this student@(Model.Incidents.Count > 0 ? $" · {open} open" : "").</p>
+            <h2 class="stu-section__title" id="inc-title">Incident history</h2>
+            <p class="stu-section__sub">@Ui.Plural(Model.Incidents.Count, "incident report", "incident reports") naming this student@(Model.Incidents.Count > 0 ? $" · {open} open" : "").</p>
         </div>
         <a class="btn btn--ghost btn--sm" href="/students/behaviour/incidents">@Ui.Icon("list", "icon--sm")All incident reports</a>
     </div>
 
     @if (Model.Incidents.Count == 0)
     {
-        <div class="card">
+        <div class="card stu-card">
             <div class="empty">
                 <span class="empty__icon">@Ui.Icon("check-circle")</span>
                 <p class="empty__title">No incident reports</p>
@@ -40,23 +41,23 @@
     }
     else
     {
-        <ol class="sp-incident-list">
+        <ol class="stu-incidents">
             @foreach (var i in Model.Incidents)
             {
                 Model.Details.TryGetValue(i.Id, out var d);
                 var me = d?.Students.Where(s => s.StudentId == st.Id).ToList() ?? [];
                 <li>
-                    <article class="card sp-incident" aria-labelledby="inc-@i.Id">
-                        <header class="sp-incident__head">
-                            <div class="sp-incident__date"><span class="sp-incident__day num">@i.Date.ToString("dd", inv)</span><span>@i.Date.ToString("MMM yyyy", inv)</span></div>
-                            <div class="sp-incident__title">
+                    <article class="card stu-card stu-incident" aria-labelledby="inc-@i.Id">
+                        <header class="stu-incident__head">
+                            <div class="stu-incident__date"><span class="stu-incident__day num">@i.Date.ToString("dd", inv)</span><span>@i.Date.ToString("MMM yyyy", inv)</span></div>
+                            <div class="stu-incident__title">
                                 <h3 id="inc-@i.Id"><a href="/students/behaviour/incidents/@i.Id" dir="auto">@i.Category</a></h3>
-                                <p class="sp-incident__meta">
+                                <p class="stu-incident__meta">
                                     <span class="num">@i.Reference</span>
                                     @if (!string.IsNullOrEmpty(i.Department)) { <span dir="auto">@i.Department</span> }
                                 </p>
                             </div>
-                            <div class="sp-incident__badges">
+                            <div class="stu-incident__badges">
                                 <span class="badge @IncidentLabels.SeverityBadge(i.Severity)" title="@IncidentLabels.Severity(i.Severity)">@IncidentLabels.SeverityShort(i.Severity)</span>
                                 <span class="badge @IncidentLabels.StatusBadge(i.Status)">@IncidentLabels.Status(i.Status)</span>
                                 @if (i.IsDraft) { <span class="badge badge--neutral">Draft</span> }
@@ -64,9 +65,9 @@
                             </div>
                         </header>
 
-                        <div class="sp-incident__body">
-                            <dl class="sp-rows sp-rows--compact">
-                                <div class="sp-row">
+                        <div class="stu-incident__body">
+                            <dl class="stu-rows stu-rows--wide">
+                                <div class="stu-row">
                                     <dt>Student's role</dt>
                                     <dd>
                                         @if (me.Count == 0) { @StudentFacts.NotRecorded }
@@ -74,19 +75,19 @@
                                         {
                                             @foreach (var m in me)
                                             {
-                                                <span class="sp-incident__role">@m.RoleLabel</span>
+                                                <span class="stu-incident__role">@m.RoleLabel</span>
                                                 @if (!string.IsNullOrWhiteSpace(m.Involvement)) { <span class="sp-row__note" dir="auto">@m.Involvement</span> }
                                             }
                                         }
                                     </dd>
                                 </div>
-                                <div class="sp-row">
+                                <div class="stu-row">
                                     <dt>Description</dt>
                                     <dd>
                                         @if (d is null || d.Timeline.Count == 0) { @StudentFacts.NotRecorded }
                                         else
                                         {
-                                            <ul class="sp-incident__timeline">
+                                            <ul class="stu-incident__timeline">
                                                 @foreach (var t in d.Timeline)
                                                 {
                                                     <li><span class="sp-row__note">@t.Period@(string.IsNullOrWhiteSpace(t.Location) ? "" : " · " + t.Location)</span><span dir="auto">@t.Account</span></li>
@@ -95,17 +96,17 @@
                                         }
                                     </dd>
                                 </div>
-                                <div class="sp-row">
+                                <div class="stu-row">
                                     <dt>Actions taken</dt>
                                     <dd>
                                         @if (d is null || d.Actions.Count == 0) { @StudentFacts.NotRecorded }
                                         else
                                         {
-                                            <ul class="sp-incident__actions">
+                                            <ul class="stu-incident__actions">
                                                 @foreach (var act in d.Actions)
                                                 {
                                                     <li>
-                                                        <span class="sp-incident__action-head"><strong dir="auto">@act.ActionItem</strong><span class="badge @IncidentLabels.ActionBadge(act.Status)">@IncidentLabels.ActionStatus(act.Status)</span></span>
+                                                        <span class="stu-incident__action-head"><strong dir="auto">@act.ActionItem</strong><span class="badge @IncidentLabels.ActionBadge(act.Status)">@IncidentLabels.ActionStatus(act.Status)</span></span>
                                                         @if (!string.IsNullOrWhiteSpace(act.Finding)) { <span class="sp-row__note" dir="auto">Finding: @act.Finding</span> }
                                                         @if (!string.IsNullOrWhiteSpace(act.Details)) { <span class="sp-row__note" dir="auto">@act.Details</span> }
                                                     </li>
@@ -114,7 +115,7 @@
                                         }
                                     </dd>
                                 </div>
-                                <div class="sp-row">
+                                <div class="stu-row">
                                     <dt>Related staff</dt>
                                     <dd>
                                         @if (d is null || (d.PreparedByDisplay is null && d.ReviewedByName is null)) { @StudentFacts.NotRecorded }
@@ -125,7 +126,7 @@
                                         }
                                     </dd>
                                 </div>
-                                <div class="sp-row">
+                                <div class="stu-row">
                                     <dt>Supporting notes</dt>
                                     <dd>
                                         @if (d is not null && d.Approval != IncidentApproval.Pending) { <span>@IncidentLabels.Approval(d.Approval)</span> }
@@ -136,9 +137,9 @@
                             </dl>
                         </div>
 
-                        <footer class="sp-incident__foot">
+                        <footer class="stu-incident__foot">
                             <span class="sp-row__note">Last updated @Ui.DateTime(i.UpdatedAt)</span>
-                            <span class="sp-incident__links">
+                            <span class="stu-incident__links">
                                 <a class="btn btn--ghost btn--sm" href="/students/behaviour/incidents/@i.Id">@Ui.Icon("eye", "icon--sm")Open report</a>
                                 <a class="btn btn--ghost btn--sm" href="/students/behaviour/incidents/@i.Id/pdf" download>@Ui.Icon("file-pdf", "icon--sm")PDF</a>
                             </span>
@@ -149,3 +150,4 @@
         </ol>
     }
 </section>
+</div>

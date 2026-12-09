@@ -1,0 +1,325 @@
+/*
+ * THRYD design system — shared page patterns (2026-12-09).
+ *
+ * Loaded by _Layout AFTER every module stylesheet (after the "Head" section), so the shared patterns below look the same
+ * in every module: landing / subcategory navigation cards, page headers, section labels, tab bars, statistic tiles, card
+ * panels, day bars, class pickers, tables and notices. Module sheets keep their own specific layouts; where a module needs a
+ * different look it uses a more specific selector (e.g. .cls-stages .hub-card in classes.css is not inside .hub and is
+ * left alone).
+ *
+ * Direction (design references E:\noo\ref and E:\noo\ptofile Ref): dark navy surfaces with hairline borders and quiet
+ * shadows; colour only in small accents (icon chips, status dots, values); label above a large figure in statistic tiles;
+ * card heads = icon chip + title + one quiet link; round "open" affordance on navigation cards; pill tab bars with the
+ * active pill tinted; filters and date controls gathered into one bar. No gradients, no decorative shapes.
+ * Every rule only restyles: no markup, data or behaviour depends on this file.
+ */
+
+/* ======================================================================== tokens */
+:root {
+    --ds-gap: 16px;
+    --ds-radius: 16px;
+    --ds-radius-sm: 12px;
+    --ds-pad: 20px;
+    --ds-surface: var(--color-surface);
+    --ds-surface-2: var(--color-surface-raised);
+    --ds-line: var(--color-border);
+    --ds-line-soft: var(--color-border-subtle);
+    --ds-shadow: 0 1px 2px rgb(var(--shadow-rgb) / 0.04), 0 2px 8px rgb(var(--shadow-rgb) / 0.035);
+    --ds-shadow-hover: 0 2px 6px rgb(var(--shadow-rgb) / 0.06), 0 12px 28px rgb(var(--shadow-rgb) / 0.08);
+}
+:root[data-theme="dark"] {
+    --ds-shadow: 0 1px 2px rgb(0 0 0 / 0.22), 0 4px 14px rgb(0 0 0 / 0.14);
+    --ds-shadow-hover: 0 4px 12px rgb(0 0 0 / 0.3), 0 16px 34px rgb(0 0 0 / 0.22);
+}
+
+/* ======================================================================== page header */
+.workspace { gap: 22px; }
+.page-head { align-items: flex-end; gap: 14px 24px; }
+.page-head__text { gap: 4px; max-width: 820px; }
+.page-head .crumbs { margin-bottom: 4px; font-size: 0.78rem; }
+.page-title { font-size: clamp(1.5rem, 1.25rem + 0.7vw, 1.9rem); line-height: 1.15; letter-spacing: -0.025em; color: var(--color-text-strong); }
+.page-sub { max-width: 72ch; margin-top: 2px; font-size: 0.9rem; line-height: 1.55; }
+.page-head__actions { gap: 8px; }
+
+/* Section label above a group of cards ("Sections", "Quick links", "KG Stages 5"). */
+.ds-label {
+    display: flex; align-items: center; gap: 8px; margin: 0 0 12px;
+    color: var(--color-text-muted); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+}
+.ds-label__count { padding: 1px 8px; border-radius: 99px; background: var(--color-surface-soft); color: var(--color-text-muted); font-size: 0.7rem; letter-spacing: 0; }
+.ds-section { display: flex; flex-direction: column; min-width: 0; }
+
+/* ======================================================================== navigation cards (landing + subcategory pages)
+   One card = icon chip and a round "open" button on top, the title, a short description, and a footer line with the
+   card's live figures or contents. The whole card is one link. Equal heights per row. */
+.hub { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--ds-gap); align-items: stretch; }
+.hub--large { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ds-gap); }
+.hub--large.hub--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+.hub > .hub-card {
+    position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto 1fr;
+    grid-template-areas: "icon . go" "body body body"; align-items: start; gap: 16px 12px;
+    min-height: 0; padding: 20px 20px 18px; border: 1px solid var(--ds-line); border-radius: var(--ds-radius);
+    background: var(--ds-surface); box-shadow: var(--ds-shadow); color: inherit; text-decoration: none;
+    transition: border-color 0.18s var(--ease), box-shadow 0.18s var(--ease), transform 0.18s var(--ease);
+}
+.hub > .hub-card::before { display: none; }
+.hub > .hub-card:hover {
+    transform: translateY(-2px); box-shadow: var(--ds-shadow-hover); text-decoration: none;
+    border-color: color-mix(in srgb, var(--hub) 42%, var(--ds-line));
+}
+.hub > .hub-card:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.hub > .hub-card .hub-card__icon {
+    grid-area: icon; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px;
+    background: var(--hub-soft); color: var(--hub);
+}
+.hub > .hub-card .hub-card__icon .icon { width: 22px; height: 22px; }
+.hub > .hub-card .hub-card__body { grid-area: body; display: flex; flex-direction: column; gap: 6px; min-width: 0; height: 100%; }
+.hub > .hub-card .hub-card__title { color: var(--color-text-strong); font-size: 1.04rem; font-weight: 800; line-height: 1.3; letter-spacing: -0.01em; }
+.hub > .hub-card .hub-card__text { color: var(--color-text-muted); font-size: 0.86rem; line-height: 1.55; }
+.hub > .hub-card .hub-card__meta {
+    display: flex; align-items: center; gap: 8px; align-self: stretch; margin-top: auto; padding: 12px 0 0;
+    border-top: 1px solid var(--ds-line-soft); border-radius: 0; background: none;
+    color: var(--color-text); font-size: 0.78rem; font-weight: 700; line-height: 1.4;
+}
+.hub > .hub-card .hub-card__text + .hub-card__meta { margin-top: auto; }
+.hub > .hub-card .hub-card__body > .hub-card__text:last-child { margin-bottom: 0; }
+.hub > .hub-card .hub-card__meta::before { content: ""; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--hub); }
+/* A card without a footer line still ends at the same place. */
+.hub > .hub-card .hub-card__body:not(:has(.hub-card__meta))::after { content: ""; margin-top: auto; }
+.hub > .hub-card .hub-card__go {
+    grid-area: go; position: static; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+    border: 1px solid var(--ds-line); color: var(--color-text-muted); background: transparent;
+    transition: background-color 0.18s var(--ease), color 0.18s var(--ease), border-color 0.18s var(--ease), transform 0.18s var(--ease);
+}
+.hub > .hub-card .hub-card__go .icon { width: 16px; height: 16px; transform: rotate(-45deg); transition: transform 0.18s var(--ease); }
+[dir="rtl"] .hub > .hub-card .hub-card__go .icon { transform: scaleX(-1) rotate(-45deg); }
+.hub > .hub-card:hover .hub-card__go, .hub > .hub-card:focus-visible .hub-card__go { transform: none; border-color: transparent; background: var(--hub-soft); color: var(--hub); }
+.hub > .hub-card:hover .hub-card__go .icon { transform: rotate(0deg); }
+[dir="rtl"] .hub > .hub-card:hover .hub-card__go .icon { transform: scaleX(-1); }
+/* Large landing cards: a little more room, still compact. */
+.hub--large > .hub-card { padding: 24px 24px 20px; gap: 18px 12px; }
+.hub--large > .hub-card .hub-card__icon { width: 50px; height: 50px; border-radius: 15px; }
+.hub--large > .hub-card .hub-card__icon .icon { width: 24px; height: 24px; }
+.hub--large > .hub-card .hub-card__title { font-size: 1.18rem; }
+.hub--large > .hub-card .hub-card__text { font-size: 0.9rem; }
+.hub > .hub-card.is-inactive { opacity: 0.7; }
+/* "Add" card (Activities): dashed, neutral. */
+.hub > .hub-card--add { --hub: var(--color-primary-ink); --hub-soft: var(--tint-primary); border-style: dashed; box-shadow: none; background: transparent; }
+
+/* Quick links under the navigation cards (hub-extra): compact link tiles; "Label — description" shows as two lines. */
+.hub-extra { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.hub-extra > .chip {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px;
+    min-height: 58px; padding: 10px 14px; border: 1px solid var(--ds-line); border-radius: var(--ds-radius-sm);
+    background: var(--ds-surface); color: var(--color-text-strong); font-size: 0.86rem; font-weight: 700; text-decoration: none; white-space: normal;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+.hub-extra > .chip:hover { border-color: var(--color-border-strong); background: var(--ds-surface-2); text-decoration: none; }
+.hub-extra > .chip > .icon:first-child {
+    box-sizing: content-box; width: 16px; height: 16px; padding: 8px; border-radius: 10px;
+    background: var(--tint-primary); color: var(--color-primary-ink);
+}
+.hub-extra__text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.hub-extra__text small { color: var(--color-text-muted); font-size: 0.76rem; font-weight: 600; line-height: 1.35; }
+.hub-extra__go { width: 16px; height: 16px; color: var(--color-text-faint); }
+
+/* HR landing (hr.css .hr-card): the same navigation card. */
+.hr-cards { gap: var(--ds-gap); }
+.hr-card {
+    padding: 20px; border: 1px solid var(--ds-line); border-radius: var(--ds-radius); background: var(--ds-surface); box-shadow: var(--ds-shadow);
+    transition: border-color 0.18s var(--ease), box-shadow 0.18s var(--ease), transform 0.18s var(--ease);
+}
+.hr-card:hover { transform: translateY(-2px); box-shadow: var(--ds-shadow-hover); border-color: var(--color-border-strong); text-decoration: none; }
+.hr-card__icon { width: 44px; height: 44px; border-radius: 13px; }
+.hr-card__title { font-size: 1.02rem; letter-spacing: -0.01em; }
+.hr-card__text { font-size: 0.85rem; line-height: 1.55; }
+.hr-card__go {
+    display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--ds-line);
+    transition: background-color 0.18s, color 0.18s, border-color 0.18s;
+}
+.hr-card__go .icon { transform: rotate(-45deg); transition: transform 0.18s var(--ease); }
+.hr-card:hover .hr-card__go { border-color: transparent; background: var(--tint-primary); color: var(--color-primary-ink); }
+.hr-card:hover .hr-card__go .icon { transform: none; }
+
+/* ======================================================================== tab bars (.segmented: section switches) */
+.segmented {
+    padding: 4px; gap: 4px; border-radius: 13px; border: 1px solid var(--ds-line); background: var(--ds-surface);
+    box-shadow: var(--ds-shadow); max-width: 100%;
+}
+.segmented a, .segmented button { padding: 7px 14px; border-radius: 9px; font-size: 0.82rem; }
+/* Wide screens: one line of tabs (scrolls if a module has many); phones keep each module's own wrapping layout. */
+@media (min-width: 721px) {
+    .segmented { overflow-x: auto; scrollbar-width: thin; }
+    .segmented a, .segmented button { white-space: nowrap; }
+}
+.segmented a:hover, .segmented button:hover { background: var(--color-surface-soft); }
+.segmented [aria-current="true"], .segmented [aria-current="page"], .segmented [aria-pressed="true"] {
+    background: var(--tint-primary); color: var(--color-primary-ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 38%, transparent);
+}
+.segmented [aria-current="true"] .icon, .segmented [aria-current="page"] .icon { color: var(--color-primary-ink); }
+
+/* ======================================================================== card panels */
+.card { border-color: var(--ds-line); box-shadow: var(--ds-shadow); }
+.card__head { padding: 16px 20px; gap: 10px 16px; }
+.card__title { font-size: 0.98rem; letter-spacing: -0.005em; color: var(--color-text-strong); }
+/* The leading icon of a card title becomes a small chip (same as the student profile's card heads). */
+.card__title > .icon:first-child {
+    box-sizing: content-box; width: 16px; height: 16px; padding: 7px; flex: none; border-radius: 10px;
+    background: var(--tint-primary); color: var(--color-primary-ink);
+}
+.card__sub { max-width: 90ch; font-size: 0.8rem; line-height: 1.5; }
+.card__title + .card__sub, h2.card__title ~ .card__sub, h3.card__title ~ .card__sub { margin-top: 4px; }
+.card__title:has(> .icon:first-child) ~ .card__sub { padding-inline-start: 40px; }
+.card__body { padding: 18px 20px; }
+.card__foot { padding: 12px 20px; }
+
+/* ======================================================================== statistic tiles
+   summary-tile (shared), sa-tile (School / Staff Attendance), ops-tile (dashboard operations): label above the figure,
+   one size and padding, a short status bar on the leading edge for toned tiles. The markup keeps value-then-label. */
+.summary-tiles { gap: 12px; }
+.summary-tile, .sa-tile {
+    position: relative; overflow: hidden; gap: 6px; padding: 14px 16px 14px 18px; border-radius: 14px;
+    border: 1px solid var(--ds-line); background: var(--ds-surface-2); box-shadow: none;
+}
+.summary-tile__label, .sa-tile__label { order: -1; color: var(--color-text-muted); font-size: 0.76rem; font-weight: 700; line-height: 1.35; }
+.summary-tile__value, .sa-tile__value { font-size: 1.55rem; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; color: var(--color-text-strong); }
+.summary-tile::before, .sa-tile::before {
+    content: ""; position: absolute; inset-block: 14px; inset-inline-start: 0; width: 3px; border-radius: 0 3px 3px 0;
+    background: transparent;
+}
+.summary-tile--ok::before, .sa-tile--present::before { background: var(--color-success); }
+.summary-tile--dup::before, .sa-tile--late::before { background: var(--color-warning); }
+.summary-tile--bad::before, .sa-tile--absent::before { background: var(--color-error); }
+.sa-tile--pct::before { background: var(--color-primary); }
+.sa-tile--none::before { background: var(--color-border-strong); }
+a.summary-tile { transition: border-color 0.15s, transform 0.15s, background-color 0.15s; }
+a.summary-tile:hover { border-color: var(--color-border-strong); transform: translateY(-1px); text-decoration: none; }
+.att-tiles { padding: 16px 20px 20px; }
+
+.ops-tile { gap: 6px; padding: 14px 16px; border-radius: 14px; border-color: var(--ds-line); background: var(--ds-surface-2); }
+.ops-tile__label { order: -1; font-size: 0.76rem; }
+.ops-tile__value { font-size: 1.5rem; letter-spacing: -0.02em; }
+
+/* KPI cards (dashboard, PTC): quieter top bar, label beside the icon chip, figure below. */
+.kpi { padding: 18px 18px 16px; gap: 10px 12px; border-color: var(--ds-line); box-shadow: var(--ds-shadow); }
+.kpi::after { height: 2px; opacity: 0.7; }
+.kpi__icon { width: 38px; height: 38px; border-radius: 11px; }
+.kpi__value { font-size: 1.75rem; }
+
+/* A KPI row sized by its number of cards (no lone card on a second row): 3, 5 and 6 cards fill one row on wide screens.
+   Narrower screens keep the module's own responsive columns. */
+@media (min-width: 1200px) {
+    .kpis:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .kpis:has(> :nth-child(5):last-child) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .kpis:has(> :nth-child(6):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
+    .kpis:has(> :nth-child(6):last-child) .kpi { padding: 16px 14px 14px; }
+    .ptc-grid:has(> :nth-child(6):last-child), .ptc-grid:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 721px) and (max-width: 1199px) {
+    .kpis:has(> :nth-child(6):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* PTC readiness indicators: the status as a short bar on the leading edge, not a full coloured border. */
+.ptc-indicator { position: relative; border-color: var(--ds-line); padding: 16px 16px 16px 18px; }
+.ptc-indicator::before { content: ""; position: absolute; inset-block: 16px; inset-inline-start: 0; width: 3px; border-radius: 0 3px 3px 0; background: var(--color-success); }
+.ptc-indicator.is-blocked { border-color: color-mix(in srgb, var(--color-error) 45%, var(--ds-line)); }
+.ptc-indicator.is-blocked::before { background: var(--color-error); }
+.ptc-indicator.is-incomplete { border-color: color-mix(in srgb, var(--color-warning) 45%, var(--ds-line)); }
+.ptc-indicator.is-incomplete::before { background: var(--color-warning); }
+.kpis > li > .kpi { height: 100%; }
+.ptc-section-title { margin: 6px 0 -8px; display: flex; align-items: baseline; gap: 6px; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-muted); }
+.ptc-section-title .ptc-muted { text-transform: none; letter-spacing: 0; font-weight: 600; }
+
+/* ======================================================================== day bars
+   School / Staff Attendance (.sa-today), Belongings (.bl-day), the shared day navigation (_DayNav: .arrival-daynav,
+   .ses-daynav): one surface, the date on the left, the controls on the right, on one row while it fits. */
+.sa-today, .bl-day {
+    border: 1px solid var(--ds-line); border-radius: var(--ds-radius); background: var(--ds-surface); box-shadow: var(--ds-shadow);
+}
+.sa-today { flex-wrap: nowrap; gap: 12px 20px; padding: 14px 18px; }
+.sa-today__icon { width: 42px; height: 42px; border-radius: 12px; background: var(--tint-primary); color: var(--color-primary-ink); }
+.sa-today__eyebrow, .bl-day__eyebrow { color: var(--color-primary-ink); font-size: 0.7rem; letter-spacing: 0.08em; }
+.sa-today__day { font-size: 1.05rem; white-space: nowrap; }
+.sa-today__clock { padding: 7px 12px; border: 1px solid var(--ds-line-soft); font-size: 1rem; white-space: nowrap; }
+.sa-rule { flex: 1 1 220px; min-width: 0; line-height: 1.45; }
+.sa-today__nav { flex: none; flex-wrap: nowrap; }
+.sa-today__nav .th-trigger, .sa-today__nav .input.picker { width: auto; min-width: 190px; }
+@media (max-width: 1180px) {
+    .sa-today { flex-wrap: wrap; }
+    .sa-rule { order: 3; flex-basis: 100%; }
+}
+@media (max-width: 560px) {
+    .sa-today__nav { width: 100%; flex-wrap: wrap; }
+    .sa-today__nav .th-trigger, .sa-today__nav .input.picker { flex: 1 1 auto; min-width: 0; }
+    .sa-today__day { white-space: normal; }
+}
+
+/* Session Attendance / Duties / Floor day bars (.ses-daynav): same surface; the date picker keeps its natural width at
+   the end of the bar instead of filling a second row. */
+.ses-daynav { padding: 12px 16px; border-color: var(--ds-line); border-radius: var(--ds-radius); background: var(--ds-surface); box-shadow: var(--ds-shadow); }
+.ses-daynav__eyebrow { color: var(--color-primary-ink); letter-spacing: 0.08em; }
+.ses-daynav__label strong { font-size: 1rem; white-space: nowrap; }
+.ses-daynav .th-trigger--date { width: auto; flex: 0 1 230px; min-width: 190px; margin-inline-start: auto; }
+@media (max-width: 560px) {
+    .ses-daynav .th-trigger--date { flex: 1 1 100%; margin-inline-start: 0; }
+    .ses-daynav__label strong { white-space: normal; }
+}
+
+/* Class cards (Session Attendance, Belongings daily checks): one surface, one radius, quiet hover. */
+.ses-stage { gap: 12px; }
+.ses-stage__title { font-size: 0.72rem; letter-spacing: 0.08em; }
+.ses-stage__title .count { padding: 1px 8px; border-radius: 99px; background: var(--color-surface-soft); color: var(--color-text-muted); font-size: 0.7rem; letter-spacing: 0; }
+.ses-cards { gap: 12px; }
+.ses-card { gap: 7px; padding: 14px 16px; border-radius: 14px; border-color: var(--ds-line); background: var(--ds-surface); box-shadow: var(--ds-shadow); }
+.ses-card:hover { border-color: color-mix(in srgb, var(--color-primary) 60%, var(--ds-line)); box-shadow: var(--ds-shadow-hover); }
+.ses-card__name { font-size: 1.05rem; font-weight: 800; letter-spacing: -0.01em; }
+.ses-card__progress { margin-top: auto; }
+
+/* Belongings day bar: the date on the left, the day's figures as small tiles on the right. */
+.bl-day { padding: 14px 18px; }
+.bl-day__stats li { border: 1px solid var(--ds-line-soft); border-radius: 12px; background: var(--ds-surface-2); }
+
+/* Shared previous / next day bar (_DayNav, _WeekNav). */
+.week-nav { gap: 10px 12px; padding: 10px 14px; border-color: var(--ds-line); border-radius: 14px; box-shadow: var(--ds-shadow); }
+.week-nav__label strong { font-size: 0.98rem; }
+
+/* Class picker cards (School Attendance "Choose a class to start"). */
+.sa-pick__grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.sa-pick__class { padding: 12px 14px; border-color: var(--ds-line); background: var(--ds-surface-2); }
+.sa-pick__class:hover { border-color: var(--color-primary); }
+.sa-pick__class--all { background: var(--tint-primary); border-color: color-mix(in srgb, var(--color-primary) 30%, transparent); }
+/* School Attendance: the section tabs and the class selector on one control row. */
+.sa-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
+.sa-controls .sa-tabs { align-self: auto; }
+.sa-controls .sa-class { flex: 0 1 440px; flex-wrap: nowrap; gap: 10px; }
+.sa-controls .sa-class > .select, .sa-controls .sa-class > .th-trigger, .sa-controls .sa-class .th-select { flex: 1 1 auto; min-width: 200px; }
+@media (max-width: 720px) { .sa-controls .sa-class { flex-basis: 100%; } }
+
+/* ======================================================================== tables */
+.table thead th { padding-block: 10px; background: var(--color-surface-soft); font-size: 0.68rem; letter-spacing: 0.07em; }
+:root[data-theme="dark"] .table thead th { background: rgb(255 255 255 / 0.025); }
+.table tbody td { padding-block: 11px; }
+
+/* ======================================================================== notices */
+.notice { border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: 14px; padding: 12px 16px; line-height: 1.5; }
+
+/* ======================================================================== responsive */
+@media (max-width: 1100px) {
+    .hub--large.hub--three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+    .hub--large, .hub--large.hub--three { grid-template-columns: minmax(0, 1fr); }
+    .hub > .hub-card, .hub--large > .hub-card { padding: 18px 16px 16px; gap: 14px 12px; }
+    .hub--large > .hub-card .hub-card__title { font-size: 1.08rem; }
+    .hub-extra { grid-template-columns: minmax(0, 1fr); }
+    .card__head { padding: 14px 16px; }
+    .card__title:has(> .icon:first-child) ~ .card__sub { padding-inline-start: 0; }
+    .att-tiles { padding: 12px 16px 16px; }
+    .summary-tile, .sa-tile { padding: 12px 14px 12px 16px; }
+    .summary-tile__value, .sa-tile__value { font-size: 1.3rem; }
+    .sa-controls .sa-tabs { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .hub > .hub-card, .hub > .hub-card .hub-card__go, .hub > .hub-card .hub-card__go .icon, .hr-card, a.summary-tile { transition: none; }
+    .hub > .hub-card:hover, .hr-card:hover, a.summary-tile:hover { transform: none; }
+}

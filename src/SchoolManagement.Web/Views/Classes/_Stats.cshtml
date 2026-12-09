@@ -1,0 +1,39 @@
+@model ClassStats
+@*
+    Totals strip of the Classes pages (landing, Elementary, stage and grade pages): classes, students, places and free seats.
+    Places, the fill rate and free seats count active classes only (inactive classes take no new students). classes.css.
+*@
+<ul class="cls-kpis" aria-label="@(ViewData["StatsLabel"] ?? "Totals")">
+    <li class="cls-kpi">
+        <span class="cls-kpi__icon" aria-hidden="true">@Ui.Icon("door")</span>
+        <span class="cls-kpi__label">Classes</span>
+        <span class="cls-kpi__value num">@Ui.Count(Model.Classes)</span>
+        <span class="cls-kpi__meta">@Ui.Count(Model.Active) active@(Model.Inactive > 0 ? $" · {Ui.Count(Model.Inactive)} inactive" : "")</span>
+    </li>
+    <li class="cls-kpi">
+        <span class="cls-kpi__icon" aria-hidden="true">@Ui.Icon("graduation-cap")</span>
+        <span class="cls-kpi__label">Students</span>
+        <span class="cls-kpi__value num">@Ui.Count(Model.Students)</span>
+        <span class="cls-kpi__meta">@(Model.Classes == 0 ? "No classes yet" : Model.Active == 0 ? "No active classes" : $"≈ {Model.Enrolled / (double)Model.Active:0.#} per active class")</span>
+    </li>
+    <li class="cls-kpi">
+        <span class="cls-kpi__icon" aria-hidden="true">@Ui.Icon("users")</span>
+        <span class="cls-kpi__label">Places</span>
+        <span class="cls-kpi__value num">@Ui.Count(Model.Places)</span>
+        <span class="cls-kpi__meta">In active classes</span>
+    </li>
+    <li class="cls-kpi cls-kpi--meter">
+        <span class="cls-kpi__icon" aria-hidden="true">@Ui.Icon("check-circle")</span>
+        <span class="cls-kpi__label">Seats available</span>
+        <span class="cls-kpi__value num">@Ui.Count(Model.Free)</span>
+        <span class="cls-kpi__meta">
+            <span class="cls-meter@(Model.Percent >= 100 && Model.Places > 0 ? " is-full" : "")" aria-hidden="true"><span class="cls-meter__fill" style="width:@(Model.Meter)%"></span></span>
+            <span class="cls-kpi__note"><span class="num">@Model.Percent%</span> filled
+                @if (Model.Full > 0)
+                {
+                    <text>· </text><span class="cls-kpi__alert">@Ui.Plural(Model.Full, "full class", "full classes")</span>
+                }
+            </span>
+        </span>
+    </li>
+</ul>

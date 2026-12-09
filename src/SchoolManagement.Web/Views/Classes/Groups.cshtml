@@ -1,0 +1,51 @@
+@model ClassesHubViewModel
+@*
+    Classes → Elementary: the stage tabs, the stage's totals and one card per group (Lower Elementary, Upper Elementary)
+    with its grades; each card opens that group's classes. Styles: classes.css.
+*@
+@{
+    ViewData["Title"] = Model.Title;
+    ViewData["Nav"] = "Classes";
+}
+@section Head {
+    <link rel="stylesheet" href="~/css/classes.css" asp-append-version="true" />
+}
+
+<div class="cls-page cls-tone--@Model.Tone">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs">
+                @foreach (var (label, href) in Model.Crumbs)
+                {
+                    <li>@if (href is null) { <span aria-current="page">@label</span> } else { <a href="@href">@label</a> }</li>
+                }
+            </ol>
+            <h1 class="page-title">@Model.Title</h1>
+            <p class="page-sub">@Model.Subtitle</p>
+        </div>
+        <div class="page-head__actions">
+            <a class="btn btn--secondary" href="/classes">@Ui.Icon("arrow-left")Classes</a>
+        </div>
+    </div>
+
+    @if (Model.Tabs.Count > 0)
+    {
+        <partial name="_StageTabs" model="Model.Tabs" />
+    }
+
+    @{ ViewData["StatsLabel"] = $"{Model.Title} totals"; }
+    <partial name="_Stats" model="Model.Overview" />
+
+    <section class="cls-section" aria-labelledby="cls-groups-title">
+        <div class="cls-section__head">
+            <h2 class="cls-section__title" id="cls-groups-title">Groups</h2>
+            <span class="cls-section__meta">@Ui.Plural(Model.Cards.Count, "group", "groups") · open one to see its classes and add new ones</span>
+        </div>
+        <nav class="cls-stages cls-stages--pair" aria-label="@Model.Title groups">
+            @foreach (var c in Model.Cards)
+            {
+                <partial name="_StageCard" model="c" />
+            }
+        </nav>
+    </section>
+</div>

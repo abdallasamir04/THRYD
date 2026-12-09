@@ -1,0 +1,15 @@
+@model IReadOnlyList<ClassStageTab>
+@*
+    Stage navigation on the stage pages: the four stages (or, under Elementary, its two groups) as one row of tabs with
+    their class counts. ViewData["TabsLabel"] names the row; ViewData["TabsParent"] = true marks the current tab as the
+    section the page is in (aria-current="true") rather than the page itself.
+*@
+@{
+    var current = ViewData["TabsParent"] is true ? "true" : "page";
+}
+<nav class="cls-tabs@(ViewData["TabsSub"] is true ? " cls-tabs--sub" : "")" aria-label="@(ViewData["TabsLabel"] ?? "Stages")">
+    @foreach (var t in Model)
+    {
+        <a class="cls-tab" href="@t.Href" aria-current="@(t.Current ? current : null)"><span class="cls-tab__title">@t.Title</span><span class="cls-tab__count num">@t.Classes<span class="visually-hidden"> @(t.Classes == 1 ? "class" : "classes")</span></span></a>
+    }
+</nav>

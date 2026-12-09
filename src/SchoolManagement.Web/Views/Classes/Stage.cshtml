@@ -1,88 +1,129 @@
 @model ClassStagePageViewModel
 @*
-    Classes → stage (KG Stages: Pre-K, KG1, KG2 as sections) or stage → group (Lower Elementary, Middle
-    School…: one section per grade). Each section shows its classes as the same cards as All classes,
-    with Add class preselected for that group and grade. Saves reload the page.
+    Classes → stage (KG Stages: Pre-K, KG1, KG2) or stage → group (Lower Elementary, Middle School…: one section per grade).
+    Stage tabs and the page's totals on top, then a board with one column per grade: its totals, Add class (preselected
+    for that group and grade) and its class cards stacked inside it. Saves reload the page. Styles: classes.css.
 *@
 @{
     ViewData["Title"] = Model.Title;
     ViewData["Nav"] = "Classes";
+    var cols = Math.Clamp(Model.Blocks.Count, 1, 3);
+}
+@section Head {
+    <link rel="stylesheet" href="~/css/classes.css" asp-append-version="true" />
 }
 <span data-refresh-on-save hidden></span>
 
-<div class="page-head">
-    <div class="page-head__text">
-        <ol class="crumbs">
-            @foreach (var (label, href) in Model.Crumbs)
-            {
-                <li>@if (href is null) { <span aria-current="page">@label</span> } else { <a href="@href">@label</a> }</li>
-            }
-        </ol>
-        <h1 class="page-title">@Model.Title</h1>
-        <p class="page-sub">@Model.Subtitle</p>
-    </div>
-    <div class="page-head__actions">
-        <a class="btn btn--secondary" href="/classes">@Ui.Icon("arrow-left")Classes</a>
-        @if (Model.AddHref is not null)
-        {
-            <a class="btn btn--primary" href="@Model.AddHref" data-modal>@Ui.Icon("plus")Add class</a>
-        }
-    </div>
-</div>
-
-<div class="hub-extra stage-summary" aria-label="Totals">
-    <span class="chip">@Ui.Icon("door")@Ui.Plural(Model.Classes, "class", "classes")</span>
-    <span class="chip">@Ui.Icon("graduation-cap")@Ui.Plural(Model.Students, "student", "students")</span>
-    <span class="chip">@Ui.Icon("users")@Model.Capacity places in active classes</span>
-</div>
-
-@if (Model.Note is not null)
-{
-    <p class="hint stage-note">@Ui.Icon("info", "icon--sm")@Model.Note</p>
-}
-
-@foreach (var b in Model.Blocks)
-{
-    var id = "block-" + b.Title.ToLowerInvariant().Replace(' ', '-').Replace("/", "");
-    <section class="card stage-block" aria-labelledby="@id">
-        <div class="card__head">
-            <div>
-                <h2 class="card__title" id="@id">
-                    @if (b.OpenHref is not null) { <a href="@b.OpenHref">@b.Title</a> } else { @b.Title }
-                </h2>
-                <p class="card__sub">@(b.Subtitle is null ? "" : b.Subtitle + " · ")@Ui.Plural(b.Classes.Count, "class", "classes") · @Ui.Plural(b.Classes.Sum(c => c.StudentCount), "student", "students")</p>
-            </div>
-            <div class="stage-block__actions">
-                @if (b.OpenHref is not null)
+<div class="cls-page cls-tone--@Model.Tone">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs">
+                @foreach (var (label, href) in Model.Crumbs)
                 {
-                    <a class="btn btn--secondary btn--sm" href="@b.OpenHref">Open @b.Title@Ui.Icon("arrow-right", "icon--sm")</a>
+                    <li>@if (href is null) { <span aria-current="page">@label</span> } else { <a href="@href">@label</a> }</li>
                 }
-                @if (b.AddHref is not null)
-                {
-                    <a class="btn btn--primary btn--sm" href="@b.AddHref" data-modal aria-label="Add class to @b.Title">@Ui.Icon("plus", "icon--sm")Add class</a>
-                }
-            </div>
+            </ol>
+            <h1 class="page-title">@Model.Title</h1>
+            <p class="page-sub">@Model.Subtitle</p>
         </div>
-        @if (b.Classes.Count == 0)
+        <div class="page-head__actions">
+            <a class="btn btn--secondary" href="/classes">@Ui.Icon("arrow-left")Classes</a>
+            @if (Model.AddHref is not null)
+            {
+                <a class="btn btn--primary" href="@Model.AddHref" data-modal>@Ui.Icon("plus")Add class</a>
+            }
+        </div>
+    </div>
+
+    @if (Model.Tabs.Count > 0)
+    {
+        <div class="cls-nav">
+            @{ ViewData["TabsParent"] = Model.SubTabs.Count > 0; }
+            <partial name="_StageTabs" model="Model.Tabs" />
+            @if (Model.SubTabs.Count > 0)
+            {
+                ViewData["TabsParent"] = false;
+                ViewData["TabsSub"] = true;
+                ViewData["TabsLabel"] = "Elementary groups";
+                <partial name="_StageTabs" model="Model.SubTabs" />
+            }
+        </div>
+    }
+
+    @{ ViewData["StatsLabel"] = $"{Model.Title} totals"; }
+    <partial name="_Stats" model="Model.Stats" />
+
+    @if (Model.Note is not null)
+    {
+        <p class="cls-note">@Ui.Icon("info", "icon--sm")<span>@Model.Note</span></p>
+    }
+
+    <div class="cls-board@(cols == 1 ? " cls-board--single" : "")" style="--cols:@cols">
+        @foreach (var b in Model.Blocks)
         {
-            <div class="empty">
-                <span class="empty__icon">@Ui.Icon("door")</span>
-                <p class="empty__title">No @b.Title classes yet</p>
-                @if (b.AddHref is not null)
+            var id = "block-" + b.Title.ToLowerInvariant().Replace(' ', '-').Replace("/", "");
+            var s = ClassStats.Of(b.Classes);
+            <section class="cls-grade stage-block" aria-labelledby="@id">
+                <header class="cls-grade__head">
+                    <div class="cls-grade__heading">
+                        <h2 class="cls-grade__title" id="@id">
+                            @if (b.OpenHref is not null) { <a href="@b.OpenHref">@b.Title</a> } else { @b.Title }
+                        </h2>
+                        @if (b.Subtitle is not null)
+                        {
+                            <p class="cls-grade__sub">@b.Subtitle</p>
+                        }
+                    </div>
+                    @if (b.OpenHref is not null || b.AddHref is not null)
+                    {
+                        <div class="stage-block__actions">
+                            @if (b.OpenHref is not null)
+                            {
+                                <a class="icon-btn icon-btn--bordered cls-grade__open" href="@b.OpenHref" title="Open @b.Title" aria-label="Open @b.Title">@Ui.Icon("arrow-right", "icon--sm")</a>
+                            }
+                            @if (b.AddHref is not null)
+                            {
+                                <a class="btn btn--primary btn--sm" href="@b.AddHref" data-modal aria-label="Add class to @b.Title">@Ui.Icon("plus", "icon--sm")Add class</a>
+                            }
+                        </div>
+                    }
+                </header>
+
+                <dl class="cls-grade__stats">
+                    <div><dt>@(s.Classes == 1 ? "Class" : "Classes")</dt><dd class="num">@s.Classes</dd></div>
+                    <div><dt>@(s.Students == 1 ? "Student" : "Students")</dt><dd class="num">@s.Students</dd></div>
+                    <div><dt>Seats free</dt><dd class="num">@s.Free</dd></div>
+                </dl>
+                @if (s.Places > 0)
                 {
-                    <p class="empty__text">Add the first class; its name is given automatically.</p>
-                    <div class="empty__actions"><a class="btn btn--primary" href="@b.AddHref" data-modal>@Ui.Icon("plus")Add class</a></div>
+                    <p class="cls-grade__fill">
+                        <span class="cls-meter@(s.Percent >= 100 ? " is-full" : "")" aria-hidden="true"><span class="cls-meter__fill" style="width:@(s.Meter)%"></span></span>
+                        <span class="cls-grade__pct"><span class="num">@s.Percent%</span> of @s.Places places</span>
+                    </p>
                 }
-            </div>
-        }
-        else
-        {
-            <ul class="class-grid" style="list-style:none;margin:0">
-                @foreach (var c in b.Classes)
+
+                @if (b.Classes.Count == 0)
                 {
-                    <partial name="_ClassCard" model="c" />
+                    <div class="cls-empty">
+                        <span class="cls-empty__icon" aria-hidden="true">@Ui.Icon("door")</span>
+                        <p class="cls-empty__title">No @b.Title classes yet</p>
+                        @if (b.AddHref is not null)
+                        {
+                            <p class="cls-empty__text">Add the first class; its name is given automatically.</p>
+                            <a class="btn btn--secondary btn--sm" href="@b.AddHref" data-modal>@Ui.Icon("plus", "icon--sm")Add the first class</a>
+                        }
+                    </div>
                 }
-            </ul>
+                else
+                {
+                    <ul class="class-grid" role="list">
+                        @foreach (var c in b.Classes)
+                        {
+                            <partial name="_ClassCard" model="c" />
+                        }
+                    </ul>
+                }
+            </section>
         }
-    </section>
-}
+    </div>
+</div>

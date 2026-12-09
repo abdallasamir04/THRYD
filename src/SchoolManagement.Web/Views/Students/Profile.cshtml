@@ -1,8 +1,9 @@
 @model StudentOverviewViewModel
 @*
-    Student profile → Overview: quick statistics (recorded data only) and a compact summary of the student's information.
-    Every field the student record supports is shown; a missing value says so ("Not recorded" / "Not assigned" /
-    "Not applicable") instead of being hidden or invented. Full details and the operational records have their own tabs.
+    Student profile → Overview: summary indicators (recorded data only), and the six information cards (3 × 2; the last is
+    Missing information). Every field the student record supports is shown; a missing value says so ("Not recorded" /
+    "Not assigned" / "Not applicable") instead of being hidden or invented. Full details and the operational records have
+    their own tabs. Styles: student-profile.css (.stu).
 *@
 @{
     var h = Model.Header;
@@ -19,142 +20,157 @@
     var profileUrl = $"/students/profile/{st.Id}";
 }
 
-<partial name="_StudentHeader" model="Model" />
+<div class="stu">
+    <partial name="_StudentHeader" model="Model" />
 
-@* ---------------------------------------------------------------- quick statistics *@
-<section aria-labelledby="sp-stats-title">
-    <h2 class="visually-hidden" id="sp-stats-title">Quick statistics</h2>
-    <ul class="sp-stats @(h.CanSeeIncidents ? "sp-stats--6" : "sp-stats--5")">
-        <li>
-            <a class="sp-stat" href="@profileUrl/attendance">
-                <span class="sp-stat__icon sp-tone--blue">@Ui.Icon("activity")</span>
-                <span class="sp-stat__value num">@(rate is { } r ? r.ToString("0.#", inv) + "%" : "—")</span>
-                <span class="sp-stat__label">Attendance rate</span>
-                <span class="sp-stat__hint">@(a.Recorded == 0 ? "No days recorded" : $"{a.Attended} of {a.Recorded} days")</span>
-            </a>
-        </li>
-        <li>
-            <a class="sp-stat" href="@profileUrl/attendance">
-                <span class="sp-stat__icon sp-tone--green">@Ui.Icon("check-circle")</span>
-                <span class="sp-stat__value num">@a.Present</span>
-                <span class="sp-stat__label">Present days</span>
-                <span class="sp-stat__hint">Arrived on time</span>
-            </a>
-        </li>
-        <li>
-            <a class="sp-stat" href="@profileUrl/attendance">
-                <span class="sp-stat__icon sp-tone--rose">@Ui.Icon("x-circle")</span>
-                <span class="sp-stat__value num">@a.Absent</span>
-                <span class="sp-stat__label">Absent days</span>
-                <span class="sp-stat__hint">Recorded absences</span>
-            </a>
-        </li>
-        <li>
-            <a class="sp-stat" href="@profileUrl/attendance">
-                <span class="sp-stat__icon sp-tone--amber">@Ui.Icon("clock")</span>
-                <span class="sp-stat__value num">@a.Late</span>
-                <span class="sp-stat__label">Late arrivals</span>
-                <span class="sp-stat__hint">After the start time</span>
-            </a>
-        </li>
-        @if (h.IncidentCount is { } incidents)
-        {
+    @* ---------------------------------------------------------------- summary indicators *@
+    <section aria-labelledby="stu-kpis-title">
+        <h2 class="visually-hidden" id="stu-kpis-title">Quick statistics</h2>
+        <ul class="stu-kpis @(h.CanSeeIncidents ? "stu-kpis--6" : "stu-kpis--5")">
             <li>
-                <a class="sp-stat" href="/students/behaviour/incidents/student/@st.Id">
-                    <span class="sp-stat__icon sp-tone--violet">@Ui.Icon("flag")</span>
-                    <span class="sp-stat__value num">@incidents</span>
-                    <span class="sp-stat__label">Recorded incidents</span>
-                    <span class="sp-stat__hint">Incident reports</span>
+                <a class="stu-kpi stu-tone--blue" href="@profileUrl/attendance">
+                    <span class="stu-kpi__icon">@Ui.Icon("activity")</span>
+                    <span class="stu-kpi__label">Attendance rate</span>
+                    <span class="stu-kpi__value num">@(rate is { } r ? r.ToString("0.#", inv) + "%" : "—")</span>
+                    <span class="stu-kpi__hint">@(a.Recorded == 0 ? "No days recorded" : $"{a.Attended} of {a.Recorded} days")</span>
+                    @if (rate is { } pct)
+                    {
+                        <span class="stu-kpi__meter" aria-hidden="true"><span style="width:@pct.ToString("0.#", inv)%"></span></span>
+                    }
                 </a>
             </li>
-        }
-        <li>
-            <a class="sp-stat" href="@profileUrl/transfers">
-                <span class="sp-stat__icon sp-tone--teal">@Ui.Icon("swap")</span>
-                <span class="sp-stat__value num">@h.TransferCount</span>
-                <span class="sp-stat__label">Class transfers</span>
-                <span class="sp-stat__hint">@(h.TransferCount == 0 ? "Initial class" : "Recorded transfers")</span>
-            </a>
-        </li>
-    </ul>
-</section>
-
-@* ---------------------------------------------------------------- missing information *@
-@if (missing.Count > 0)
-{
-    <section class="sp-missing" aria-labelledby="sp-missing-title">
-        <span class="sp-missing__icon">@Ui.Icon("alert-circle")</span>
-        <div class="sp-missing__body">
-            <h2 class="sp-missing__title" id="sp-missing-title">Missing information <span class="sp-missing__count">@missing.Count of @StudentHeader.CompletableDetails details not recorded</span></h2>
-            <ul class="sp-missing__list">@foreach (var m in missing) { <li>@m</li> }</ul>
-        </div>
-        @if (h.CanEdit)
-        {
-            <a class="btn btn--secondary btn--sm sp-missing__action" href="/students/edit/@st.Id" data-modal>@Ui.Icon("pencil", "icon--sm")Complete profile</a>
-        }
+            <li>
+                <a class="stu-kpi stu-tone--green" href="@profileUrl/attendance">
+                    <span class="stu-kpi__icon">@Ui.Icon("check-circle")</span>
+                    <span class="stu-kpi__label">Present days</span>
+                    <span class="stu-kpi__value num">@a.Present</span>
+                    <span class="stu-kpi__hint">Arrived on time</span>
+                </a>
+            </li>
+            <li>
+                <a class="stu-kpi stu-tone--rose" href="@profileUrl/attendance">
+                    <span class="stu-kpi__icon">@Ui.Icon("x-circle")</span>
+                    <span class="stu-kpi__label">Absent days</span>
+                    <span class="stu-kpi__value num">@a.Absent</span>
+                    <span class="stu-kpi__hint">Recorded absences</span>
+                </a>
+            </li>
+            <li>
+                <a class="stu-kpi stu-tone--amber" href="@profileUrl/attendance">
+                    <span class="stu-kpi__icon">@Ui.Icon("clock")</span>
+                    <span class="stu-kpi__label">Late arrivals</span>
+                    <span class="stu-kpi__value num">@a.Late</span>
+                    <span class="stu-kpi__hint">After the start time</span>
+                </a>
+            </li>
+            @if (h.IncidentCount is { } incidents)
+            {
+                <li>
+                    <a class="stu-kpi stu-tone--violet" href="/students/behaviour/incidents/student/@st.Id">
+                        <span class="stu-kpi__icon">@Ui.Icon("flag")</span>
+                        <span class="stu-kpi__label">Recorded incidents</span>
+                        <span class="stu-kpi__value num">@incidents</span>
+                        <span class="stu-kpi__hint">Incident reports</span>
+                    </a>
+                </li>
+            }
+            <li>
+                <a class="stu-kpi stu-tone--teal" href="@profileUrl/transfers">
+                    <span class="stu-kpi__icon">@Ui.Icon("swap")</span>
+                    <span class="stu-kpi__label">Class transfers</span>
+                    <span class="stu-kpi__value num">@h.TransferCount</span>
+                    <span class="stu-kpi__hint">@(h.TransferCount == 0 ? "Initial class" : "Recorded transfers")</span>
+                </a>
+            </li>
+        </ul>
     </section>
-}
 
-@* ---------------------------------------------------------------- information summary *@
-<div class="sp-summary">
-    <section class="card sp-card" aria-labelledby="sum-personal">
-        <div class="sp-card__head">
-            <h2 class="sp-card__title" id="sum-personal"><span class="sp-card__icon sp-tone--violet">@Ui.Icon("user")</span>Personal information</h2>
-            <a class="sp-card__link" href="@profileUrl/personal">View all @Ui.Icon("chevron-right", "icon--sm")</a>
-        </div>
-        <dl class="sp-rows">
-            <div class="sp-row"><dt>Date of birth</dt><dd>@if (st.BirthDate is { } birth) { @StudentProfileRules.Date(birth) } else { @StudentFacts.NotRecorded }</dd></div>
-            <div class="sp-row"><dt>Age</dt><dd>@if (st.BirthDate is { } born) { @Ui.Plural(StudentProfileRules.Age(born, SchoolWeek.Today), "year", "years") } else { @StudentFacts.NotRecorded }</dd></div>
-            <div class="sp-row"><dt>Religion (REL)</dt><dd>@if (st.Religion is { } rel) { @rel } else { @StudentFacts.NotRecorded }</dd></div>
-            <div class="sp-row"><dt>Student ID</dt><dd class="num">#@st.Id</dd></div>
-        </dl>
-    </section>
+    @* ---------------------------------------------------------------- information cards: 3 × 2
+       Row 1: Personal · Academic placement · Enrollment. Row 2: Parent / guardian · Dismissal · Missing information. *@
+    <div class="stu-grid stu-grid--overview">
+        <section class="card stu-card" aria-labelledby="sum-personal">
+            <header class="stu-card__head">
+                <h2 class="stu-card__title" id="sum-personal"><span class="stu-card__icon stu-tone--violet">@Ui.Icon("user")</span>Personal information</h2>
+                <a class="stu-card__link" href="@profileUrl/personal"><span class="stu-card__link-text">View all</span>@Ui.Icon("chevron-right", "icon--sm")</a>
+            </header>
+            <dl class="stu-rows">
+                <div class="stu-row"><dt>Date of birth</dt><dd>@if (st.BirthDate is { } birth) { @StudentProfileRules.Date(birth) } else { @StudentFacts.NotRecorded }</dd></div>
+                <div class="stu-row"><dt>Age</dt><dd>@if (st.BirthDate is { } born) { @Ui.Plural(StudentProfileRules.Age(born, SchoolWeek.Today), "year", "years") } else { @StudentFacts.NotRecorded }</dd></div>
+                <div class="stu-row"><dt>Religion (REL)</dt><dd>@if (st.Religion is { } rel) { @rel } else { @StudentFacts.NotRecorded }</dd></div>
+                <div class="stu-row"><dt>Student ID</dt><dd class="num">#@st.Id</dd></div>
+            </dl>
+        </section>
 
-    <section class="card sp-card" aria-labelledby="sum-academic">
-        <div class="sp-card__head">
-            <h2 class="sp-card__title" id="sum-academic"><span class="sp-card__icon sp-tone--blue">@Ui.Icon("graduation-cap")</span>Academic placement</h2>
-            <a class="sp-card__link" href="@profileUrl/academic">View all @Ui.Icon("chevron-right", "icon--sm")</a>
-        </div>
-        <dl class="sp-rows">
-            <div class="sp-row"><dt>Grade</dt><dd>@if (grade is not null) { @grade } else { @StudentFacts.NotRecorded }</dd></div>
-            <div class="sp-row"><dt>Class</dt><dd><a class="badge badge--class" href="/classes/@st.ClassId">@st.ClassName</a>@if (sectionLetter is not null) { <span class="sp-row__note">Section @sectionLetter</span> }</dd></div>
-            <div class="sp-row"><dt>Academic year</dt><dd>@if (h.Year is { } year) { @year.Name } else { @StudentFacts.NotRecorded }</dd></div>
-            <div class="sp-row">
-                <dt>Homeroom teacher</dt>
-                <dd dir="auto">@if (!h.HasClassTeam) { @StudentFacts.NotApplicable() } else if (h.Team?.Homeroom is { } hr) { @hr.Name } else { @StudentFacts.NotAssigned }</dd>
+        <section class="card stu-card" aria-labelledby="sum-academic">
+            <header class="stu-card__head">
+                <h2 class="stu-card__title" id="sum-academic"><span class="stu-card__icon stu-tone--blue">@Ui.Icon("graduation-cap")</span>Academic placement</h2>
+                <a class="stu-card__link" href="@profileUrl/academic"><span class="stu-card__link-text">View all</span>@Ui.Icon("chevron-right", "icon--sm")</a>
+            </header>
+            <dl class="stu-rows">
+                <div class="stu-row"><dt>Grade</dt><dd>@if (grade is not null) { @grade } else { @StudentFacts.NotRecorded }</dd></div>
+                <div class="stu-row"><dt>Class</dt><dd><a class="badge badge--class" href="/classes/@st.ClassId">@st.ClassName</a>@if (sectionLetter is not null) { <span class="stu-row__aside">Section @sectionLetter</span> }</dd></div>
+                <div class="stu-row"><dt>Academic year</dt><dd>@if (h.Year is { } year) { @year.Name } else { @StudentFacts.NotRecorded }</dd></div>
+                <div class="stu-row">
+                    <dt>Homeroom teacher</dt>
+                    <dd dir="auto">@if (!h.HasClassTeam) { @StudentFacts.NotApplicable() } else if (h.Team?.Homeroom is { } hr) { @hr.Name } else { @StudentFacts.NotAssigned }</dd>
+                </div>
+            </dl>
+        </section>
+
+        <section class="card stu-card" aria-labelledby="sum-enrollment">
+            <header class="stu-card__head">
+                <h2 class="stu-card__title" id="sum-enrollment"><span class="stu-card__icon stu-tone--teal">@Ui.Icon("clipboard-check")</span>Enrollment</h2>
+                <a class="stu-card__link" href="@profileUrl/academic"><span class="stu-card__link-text">Details</span>@Ui.Icon("chevron-right", "icon--sm")</a>
+            </header>
+            <dl class="stu-rows">
+                <div class="stu-row"><dt>Status</dt><dd>@if (st.ClassActive) { <span class="badge badge--success badge--dot">Active</span> } else { <span class="badge badge--warning badge--dot">Inactive class</span> }</dd></div>
+                <div class="stu-row"><dt>Admission application</dt><dd>@if (st.AdmissionApplicationDate is { } applied) { @StudentProfileRules.Date(applied) } else { @StudentFacts.NotRecorded }</dd></div>
+                <div class="stu-row"><dt>No. in class list</dt><dd class="num">@if (st.ListNumber is { } no) { @no } else { @StudentFacts.NotRecorded }</dd></div>
+            </dl>
+        </section>
+
+        <section class="card stu-card" aria-labelledby="sum-parent">
+            <header class="stu-card__head">
+                <h2 class="stu-card__title" id="sum-parent"><span class="stu-card__icon stu-tone--green">@Ui.Icon("phone")</span>Parent / guardian contact</h2>
+                <a class="stu-card__link" href="@profileUrl/guardian"><span class="stu-card__link-text">View all</span>@Ui.Icon("chevron-right", "icon--sm")</a>
+            </header>
+            <dl class="stu-rows">
+                <div class="stu-row"><dt>Parent contact number</dt><dd class="student-contact">@if (string.IsNullOrWhiteSpace(st.ParentContactNumber)) { @StudentFacts.NotRecorded } else { <partial name="~/Views/Students/_ParentContact.cshtml" model="(st.ParentContactNumber, false)" /> }</dd></div>
+            </dl>
+        </section>
+
+        <section class="card stu-card" aria-labelledby="sum-dismissal">
+            <header class="stu-card__head">
+                <h2 class="stu-card__title" id="sum-dismissal"><span class="stu-card__icon stu-tone--cyan">@Ui.Icon("door")</span>Dismissal</h2>
+                <a class="stu-card__link" href="@profileUrl/guardian"><span class="stu-card__link-text">Details</span>@Ui.Icon("chevron-right", "icon--sm")</a>
+            </header>
+            <dl class="stu-rows">
+                <div class="stu-row"><dt>Dismissal method</dt><dd><partial name="~/Views/Students/_Dismissal.cshtml" model="st.DismissalMethod" /></dd></div>
+            </dl>
+        </section>
+
+        <section class="card stu-card stu-missing@(missing.Count == 0 ? " stu-missing--complete" : "")" aria-labelledby="sum-missing">
+            <header class="stu-card__head">
+                <h2 class="stu-card__title" id="sum-missing">
+                    <span class="stu-card__icon @(missing.Count == 0 ? "stu-tone--green" : "stu-tone--amber")">@Ui.Icon(missing.Count == 0 ? "check-circle" : "alert-circle")</span>Missing information
+                    <span class="stu-missing__count num" aria-hidden="true">@missing.Count</span>
+                </h2>
+                @if (h.CanEdit && missing.Count > 0)
+                {
+                    <a class="stu-card__link" href="/students/edit/@st.Id" data-modal><span class="stu-card__link-text">Complete<span class="visually-hidden"> profile</span></span>@Ui.Icon("chevron-right", "icon--sm")</a>
+                }
+            </header>
+            <div class="stu-missing__body">
+                @if (missing.Count == 0)
+                {
+                    <p class="stu-missing__text">All @StudentHeader.CompletableDetails editable details are recorded.</p>
+                }
+                else
+                {
+                    <p class="stu-missing__text"><strong>@missing.Count of @StudentHeader.CompletableDetails</strong> editable details are not recorded yet.</p>
+                    <ul class="stu-missing__list" aria-label="Details not recorded">@foreach (var m in missing) { <li>@m</li> }</ul>
+                }
             </div>
-        </dl>
-    </section>
-
-    <section class="card sp-card" aria-labelledby="sum-enrollment">
-        <div class="sp-card__head">
-            <h2 class="sp-card__title" id="sum-enrollment"><span class="sp-card__icon sp-tone--teal">@Ui.Icon("clipboard-check")</span>Enrollment</h2>
-            <a class="sp-card__link" href="@profileUrl/academic">Details @Ui.Icon("chevron-right", "icon--sm")</a>
-        </div>
-        <dl class="sp-rows">
-            <div class="sp-row"><dt>Status</dt><dd>@if (st.ClassActive) { <span class="badge badge--success badge--dot">Active</span> } else { <span class="badge badge--warning badge--dot">Inactive class</span> }</dd></div>
-            <div class="sp-row"><dt>Admission application</dt><dd>@if (st.AdmissionApplicationDate is { } applied) { @StudentProfileRules.Date(applied) } else { @StudentFacts.NotRecorded }</dd></div>
-            <div class="sp-row"><dt>No. in class list</dt><dd class="num">@if (st.ListNumber is { } no) { @no } else { @StudentFacts.NotRecorded }</dd></div>
-        </dl>
-    </section>
-
-    <section class="card sp-card" aria-labelledby="sum-parent">
-        <div class="sp-card__head">
-            <h2 class="sp-card__title" id="sum-parent"><span class="sp-card__icon sp-tone--green">@Ui.Icon("phone")</span>Parent / guardian contact</h2>
-            <a class="sp-card__link" href="@profileUrl/guardian">View all @Ui.Icon("chevron-right", "icon--sm")</a>
-        </div>
-        <dl class="sp-rows">
-            <div class="sp-row sp-row--stack"><dt>Parent contact number</dt><dd class="student-contact">@if (string.IsNullOrWhiteSpace(st.ParentContactNumber)) { @StudentFacts.NotRecorded } else { <partial name="~/Views/Students/_ParentContact.cshtml" model="(st.ParentContactNumber, false)" /> }</dd></div>
-        </dl>
-    </section>
-
-    <section class="card sp-card" aria-labelledby="sum-dismissal">
-        <div class="sp-card__head">
-            <h2 class="sp-card__title" id="sum-dismissal"><span class="sp-card__icon sp-tone--amber">@Ui.Icon("door")</span>Dismissal</h2>
-            <a class="sp-card__link" href="@profileUrl/guardian">Details @Ui.Icon("chevron-right", "icon--sm")</a>
-        </div>
-        <dl class="sp-rows">
-            <div class="sp-row"><dt>Dismissal method</dt><dd><partial name="~/Views/Students/_Dismissal.cshtml" model="st.DismissalMethod" /></dd></div>
-        </dl>
-    </section>
+        </section>
+    </div>
 </div>

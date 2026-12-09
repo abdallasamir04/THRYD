@@ -130,6 +130,8 @@
     <link rel="stylesheet" href="~/css/skeleton.css" asp-append-version="true" />
     <link rel="icon" type="image/png" href="~/img/logo-mark.png" asp-append-version="true" />
     @await RenderSectionAsync("Head", required: false)
+    @* Shared design system: after the module stylesheets, so landing cards, headers, tabs, tiles and panels match everywhere. *@
+    <link rel="stylesheet" href="~/css/thryd-system.css" asp-append-version="true" />
 </head>
 <body>
     <partial name="_Icons" />

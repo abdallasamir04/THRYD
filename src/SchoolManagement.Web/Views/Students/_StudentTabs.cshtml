@@ -1,6 +1,7 @@
 @model (StudentHeader Header, string Active)
 @*
-    The student profile tabs. Each tab is its own page (a plain link: works without JavaScript and can be bookmarked).
+    The student profile tabs, the bottom row of the identity header. Each tab is its own page (a plain link: works without
+    JavaScript and can be bookmarked); every tab stays visible at every width (one row, then an even grid).
     Discipline & Incidents appears only for viewers who may open incident records (Behavioural / Discipline's own rule).
 *@
 @{
@@ -8,15 +9,15 @@
     var id = h.Student.Id;
     string? Current(string tab) => Model.Active == tab ? "page" : null;
 }
-<nav class="sp-tabs @(h.CanSeeIncidents ? "sp-tabs--7" : "sp-tabs--6")" aria-label="Student profile">
-    <a href="/students/profile/@id" aria-current="@Current("overview")">@Ui.Icon("grid", "icon--sm")<span>Overview</span></a>
-    <a href="/students/profile/@id/personal" aria-current="@Current("personal")">@Ui.Icon("user", "icon--sm")<span>Personal Information</span></a>
-    <a href="/students/profile/@id/academic" aria-current="@Current("academic")">@Ui.Icon("graduation-cap", "icon--sm")<span>Academic Information</span></a>
-    <a href="/students/profile/@id/guardian" aria-current="@Current("guardian")">@Ui.Icon("phone", "icon--sm")<span>Parent / Guardian</span></a>
-    <a href="/students/profile/@id/attendance" aria-current="@Current("attendance")">@Ui.Icon("calendar", "icon--sm")<span>Attendance &amp; Records</span></a>
+<nav class="stu-tabs @(h.CanSeeIncidents ? "stu-tabs--7" : "stu-tabs--6")" aria-label="Student profile">
+    <a class="stu-tab" href="/students/profile/@id" aria-current="@Current("overview")">@Ui.Icon("grid", "icon--sm")<span class="stu-tab__label">Overview</span></a>
+    <a class="stu-tab" href="/students/profile/@id/personal" aria-current="@Current("personal")">@Ui.Icon("user", "icon--sm")<span class="stu-tab__label">Personal Information</span></a>
+    <a class="stu-tab" href="/students/profile/@id/academic" aria-current="@Current("academic")">@Ui.Icon("graduation-cap", "icon--sm")<span class="stu-tab__label">Academic Information</span></a>
+    <a class="stu-tab" href="/students/profile/@id/guardian" aria-current="@Current("guardian")">@Ui.Icon("phone", "icon--sm")<span class="stu-tab__label">Parent / Guardian</span></a>
+    <a class="stu-tab" href="/students/profile/@id/attendance" aria-current="@Current("attendance")">@Ui.Icon("calendar", "icon--sm")<span class="stu-tab__label">Attendance &amp; Records</span></a>
     @if (h.CanSeeIncidents)
     {
-        <a href="/students/behaviour/incidents/student/@id" aria-current="@Current("incidents")">@Ui.Icon("flag", "icon--sm")<span>Discipline &amp; Incidents</span>@if (h.IncidentCount is > 0) { <span class="sp-tabs__count">@h.IncidentCount</span> }</a>
+        <a class="stu-tab" href="/students/behaviour/incidents/student/@id" aria-current="@Current("incidents")">@Ui.Icon("flag", "icon--sm")<span class="stu-tab__label">Discipline &amp; Incidents</span>@if (h.IncidentCount is > 0) { <span class="stu-tab__count"><span aria-hidden="true">@h.IncidentCount</span><span class="visually-hidden">(@Ui.Plural(h.IncidentCount.Value, "incident report", "incident reports"))</span></span> }</a>
     }
-    <a href="/students/profile/@id/transfers" aria-current="@Current("transfers")">@Ui.Icon("swap", "icon--sm")<span>Class Transfer History</span>@if (h.TransferCount > 0) { <span class="sp-tabs__count">@h.TransferCount</span> }</a>
+    <a class="stu-tab" href="/students/profile/@id/transfers" aria-current="@Current("transfers")">@Ui.Icon("swap", "icon--sm")<span class="stu-tab__label">Class Transfer History</span>@if (h.TransferCount > 0) { <span class="stu-tab__count"><span aria-hidden="true">@h.TransferCount</span><span class="visually-hidden">(@Ui.Plural(h.TransferCount, "transfer", "transfers"))</span></span> }</a>
 </nav>

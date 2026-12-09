@@ -2,8 +2,9 @@
 @*
     The identity header of every student profile tab: the profile photo (or an initials placeholder when none is stored —
     never a stock picture), the name with its official name-list marks, the student ID, grade / class, academic year and
-    status, the Edit / Transfer actions for those allowed to change student records, and the tabs.
+    status, the Edit / Transfer actions for those allowed to change student records, and the tabs (attached to the header).
     ViewData["StudentTab"] = the active tab; ViewData["StudentCrumb"] = the last breadcrumb (tabs other than the Overview).
+    Every student page wraps its content in <div class="stu"> (student-profile.css scopes the profile design to it).
 *@
 @{
     var h = Model.Header;
@@ -15,7 +16,7 @@
 @* An edit, photo change or transfer saved from a modal reloads the page, so the header and cards show the saved values. *@
 <span data-refresh-on-save hidden></span>
 
-<ol class="crumbs sp-crumbs">
+<ol class="crumbs stu-crumbs">
     <li><a href="/">Dashboard</a></li>
     <li><a href="/students">Students</a></li>
     @if (crumb is null)
@@ -29,12 +30,12 @@
     }
 </ol>
 
-<section class="sp-hero" aria-label="Student">
-    <div class="sp-hero__identity">
-        <div class="sp-portrait @(h.PhotoUrl is null ? "sp-portrait--empty" : null)">
+<section class="stu-hero" aria-label="Student">
+    <div class="stu-hero__main">
+        <div class="sp-portrait stu-hero__portrait @(h.PhotoUrl is null ? "sp-portrait--empty" : null)">
             @if (h.PhotoUrl is { } photo)
             {
-                <img class="sp-portrait__img" src="@photo" alt="Photo of @st.FullName" width="132" height="132" decoding="async" />
+                <img class="sp-portrait__img" src="@photo" alt="Photo of @st.FullName" width="96" height="96" decoding="async" />
             }
             else
             {
@@ -46,13 +47,14 @@
                    aria-label="@(h.PhotoUrl is null ? "Add a profile photo" : "Change or remove the profile photo")">@Ui.Icon("image", "icon--sm")</a>
             }
         </div>
-        <div class="sp-hero__text">
-            <h1 class="sp-hero__name" dir="auto">@st.FullName<span class="profile-marks"><partial name="_StudentMarks" model="st" /></span></h1>
-            <dl class="sp-hero__meta">
+
+        <div class="stu-hero__identity">
+            <h1 class="stu-hero__name" dir="auto">@st.FullName<span class="profile-marks"><partial name="_StudentMarks" model="st" /></span></h1>
+            <dl class="stu-hero__facts">
                 <div><dt>Student ID</dt><dd class="num">#@st.Id</dd></div>
                 <div>
                     <dt>Grade / Class</dt>
-                    <dd>@(grade ?? "—") <span class="sp-hero__sep" aria-hidden="true">·</span> <a class="badge badge--class" href="/classes/@st.ClassId">@st.ClassName</a></dd>
+                    <dd>@(grade ?? "—") <span class="stu-hero__sep" aria-hidden="true">·</span> <a class="badge badge--class" href="/classes/@st.ClassId">@st.ClassName</a></dd>
                 </div>
                 <div><dt>Academic year</dt><dd>@if (h.Year is { } year) { @year.Name } else { @StudentFacts.NotRecorded }</dd></div>
                 <div>
@@ -64,14 +66,15 @@
                 </div>
             </dl>
         </div>
-    </div>
-    @if (h.CanEdit)
-    {
-        <div class="sp-hero__actions">
-            <a class="btn btn--secondary" href="/students/transfer/@st.Id" data-modal>@Ui.Icon("swap")Transfer class</a>
-            <a class="btn btn--primary" href="/students/edit/@st.Id" data-modal>@Ui.Icon("pencil")Edit student</a>
-        </div>
-    }
-</section>
 
-<partial name="~/Views/Students/_StudentTabs.cshtml" model="(h, tab)" />
+        @if (h.CanEdit)
+        {
+            <div class="stu-hero__actions">
+                <a class="btn btn--secondary" href="/students/transfer/@st.Id" data-modal>@Ui.Icon("swap")Transfer class</a>
+                <a class="btn btn--primary" href="/students/edit/@st.Id" data-modal>@Ui.Icon("pencil")Edit student</a>
+            </div>
+        }
+    </div>
+
+    <partial name="~/Views/Students/_StudentTabs.cshtml" model="(h, tab)" />
+</section>
