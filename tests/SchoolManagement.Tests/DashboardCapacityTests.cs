@@ -216,35 +216,6 @@ public sealed class DashboardCapacityTests(DbFixture fx)
         }
     }
 
-    [Fact]
-    public async Task Default22_migration_moves_only_capacity_20_to_22_and_keeps_custom_capacities()
-    {
-        var sql = new SchoolManagement.Web.Data.Migrations.ClassCapacityDefault22().UpOperations
-            .OfType<Microsoft.EntityFrameworkCore.Migrations.Operations.SqlOperation>().Single().Sql;
-        await using var db = fx.NewContext();
-        await using var tx = await db.Database.BeginTransactionAsync();   // rolled back: the shared test data is not changed
-        var names = new[] { 20, 25, 30, 22, 19 }.ToDictionary(cap => cap, _ => "T" + DbFixture.Unique()[..8]);
-        foreach (var (cap, name) in names)
-            db.Classes.Add(new SchoolClass { Name = name, NormalizedName = name.ToUpperInvariant(), SortOrder = 999_000 + cap, Capacity = cap });
-        await db.SaveChangesAsync();
-        var ids = names.Values.ToList();
-        var students = await db.Students.CountAsync();
-        var updated = await db.Classes.Where(c => ids.Contains(c.Name)).Select(c => new { c.Name, c.UpdatedAt }).ToDictionaryAsync(c => c.Name, c => c.UpdatedAt);
-
-        await db.Database.ExecuteSqlRawAsync(sql);
-        db.ChangeTracker.Clear();
-
-        var after = await db.Classes.AsNoTracking().Where(c => ids.Contains(c.Name)).ToDictionaryAsync(c => c.Name);
-        Assert.Equal(22, after[names[20]].Capacity);   // the former default becomes the new one
-        Assert.Equal(25, after[names[25]].Capacity);   // custom capacities stay
-        Assert.Equal(30, after[names[30]].Capacity);
-        Assert.Equal(22, after[names[22]].Capacity);
-        Assert.Equal(19, after[names[19]].Capacity);
-        Assert.All(after.Values, c => Assert.Equal(updated[c.Name], c.UpdatedAt));
-        Assert.Equal(students, await db.Students.CountAsync());   // no student data touched
-        await tx.RollbackAsync();
-    }
-
     private static double Num(string s) => double.Parse(s, System.Globalization.CultureInfo.InvariantCulture);
 
     private sealed class Close : IEqualityComparer<double>

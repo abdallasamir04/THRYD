@@ -706,22 +706,6 @@ public sealed class HealthClinicVisitsTests(DbFixture fx)
         Assert.NotNull(v.VoidedAt);
     }
 
-    // ------------------------------------------------------------------ migration
-
-    [Fact]
-    public void The_phase_1c_rollback_refuses_to_drop_clinic_visits()
-    {
-        var migration = new SchoolManagement.Web.Data.Migrations.HealthClinicPhase1cVisits();
-        var down = migration.DownOperations;
-        var guard = Assert.IsType<Microsoft.EntityFrameworkCore.Migrations.Operations.SqlOperation>(down[0]);
-        Assert.Contains("THROW 50003", guard.Sql);
-        Assert.Contains("[ClinicVisits]", guard.Sql);
-        Assert.Contains("[ClinicVitalSigns]", guard.Sql);
-        Assert.Contains("[ClinicVisitEvents]", guard.Sql);
-        Assert.All(migration.UpOperations, op => Assert.True(op is Microsoft.EntityFrameworkCore.Migrations.Operations.CreateTableOperation or Microsoft.EntityFrameworkCore.Migrations.Operations.CreateIndexOperation,
-            $"Phase 1c only creates its own tables and indexes ({op.GetType().Name})."));
-    }
-
     // ------------------------------------------------------------------ lesson-register presence and overview counts
 
     [Fact]

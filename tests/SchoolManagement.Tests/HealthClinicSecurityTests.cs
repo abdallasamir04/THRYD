@@ -14,7 +14,6 @@ using Microsoft.Extensions.Options;
 using SchoolManagement.Web.Common;
 using SchoolManagement.Web.Controllers;
 using SchoolManagement.Web.Data;
-using SchoolManagement.Web.Data.Migrations;
 using SchoolManagement.Web.Entities;
 using SchoolManagement.Web.Services;
 using SchoolManagement.Web.Services.Accounts;
@@ -266,7 +265,7 @@ public sealed class HealthClinicSecurityTests(DbFixture fx)
         var missing = "SchoolManagementDb_NoSuchDatabase_" + DbFixture.Unique();               // never created: every migration is pending
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => HealthClinicStartup.EnsureSchemaAsync(Host(true, missing)));
         Assert.Contains("missing", ex.Message);
-        Assert.Contains("HealthClinicPhase1dCare", ex.Message);
+        Assert.Contains("20261218040517_Baseline", ex.Message);                                 // the single migration since the Baseline
         Assert.Contains("Nothing was changed", ex.Message);
         await HealthClinicStartup.EnsureSchemaAsync(Host(false, missing));                     // switched off: not even read
         await HealthClinicStartup.EnsureSchemaAsync(Host(true, new SqlConnectionStringBuilder(DbFixture.ConnectionString).InitialCatalog)); // migrated: starts
@@ -834,37 +833,4 @@ public sealed class HealthClinicSecurityTests(DbFixture fx)
         Assert.False(await sdb.GuardianConsents.AnyAsync(c => c.StudentId == student && c.Purpose == ConsentPurpose.StandingMedication));
     }
 
-    // ------------------------------------------------------------------ migration rollback guard
-
-    [Fact]
-    public async Task Rolling_back_the_migration_is_refused_while_health_clinic_data_exists()
-    {
-        var down = new HealthClinicPhase1aFoundation().DownOperations;
-        var guard = Assert.IsType<SqlOperation>(down[0]);                                        // the guard runs before anything is dropped
-        Assert.Contains("THROW 50001", guard.Sql);
-        Assert.Contains(down, o => o is DropTableOperation { Name: "HealthBreakGlassSessions" });
-        var up = new HealthClinicPhase1aFoundation().UpOperations;
-        Assert.DoesNotContain(up, o => o is DropTableOperation or DropColumnOperation or SqlOperation);   // Up only adds (and widens the purpose check)
-
-        var student = await StudentAsync();
-        await using var db = fx.NewContext();
-        await db.Database.OpenConnectionAsync();
-        await using (var tx = await db.Database.BeginTransactionAsync())
-        {
-            db.HealthBreakGlassSessions.Add(new HealthBreakGlassSession
-            {
-                ActorUserAccountId = "acct-guard", ActorAccountName = "Synthetic", StudentId = student, Reason = GoodReason, ReasonAcknowledged = true,
-                StartedAt = DateTime.UtcNow, ExpiresAt = DateTime.UtcNow.AddMinutes(30), NotificationCreatedAt = DateTime.UtcNow, ReviewStatus = BreakGlassReviewStatus.Pending,
-            });
-            await db.SaveChangesAsync();
-            var ex = await Assert.ThrowsAsync<SqlException>(() => db.Database.ExecuteSqlRawAsync(guard.Sql));
-            Assert.Equal(50001, ex.Number);
-            await tx.RollbackAsync();
-        }
-        // The refusal stops the rest of its batch (the idempotent script is one batch), so nothing after it is dropped.
-        await db.Database.ExecuteSqlRawAsync("CREATE TABLE #hcAfter (i int)");
-        await Assert.ThrowsAsync<SqlException>(() => db.Database.ExecuteSqlRawAsync("EXEC(N'THROW 50001, N''refused'', 1;'); INSERT INTO #hcAfter VALUES (1);"));
-        Assert.Equal(0, await db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS [Value] FROM #hcAfter").SingleAsync());
-        await db.Database.CloseConnectionAsync();
-    }
 }

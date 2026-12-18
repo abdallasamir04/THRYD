@@ -7,7 +7,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using SchoolManagement.Web.Common;
 using SchoolManagement.Web.Data;
-using SchoolManagement.Web.Data.Migrations;
 using SchoolManagement.Web.Entities;
 using SchoolManagement.Web.Services;
 using SchoolManagement.Web.Services.Accounts;
@@ -990,22 +989,4 @@ public sealed class HealthClinicRecordsTests(DbFixture fx)
         await Assert.ThrowsAsync<ModuleAccessDeniedException>(() => viewer.Documents.OpenClinicFileAsync(file.Id));
     }
 
-    // ================================================================== migration
-
-    [Fact]
-    public async Task The_phase_1b_migration_only_adds_and_its_rollback_is_refused_while_phase_1b_data_exists()
-    {
-        var up = new HealthClinicPhase1bRecords().UpOperations;
-        Assert.DoesNotContain(up, o => o is DropTableOperation or DropColumnOperation or SqlOperation or UpdateDataOperation or InsertDataOperation);
-        Assert.Contains(up, o => o is AddColumnOperation { Table: "StudentDocumentTypes", Name: "IsHealthDocument", IsNullable: true, DefaultValue: null });
-        var down = new HealthClinicPhase1bRecords().DownOperations;
-        var guard = Assert.IsType<SqlOperation>(down[0]);
-        Assert.Contains("THROW 50002", guard.Sql);
-
-        await using var db = fx.NewContext();
-        // The test run classified the seeded types, so the guard refuses (and nothing after it in the batch runs).
-        Assert.True(await db.StudentDocumentTypes.AnyAsync(t => t.IsHealthDocument != null));
-        var ex = await Assert.ThrowsAsync<SqlException>(() => db.Database.ExecuteSqlRawAsync(guard.Sql));
-        Assert.Equal(50002, ex.Number);
-    }
 }

@@ -774,18 +774,6 @@ public sealed class HealthClinicCareTests(DbFixture fx)
         await Assert.ThrowsAsync<ModuleAccessDeniedException>(() => staff.Meds.PageAsync());
     }
 
-    [Fact]
-    public void The_phase_1d_rollback_refuses_to_drop_clinic_care_records()
-    {
-        var migration = new SchoolManagement.Web.Data.Migrations.HealthClinicPhase1dCare();
-        var guard = Assert.IsType<Microsoft.EntityFrameworkCore.Migrations.Operations.SqlOperation>(migration.DownOperations[0]);
-        Assert.Contains("THROW 50004", guard.Sql);
-        foreach (var table in new[] { "MedicationAuthorizations", "StandingOrders", "MedicationAdministrations", "MedicationErrorReports", "InjuryReports", "InjuryWitnesses", "SickLeaveCertificates", "AttendanceExcuses" })
-            Assert.Contains($"[{table}]", guard.Sql);
-        Assert.All(migration.UpOperations, op => Assert.True(op is Microsoft.EntityFrameworkCore.Migrations.Operations.CreateTableOperation or Microsoft.EntityFrameworkCore.Migrations.Operations.CreateIndexOperation,
-            $"Phase 1d only creates its own tables and indexes ({op.GetType().Name})."));
-    }
-
     // ------------------------------------------------------------------ injury report PDF (HC-69, §7 G.7)
 
     private static string PdfText(byte[] pdf)
