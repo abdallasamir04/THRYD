@@ -1,7 +1,7 @@
--- READ-ONLY. Counts Health & Clinic values stored by the field cipher (v{keyVersion}:base64) per table, column and key
--- version. Run it on any THRYD database BEFORE choosing or changing its clinic key ring: if EncryptedValues > 0, only the
--- key ring that wrote them (same certificate + same clinic-key-v*.json files) can read them. Changes nothing.
--- Clinic FILES are encrypted on disk (Storage:ClinicFiles), not in the database: count them separately on the server.
+-- READ-ONLY. Counts Health & Clinic values written by the former field cipher (v{keyVersion}:base64, removed 18 Dec 2026, record
+-- docs/erp/HEALTH_CLINIC_NO_ENCRYPTION_2026-12-18.md) per table, column and key version. Run it once on a database before the
+-- current build runs on it: EncryptedValues > 0 means values this build cannot read (live: 0 on 18 Dec 2026). Changes nothing.
+-- Clinic FILES written before that date were encrypted on disk (Storage:ClinicFiles): they no longer match their recorded hash.
 SET NOCOUNT ON;
 CREATE TABLE #r (tbl nvarchar(300) COLLATE Latin1_General_BIN2, col nvarchar(300) COLLATE Latin1_General_BIN2, ver nvarchar(12) COLLATE Latin1_General_BIN2, n int);
 DECLARE @sql nvarchar(max) = N'';

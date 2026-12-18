@@ -1,5 +1,7 @@
 # Health & Clinic — UI/UX redesign and Super Admin permission ownership (16 Dec 2026)
 
+> **Superseded in part (18 Dec 2026):** Health & Clinic no longer uses field or file encryption, key rings, certificates, `RealDataApproved`, `SyntheticDataOnly` or a records lock; clinic records are stored like every other module's and reached through sign-in, permissions, consent and the access log. Current record: `docs/erp/HEALTH_CLINIC_NO_ENCRYPTION_2026-12-18.md`.
+
 Owner directive: "THRYD — Complete Health & Clinic UI/UX Redesign + Super Admin Permission Ownership". No Git commands, no database
 migration, no change to live data. All testing on the test database (`SchoolManagementDb_TestsErp`) and the synthetic clinic-dev
 database (`SchoolManagementDb_ClinicDev`, http://localhost:5016).

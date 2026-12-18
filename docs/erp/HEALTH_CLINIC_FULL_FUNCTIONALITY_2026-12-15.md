@@ -1,5 +1,7 @@
 # Health & Clinic: full functionality (Phase 1f), 15 December 2026
 
+> **Superseded in part (18 Dec 2026):** Health & Clinic no longer uses field or file encryption, key rings, certificates, `RealDataApproved`, `SyntheticDataOnly` or a records lock; clinic records are stored like every other module's and reached through sign-in, permissions, consent and the access log. Current record: `docs/erp/HEALTH_CLINIC_NO_ENCRYPTION_2026-12-18.md`.
+
 **Directive:** "THRYD Health & Clinic — Full Functionality Directive" from the owner (final business decision-maker), 15 Dec 2026.
 **Decisions:** recorded as final in `HEALTH_CLINIC_IMPLEMENTATION_BLUEPRINT.md` §0.6 (revision 5).
 **Companion records:** `HEALTH_CLINIC_PRODUCTION_READINESS_CHECKLIST.md` (gates), `HEALTH_CLINIC_PRODUCTION_ROLLOUT_2026-12-15.md` (1a–1d live rollout), `HEALTH_CLINIC_PHASE1C_1E_REPORT.md`.

@@ -1,5 +1,7 @@
 # Health & Clinic Phase 2: the complete school clinic (clinic day), 16 Dec 2026
 
+> **Superseded in part (18 Dec 2026):** Health & Clinic no longer uses field or file encryption, key rings, certificates, `RealDataApproved`, `SyntheticDataOnly` or a records lock; clinic records are stored like every other module's and reached through sign-in, permissions, consent and the access log. Current record: `docs/erp/HEALTH_CLINIC_NO_ENCRYPTION_2026-12-18.md`.
+
 Directive: "THRYD — Complete School Clinic Implementation" (spec `العيادة المدرسية في THRYD.html`). Phase 2 builds on the Phase 1a–1f foundation: consent gates, encrypted fields and files, the access log, visits, medication records, injuries and sick leave all stay as they are.
 
 **Database status first (updated 16 Dec 2026, 14:30):**

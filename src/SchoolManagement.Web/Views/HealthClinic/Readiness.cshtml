@@ -1,8 +1,8 @@
 @model SchoolManagement.Web.Services.HealthClinic.ClinicReadinessPage
 @using SchoolManagement.Web.Services.HealthClinic
 @*
-    Health & Clinic → Settings → Readiness (SetupManage, read-only). What THRYD checks itself before real medical data, and the
-    legal and governance items it cannot check. Nothing here switches real data on.
+    Health & Clinic → Settings → Readiness (SetupManage, read-only). What THRYD checks itself, and the
+    legal and governance items it cannot check. It changes nothing.
 *@
 @{
     ViewData["Title"] = "Readiness · Health & Clinic";
@@ -22,12 +22,7 @@
         </div>
     </div>
 
-    <p class="hc-banner @(Model.RecordsLocked ? "hc-banner--warn" : "")" role="status">@Ui.Icon(Model.RecordsLocked ? "lock" : "check")<span>@(Model.KeysMissing
-        ? "Clinical records are locked on this server: real medical data is approved, but the production key ring is not installed here (HealthClinic:KeyRing). Nothing is encrypted, decrypted or stored until it is installed and the application restarted."
-        : Model.RealDataApproved
-        ? "Clinical records are open on this installation, encrypted with the production key ring. Every record still needs the guardian's consent, a clinic permission and leaves an access-log entry."
-        : Model.Synthetic ? "This is a synthetic test database: records open under the development key, never real data."
-        : "Clinical records are locked on this installation (HealthClinic:RealDataApproved is false).")</span></p>
+    <p class="hc-banner" role="status">@Ui.Icon("check")<span>Clinical records are open to permitted staff. Every record still needs the guardian's consent, a clinic permission and leaves an access-log entry.</span></p>
 
     @foreach (var (title, items, id) in new[] { ("Checked by THRYD", Model.Technical, "tech"), ("Clinic day setup", Model.Operational, "day"), ("Legal and governance: the school's responsibility (not checked by THRYD)", Model.Legal, "legal") })
     {
@@ -52,17 +47,4 @@
         </section>
     }
 
-    @if (!Model.RealDataApproved)
-    {
-    <section class="card">
-        <div class="card__head"><div><h2 class="card__title">@Ui.Icon("lock")Switching real data on</h2></div></div>
-        <div class="card__body">
-            <ol class="hc-list">
-                <li>Configure the production key ring (HealthClinic:KeyRing) and run <code>clinic-keyring init</code>; back up the certificate and the key folder.</li>
-                <li>Set <code>HealthClinic:RealDataApproved=true</code> in the server's configuration and restart. Records stay locked until the key ring holds a key; a key ring whose keys cannot be read stops THRYD at startup.</li>
-            </ol>
-            <p class="hint">Full steps: docs/erp/HEALTH_CLINIC_PRODUCTION_READINESS_CHECKLIST.md.</p>
-        </div>
-    </section>
-    }
 </div>

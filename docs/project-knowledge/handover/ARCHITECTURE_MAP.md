@@ -1,5 +1,7 @@
 # THRYD — architecture map
 
+> **Superseded in part (18 Dec 2026):** Health & Clinic no longer uses field or file encryption, key rings, certificates, `RealDataApproved`, `SyntheticDataOnly` or a records lock; clinic records are stored like every other module's and reached through sign-in, permissions, consent and the access log. Current record: `docs/erp/HEALTH_CLINIC_NO_ENCRYPTION_2026-12-18.md`.
+
 2026-12-14, read-only. Tags: **[V]** verified in source today, **[D]** documented, **[R]** previously reported, **[U]**
 unverified. Paths are relative to `src/SchoolManagement.Web/`.
 

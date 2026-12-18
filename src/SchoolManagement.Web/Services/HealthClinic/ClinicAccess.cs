@@ -205,8 +205,7 @@ public static class ClinicCatalog
 /// including any permission added later: it is a rule of the role, never a stored assignment, and nothing has to be granted to the
 /// Super Admin. Every other account holds only the clinic permissions the Super Admin gave it on the Permissions page (by name, or
 /// through a position or role type). Every clinic request needs a verified sign-in: with sign-in switched off, anonymous, or
-/// "Working as" (never verified), nothing is allowed. The server-wide record lock and switched-off features apply to everyone,
-/// and the clinical prerequisites stay (a verified doctor credential to prescribe, consent for clinical text). Every service
+/// "Working as" (never verified), nothing is allowed. Switched-off features apply to everyone, and the clinical prerequisites stay (a verified doctor credential to prescribe, consent for clinical text). Every service
 /// method checks here; hiding a link is never the guard.
 /// </summary>
 public interface IClinicAccess
@@ -216,12 +215,6 @@ public interface IClinicAccess
 
     /// <summary>Sign-in is required and this request comes from a signed-in account.</summary>
     bool Verified { get; }
-
-    /// <summary>
-    /// Clinical records are locked on this server (real medical data not approved, database not synthetic): only the permissions in
-    /// <see cref="ClinicAccess.AvailableWhileRecordsLocked"/> answer true, break-glass and staff notices are unavailable.
-    /// </summary>
-    bool RecordsLocked { get; }
 
     /// <summary>A verified Super Admin: holds every clinic permission automatically and gives the permissions of every other account.</summary>
     bool IsVerifiedSuperAdmin { get; }
@@ -248,16 +241,7 @@ public sealed class ClinicAccess(IModuleAccess modules, ICurrentUser user, IOpti
 {
     public const string SignInRequired = "Health & Clinic requires sign-in.";
 
-    /// <summary>
-    /// What stays usable while clinical records are locked (<see cref="HealthClinicOptions.RecordsLocked"/>): the overview counts, the
-    /// access log and clinic setup. None of them records or shows a student's clinic data. (The Permissions page is the verified
-    /// Super Admin's and does not depend on a permission.)
-    /// </summary>
-    public static readonly IReadOnlySet<ClinicPermission> AvailableWhileRecordsLocked =
-        new HashSet<ClinicPermission> { ClinicPermission.OverviewView, ClinicPermission.AccessLogView, ClinicPermission.SetupManage };
-
     public bool Enabled => options.CurrentValue.Enabled;
-    public bool RecordsLocked => options.CurrentValue.RecordsLocked;
     public bool Verified => accounts.CurrentValue.RequireAuthentication && user.IsVerified;
     public bool IsVerifiedSuperAdmin => Enabled && Verified && user.IsSuperAdmin;
     public int? StaffId => Verified ? user.StaffId : null;
@@ -265,10 +249,9 @@ public sealed class ClinicAccess(IModuleAccess modules, ICurrentUser user, IOpti
     public async Task<bool> HasAsync(ClinicPermission permission, CancellationToken ct = default)
     {
         if (!Enabled || !Verified || !Enum.IsDefined(permission)) return false;
-        if (RecordsLocked && !AvailableWhileRecordsLocked.Contains(permission)) return false;
         if (await FeatureOffAsync(permission, ct) is not null) return false;
         // The verified Super Admin holds every clinic permission, present and future (owner decision, 16 Dec 2026): no grant is
-        // stored or needed. The record lock and switched-off features above still apply.
+        // stored or needed. Switched-off features above still apply.
         if (user.IsSuperAdmin) return true;
         // A staff account: only whole-school clinic grants count (ModuleAccess's Super Admin shortcut never applies here).
         return (await modules.ReachAsync(ErpModule.HealthClinic, (int)permission, ct)).All;
@@ -286,7 +269,6 @@ public sealed class ClinicAccess(IModuleAccess modules, ICurrentUser user, IOpti
     public async Task EnsureAsync(ClinicPermission permission, CancellationToken ct = default)
     {
         EnsureVerified();
-        if (RecordsLocked && !AvailableWhileRecordsLocked.Contains(permission)) throw new ModuleAccessDeniedException(options.CurrentValue.LockedMessage);
         if (await FeatureOffAsync(permission, ct) is { } off) throw new ModuleAccessDeniedException(ClinicWorkflowLabels.FeatureOff(off));
         if (!await HasAsync(permission, ct)) throw new ModuleAccessDeniedException();
     }

@@ -2,9 +2,8 @@
 @using SchoolManagement.Web.Services.HealthClinic
 @inject IClinicAccess Clinic
 @inject IClinicSetupService ClinicSetup
-@inject Microsoft.Extensions.Options.IOptionsMonitor<HealthClinicOptions> ClinicOptions
 @*
-    Health & Clinic: the clinic header (identity, operating status from the configured hours, records state) and the module's
+    Health & Clinic: the clinic header (identity, operating status from the configured hours) and the module's
     grouped navigation: four groups, each with its pages. Every entry follows the permissions (the Super Admin holds them all);
     every page still checks its own permission on the server. Model = the current page's key.
 *@
@@ -75,8 +74,6 @@
         _ => "warn",
     };
     var hours = p.OpensAt is { } o && p.ClosesAt is { } c ? TimeText.Range(o, c) : null;
-    var locked = ClinicOptions.CurrentValue.RecordsLocked;
-    var synthetic = !ClinicOptions.CurrentValue.RealDataApproved && !locked;
 }
 <div class="hc-shell">
     <header class="hc-identity">
@@ -87,18 +84,7 @@
         </div>
         <div class="hc-identity__chips">
             <span class="hc-chip @(statusTone.Length > 0 ? $"hc-chip--{statusTone}" : "")" title="From the clinic's configured days and hours"><span class="hc-chip__dot" aria-hidden="true"></span>@profile.StatusText@(hours is not null && profile.Status is not null ? $" · {hours}" : "")</span>
-            @if (locked)
-            {
-                <span class="hc-chip hc-chip--warn">@Ui.Icon("lock")Records locked</span>
-            }
-            else if (synthetic)
-            {
-                <span class="hc-chip hc-chip--warn">@Ui.Icon("alert-triangle")Synthetic test data</span>
-            }
-            else
-            {
-                <span class="hc-chip hc-chip--brand">@Ui.Icon("shield-check")Access logged</span>
-            }
+            <span class="hc-chip hc-chip--brand">@Ui.Icon("shield-check")Access logged</span>
         </div>
     </header>
     @if (visibleGroups.Count > 0)
@@ -125,11 +111,3 @@
         </nav>
     }
 </div>
-@if (locked)
-{
-    <p class="hc-banner hc-banner--dev" role="status">@Ui.Icon("lock")<span>@ClinicOptions.CurrentValue.LockedBanner</span></p>
-}
-else if (synthetic)
-{
-    <p class="hc-banner hc-banner--dev" role="status">@Ui.Icon("alert-triangle")<span>@HealthClinicOptions.DevelopmentBanner</span></p>
-}

@@ -56,7 +56,6 @@ public sealed class BreakGlassStartPage
     public required string AccountHolder { get; init; }
     public required int Minutes { get; init; }
     public required bool ActorIsIndividual { get; init; }
-    public required bool RealDataApproved { get; init; }
 
     /// <summary>This account's session for the student that is still running, if any.</summary>
     public HealthBreakGlassSession? Active { get; init; }
@@ -95,13 +94,12 @@ public sealed class BreakGlassService(SchoolDbContext db, IClinicAccess clinic, 
 {
     public const string RecordType = "BreakGlassSession";
     public const string NotIndividual =
-        "Break-glass on real medical records needs a verified individual Super Admin account. The shared Super Admin account cannot be used.";
+        "Break-glass needs a verified individual Super Admin account. The shared Super Admin account cannot be used.";
     public const string OnlySuperAdmin = "Only a signed-in Super Admin can start break-glass access.";
 
     public async Task<BreakGlassStartPage?> StartPageAsync(int studentId, CancellationToken ct = default)
     {
         EnsureSuperAdmin();
-        EnsureRecordsOpen();
         var student = await StudentAsync(studentId, ct);
         if (student is null) return null;
         var now = SchoolTime.Current.UtcNow;
@@ -112,17 +110,16 @@ public sealed class BreakGlassService(SchoolDbContext db, IClinicAccess clinic, 
         return new BreakGlassStartPage
         {
             Student = student, AccountHolder = Holder(), Minutes = (int)options.CurrentValue.BreakGlassDuration.TotalMinutes,
-            ActorIsIndividual = await individuals.IsIndividualAsync(user, ct), RealDataApproved = options.CurrentValue.RealDataApproved, Active = active,
+            ActorIsIndividual = await individuals.IsIndividualAsync(user, ct), Active = active,
         };
     }
 
     public async Task<ServiceResult> StartAsync(int studentId, BreakGlassForm form, CancellationToken ct = default)
     {
         EnsureSuperAdmin();
-        EnsureRecordsOpen();
         var o = options.CurrentValue;
         var individual = await individuals.IsIndividualAsync(user, ct);
-        if (o.RealDataApproved && !individual) return ServiceResult.Fail("", NotIndividual);
+        if (!individual) return ServiceResult.Fail("", NotIndividual);
         var student = await StudentAsync(studentId, ct);
         if (student is null) return ServiceResult.Fail("", "This student no longer exists.");
 
@@ -167,12 +164,11 @@ public sealed class BreakGlassService(SchoolDbContext db, IClinicAccess clinic, 
     public async Task<BreakGlassSessionPage?> OpenAsync(int sessionId, CancellationToken ct = default)
     {
         EnsureSuperAdmin();
-        EnsureRecordsOpen();
         var session = await OwnSessionAsync(sessionId, ct);
         if (session is null) return null;
         var now = SchoolTime.Current.UtcNow;
         if (!session.IsActiveAt(now)) throw new BreakGlassExpiredException();
-        if (options.CurrentValue.RealDataApproved && (!session.ActorIsIndividual || !await individuals.IsIndividualAsync(user, ct)))
+        if (!session.ActorIsIndividual || !await individuals.IsIndividualAsync(user, ct))
             throw new Erp.ModuleAccessDeniedException(NotIndividual);
         var student = await StudentAsync(session.StudentId, ct);
         if (student is null) return null;
@@ -240,13 +236,6 @@ public sealed class BreakGlassService(SchoolDbContext db, IClinicAccess clinic, 
     {
         clinic.EnsureVerified();
         if (!clinic.IsVerifiedSuperAdmin || string.IsNullOrEmpty(user.AccountId)) throw new Erp.ModuleAccessDeniedException(OnlySuperAdmin);
-    }
-
-    // Clinical records locked (real medical data not approved on a real database): there is nothing to break the glass for, and
-    // starting a session would record a real student's name with a reason. Ending a session stays possible.
-    private void EnsureRecordsOpen()
-    {
-        if (clinic.RecordsLocked) throw new Erp.ModuleAccessDeniedException(options.CurrentValue.LockedMessage);
     }
 
     private Task<HealthBreakGlassSession?> OwnSessionAsync(int sessionId, CancellationToken ct)

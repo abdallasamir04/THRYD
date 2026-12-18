@@ -131,7 +131,6 @@ public sealed class ClinicNotificationService(ClinicDayKit kit, IEnumerable<IGua
 
     /// <summary>Health &amp; Clinic is English-only (owner decision, 16 Dec 2026): guardian messages and their templates are in English.</summary>
     public const string ClinicMessageLanguage = "en";
-    private const string Table = "GuardianNotifications";
     private SchoolManagement.Web.Data.SchoolDbContext Db => kit.Db;
 
     /// <summary>Built-in wording (no diagnosis, no clinical detail). {student}, {time} and {phone} are filled in.</summary>
@@ -203,7 +202,7 @@ public sealed class ClinicNotificationService(ClinicDayKit kit, IEnumerable<IGua
             Status = NotificationStatus.Prepared, NextAttemptAt = now, CreatedBy = kit.Actor() ?? "System", UpdatedBy = kit.Actor() ?? "System",
             Recipient = ModuleActivityLog.Cut(string.IsNullOrWhiteSpace(email) ? phone : email, GuardianNotification.RecipientMaxLength),
         };
-        n.Body = kit.Seal(body, Table, nameof(n.Body), n.RecordKey)!;
+        n.Body = body!;
         Db.GuardianNotifications.Add(n);
         await Db.SaveChangesAsync(ct);
         if (visitId is { } vid && await Db.ClinicVisits.FirstOrDefaultAsync(x => x.Id == vid, ct) is { } visit)
@@ -239,7 +238,7 @@ public sealed class ClinicNotificationService(ClinicDayKit kit, IEnumerable<IGua
             var recipient = provider.Channel == NotificationChannel.Email ? email! : n.Guardian.Phone;
             n.Channel = provider.Channel;
             n.Recipient = ModuleActivityLog.Cut(recipient, GuardianNotification.RecipientMaxLength);
-            result = await provider.SendAsync(recipient, kit.Open(n.Body, Table, nameof(n.Body), n.RecordKey) ?? "", ct);
+            result = await provider.SendAsync(recipient, n.Body ?? "", ct);
             switch (result.Result)
             {
                 case DeliveryAttemptResult.Delivered:
@@ -321,7 +320,7 @@ public sealed class ClinicNotificationService(ClinicDayKit kit, IEnumerable<IGua
         {
             Rows = rows.Select(n => new NotificationRow(n.Id, n.CreatedAt, n.StudentId, n.Student, n.VisitId, n.VisitNumber, n.Guardian, n.Phone, n.Recipient, n.Event, n.Language, n.Channel,
                 n.Status, n.Attempts, n.LastError, n.DeliveredAt, n.ManualContactAt, n.ManualContactBy, n.ManualOutcome, n.GuardianResponded, n.RequiresResponse,
-                canSend ? kit.Open(n.Body, Table, nameof(GuardianNotification.Body), n.RecordKey) : null, SaVersion.Encode(n.RowVersion))).ToList(),
+                canSend ? n.Body : null, SaVersion.Encode(n.RowVersion))).ToList(),
             Providers = providers.Select(p => (p.Name, p.Configured, p.Channel)).ToList(), Filter = filter, CanSend = canSend,
             MaxAttempts = Math.Clamp(options.CurrentValue.MaxAttempts, 1, 10),
         };
@@ -352,7 +351,7 @@ public sealed class ClinicNotificationService(ClinicDayKit kit, IEnumerable<IGua
         n.ManualChannel = ch;
         n.ManualOutcome = outcome;
         n.GuardianResponded = form.Responded;
-        n.ResponseNote = kit.Seal(SaText.Clean(form.Note, GuardianNotification.NoteMaxLength), Table, nameof(n.ResponseNote), n.RecordKey);
+        n.ResponseNote = SaText.Clean(form.Note, GuardianNotification.NoteMaxLength);
         n.NextAttemptAt = null;
         n.UpdatedBy = kit.Actor();
         kit.Activity.Add(ErpModule.HealthClinic, RecordType, n.Id, "Manual contact recorded", $"{ch} · {outcome}");
@@ -421,7 +420,7 @@ public sealed class ClinicNotificationDispatcher(IServiceScopeFactory scopes, IO
         try { await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken); } catch (OperationCanceledException) { return; }
         while (!stoppingToken.IsCancellationRequested)
         {
-            if (clinic.CurrentValue.Enabled && !clinic.CurrentValue.RecordsLocked)
+            if (clinic.CurrentValue.Enabled)
             {
                 try
                 {

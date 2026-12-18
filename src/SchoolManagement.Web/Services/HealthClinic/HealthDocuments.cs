@@ -144,7 +144,7 @@ public interface IAdmissionHealthUploadService
 /// <summary>
 /// The write-only admission upload of a health document (blueprint O12, §6.6). Checks, in order: verified sign-in and the
 /// module switched on; permission 56; the person's admission access to the application; the application exists and is
-/// open; the type is active and classified as a health document; the file limits. The file is encrypted into clinic storage
+/// open; the type is active and classified as a health document; the file limits. The file is saved into clinic storage
 /// and owned by the application; the Student Affairs checklist row records receipt with metadata only (no file in the
 /// Student Affairs store). Audited without the file name. Nothing here opens, lists or previews a clinic file.
 /// </summary>
@@ -169,7 +169,7 @@ public sealed class AdmissionHealthUploadService(SchoolDbContext db, IClinicAcce
         if (type.IsHealthDocument is null) return ServiceResult.Fail("", HealthDocumentLabels.NotClassified);
         if (type.IsHealthDocument == false) return ServiceResult.Fail("", "This is not a health document type: use the normal document upload.");
         if (file is null) return ServiceResult.Fail("File", "Choose the file to upload.");
-        var (stored, error) = await ClinicUploads.SaveAsync(store, file, ct);                           // 6 (checked, then encrypted)
+        var (stored, error) = await ClinicUploads.SaveAsync(store, file, ct);                           // 6 (checked, then saved)
         if (error is not null) return ServiceResult.Fail("File", error);
         try
         {

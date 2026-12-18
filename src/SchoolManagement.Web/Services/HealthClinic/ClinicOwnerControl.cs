@@ -17,7 +17,7 @@ namespace SchoolManagement.Web.Services.HealthClinic;
 // The owner's directive of 15 December 2026 makes the school's own Super Admin the final business decision-maker for Health &
 // Clinic. These services turn the decisions that were open (O6, O7, O9, the controlled-medicine procedure) into settings the
 // Super Admin controls, give the Super Admin a secure, audited way to hold explicit clinical permissions, and add the medicine
-// catalogue. Security controls (verified sign-in, explicit permissions, consent checks, encryption, logging) are unchanged.
+// catalogue. Security controls (verified sign-in, explicit permissions, consent checks, logging) are unchanged.
 
 /// <summary>A part of the clinic the school can switch off (Settings → Workflows). Numbers are stored: never reuse one.</summary>
 public enum ClinicFeature
@@ -551,11 +551,6 @@ public sealed record ReadinessItem(string Code, string Title, ReadinessState Sta
 
 public sealed class ClinicReadinessPage
 {
-    public required bool RecordsLocked { get; init; }
-    public required bool RealDataApproved { get; init; }
-    /// <summary>Real data is approved, but this server has no production key: records are locked for that reason.</summary>
-    public bool KeysMissing { get; init; }
-    public required bool Synthetic { get; init; }
     public required IReadOnlyList<ReadinessItem> Technical { get; init; }
     public required IReadOnlyList<ReadinessItem> Legal { get; init; }
     /// <summary>The clinic day's operational setup: what is configured, and what a named person (school, doctor, provider) must still enter.</summary>
@@ -568,19 +563,17 @@ public interface IClinicReadinessService
 }
 
 /// <summary>
-/// Health &amp; Clinic → Settings → Readiness (SetupManage). What THRYD checks itself for real medical data (key ring, sign-in,
-/// Data Protection keys, individual Super Admin accounts, clinic area, document classification) and the legal and governance items
-/// it cannot check, which are the school's responsibility and are never shown as done. It changes nothing: real data is a
-/// configuration step (<c>HealthClinic:RealDataApproved</c>), which the application refuses without the production key ring.
+/// Health &amp; Clinic → Settings → Readiness (SetupManage). What THRYD checks itself (sign-in, Data Protection keys, individual
+/// Super Admin accounts, clinic area, document classification) and the legal and governance items it cannot check, which are the
+/// school's responsibility and are never shown as done. It changes nothing.
 /// </summary>
-public sealed class ClinicReadinessService(SchoolDbContext db, IClinicAccess clinic, IOptionsMonitor<HealthClinicOptions> options,
-    IOptionsMonitor<AccountOptions> accounts, IClinicKeyRing keys, IConfiguration configuration, IClinicSettingsService settings,
+public sealed class ClinicReadinessService(SchoolDbContext db, IClinicAccess clinic,
+    IOptionsMonitor<AccountOptions> accounts, IConfiguration configuration, IClinicSettingsService settings,
     IEnumerable<IGuardianMessageProvider> providers) : IClinicReadinessService
 {
     public async Task<ClinicReadinessPage> PageAsync(CancellationToken ct = default)
     {
         await clinic.EnsureAsync(ClinicPermission.SetupManage, ct);
-        var o = options.CurrentValue;
         var shared = accounts.CurrentValue.SuperAdminEmail.Trim().ToUpperInvariant();
         var individualSuperAdmins = await (from u in db.Users
                                            join ur in db.UserRoles on u.Id equals ur.UserId
@@ -591,32 +584,22 @@ public sealed class ClinicReadinessService(SchoolDbContext db, IClinicAccess cli
                                            select u.Id).Distinct().CountAsync(ct);
         var unassessed = await db.StudentDocumentTypes.CountAsync(t => t.IsHealthDocument == null, ct);
         var area = await settings.GetAsync(ct);
-        var keyState = keys switch
-        {
-            _ when o.RealDataApproved && o.ProductionKeysMissing => (ReadinessState.Open, "Real data is approved, but no production key is installed on this server (HealthClinic:KeyRing is not configured or its folder holds no key): records stay locked and nothing is encrypted or stored. Install the key ring and restart. Never run clinic-keyring init where encrypted values exist (docs/erp/sql/HealthClinic_encrypted_values_scan.sql)."),
-            ProductionClinicKeyRing => (ReadinessState.Done, "The certificate-wrapped production key ring is configured and was read at startup."),
-            UnavailableClinicKeyRing => (ReadinessState.Open, "No clinic key is loaded (records locked). Configure HealthClinic:KeyRing and run clinic-keyring init (checklist §3.2)."),
-            _ when keys.IsDevelopmentKey => (ReadinessState.Open, "The development key is in use (synthetic databases only). Real data needs the production key ring."),
-            _ => (ReadinessState.Open, "Not configured."),
-        };
         var dataProtection = !string.IsNullOrWhiteSpace(configuration["DataProtection:KeyDirectory"]);
         var technical = new List<ReadinessItem>
         {
             new("G9", "Sign-in required", accounts.CurrentValue.RequireAuthentication ? ReadinessState.Done : ReadinessState.Open,
                 accounts.CurrentValue.RequireAuthentication ? "Authentication:Enabled is true; the clinic refuses every unverified request." : "Set Authentication:Enabled=true."),
-            new("G6", "Production clinic key ring", keyState.Item1, keyState.Item2),
             new("D14", "Data Protection key ring", dataProtection || OperatingSystem.IsWindows() ? ReadinessState.Done : ReadinessState.Open,
                 dataProtection ? "DataProtection:KeyDirectory is set."
                 : OperatingSystem.IsWindows() ? "The default key store is used: on this Windows server the sign-in keys persist in the account's profile, protected by DPAPI. Set DataProtection:KeyDirectory only when moving to another host (checklist §3.1)."
                 : "Not set: sign-in cookies use the default key store (checklist §3.1)."),
             new("G15", "Individual Super Admin account", individualSuperAdmins > 0 ? ReadinessState.Done : ReadinessState.Open,
                 individualSuperAdmins > 0 ? $"{individualSuperAdmins} Super Admin account(s) belong to one person." :
-                "Only the shared Super Admin account exists. The Super Admin role holds every clinic permission, so the clinic works with it; break-glass on real data needs a personal account: give your own staff account the Super Admin role on the Accounts page."),
+                "Only the shared Super Admin account exists. The Super Admin role holds every clinic permission, so the clinic works with it; break-glass needs a personal account: give your own staff account the Super Admin role on the Accounts page."),
             new("G7", "Document types classified", unassessed == 0 ? ReadinessState.Done : ReadinessState.Open,
                 unassessed == 0 ? "Every document type has a health classification." : $"{unassessed} document type(s) are not assessed: their uploads are refused until classified (Settings)."),
             new("Setup", "Clinic area", area.ClinicAreaValid ? ReadinessState.Done : ReadinessState.Open,
                 area.ClinicAreaValid ? $"{area.ClinicAreaName}." : "Choose an active Floor Management Nurse room (Settings → Clinic settings)."),
-            new("G14", "Independent cryptographic review", ReadinessState.Owner, "Recommended, not a lock: a reviewer independent of the implementer reviews ClinicCrypto, ClinicKeyRings and the key procedures (checklist §3.3). Not done."),
         };
         var legal = new List<ReadinessItem>
         {
@@ -631,7 +614,7 @@ public sealed class ClinicReadinessService(SchoolDbContext db, IClinicAccess cli
         };
         return new ClinicReadinessPage
         {
-            RecordsLocked = o.RecordsLocked, RealDataApproved = o.RealDataApproved, KeysMissing = o.RealDataApproved && o.ProductionKeysMissing, Synthetic = o.SyntheticDataOnly, Technical = technical, Legal = legal,
+            Technical = technical, Legal = legal,
             Operational = await OperationalAsync(ct),
         };
     }

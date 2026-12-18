@@ -88,28 +88,29 @@ public sealed class HealthClinicSecurityTests(DbFixture fx)
     private static AccountOptions SignInOn => new() { RequireAuthentication = true };
 
     private static ClinicAccess Clinic(ICurrentUser user, IModuleAccess modules, bool enabled = true, bool signIn = true) =>
-        new(modules, user, new Monitor<AccountOptions>(new AccountOptions { RequireAuthentication = signIn }), new Monitor<HealthClinicOptions>(new HealthClinicOptions { Enabled = enabled, SyntheticDataOnly = true }));
+        new(modules, user, new Monitor<AccountOptions>(new AccountOptions { RequireAuthentication = signIn }), new Monitor<HealthClinicOptions>(new HealthClinicOptions { Enabled = enabled }));
 
     private sealed record Clinical(IServiceScope Scope, SchoolDbContext Db, BreakGlassService BreakGlass, ClinicAccessLogService Log, ClinicAccessRecorder Recorder) : IDisposable
     {
         public void Dispose() => Scope.Dispose();
     }
 
-    private Clinical As(ICurrentUser user, IClinicAccess clinic, bool realData = false, bool individual = false)
+    private Clinical As(ICurrentUser user, IClinicAccess clinic, bool individual = true)
     {
         var scope = fx.Factory.Services.CreateScope();
         var sp = scope.ServiceProvider;
         var db = sp.GetRequiredService<SchoolDbContext>();
         var recorder = new ClinicAccessRecorder(db, new SensitiveAccessLogger(db, user, sp.GetRequiredService<IHttpContextAccessor>()));
-        var options = new Monitor<HealthClinicOptions>(new HealthClinicOptions { Enabled = true, RealDataApproved = realData, SyntheticDataOnly = !realData });
+        var options = new Monitor<HealthClinicOptions>(new HealthClinicOptions { Enabled = true });
         return new Clinical(scope, db, new BreakGlassService(db, clinic, user, new Individual(individual), options, new ModuleActivityLog(db, user), recorder),
             new ClinicAccessLogService(db, clinic, user), recorder);
     }
 
-    private Clinical AsSuperAdmin(string account, bool realData = false, bool individual = false)
+    /// <summary>A verified Super Admin; an individual (one person's) account unless <paramref name="individual"/> is false.</summary>
+    private Clinical AsSuperAdmin(string account, bool individual = true)
     {
         var admin = new Person(superAdmin: true, accountId: account, name: "Super Admin");
-        return As(admin, Clinic(admin, new FixedModules(admin)), realData, individual);
+        return As(admin, Clinic(admin, new FixedModules(admin)), individual);
     }
 
     private Clinical AsStaff(int staffId, params ClinicPermission[] held)
@@ -202,21 +203,12 @@ public sealed class HealthClinicSecurityTests(DbFixture fx)
         var sp = scope.ServiceProvider;
         Assert.IsType<ClinicAccess>(sp.GetRequiredService<IClinicAccess>());
         Assert.IsType<LinkedPersonSuperAdminPolicy>(sp.GetRequiredService<IIndividualAccountPolicy>());
-        Assert.IsType<DevelopmentClinicKeyRing>(sp.GetRequiredService<IClinicKeyRing>());       // the fixture's database is synthetic
-        Assert.IsType<EncryptedClinicFileStore>(sp.GetRequiredService<IClinicFileStore>());
+        Assert.IsType<ClinicFileStore>(sp.GetRequiredService<IClinicFileStore>());
         // ClinicAccess is the application's only clinic policy (full-access doubles live in the tests).
         Assert.Equal([typeof(ClinicAccess)], typeof(Program).Assembly.GetTypes().Where(t => t.IsClass && typeof(IClinicAccess).IsAssignableFrom(t)).ToArray());
-        // The code defaults are the safe ones: off, real data not approved, not synthetic, so records locked.
-        var defaults = new HealthClinicOptions();
-        Assert.False(defaults.Enabled);
-        Assert.False(defaults.RealDataApproved);
-        Assert.False(defaults.SyntheticDataOnly);
-        Assert.True(defaults.RecordsLocked);
-        Assert.False(defaults.KeyRing.IsConfigured);
-        // The application (appsettings.json, as on the live server) switches the module on, never approves real data.
-        var options = sp.GetRequiredService<IOptions<HealthClinicOptions>>().Value;
-        Assert.True(options.Enabled);
-        Assert.False(options.RealDataApproved);
+        // The code default is off; the application (appsettings.json, the same everywhere) switches the module on.
+        Assert.False(new HealthClinicOptions().Enabled);
+        Assert.True(sp.GetRequiredService<IOptions<HealthClinicOptions>>().Value.Enabled);
         Assert.Equal(8, (int)StaffAccessRule.HealthClinic);
         Assert.Equal(7, (int)StaffAccessRule.StudentAffairs);
     }
@@ -259,7 +251,7 @@ public sealed class HealthClinicSecurityTests(DbFixture fx)
     public async Task Switched_on_the_clinic_refuses_to_start_on_a_database_missing_migrations_and_switched_off_reads_nothing()
     {
         static IServiceProvider Host(bool enabled, string database) => new ServiceCollection()
-            .AddSingleton(Options.Create(new HealthClinicOptions { Enabled = enabled, SyntheticDataOnly = true }))
+            .AddSingleton(Options.Create(new HealthClinicOptions { Enabled = enabled }))
             .AddDbContext<SchoolDbContext>(o => o.UseSqlServer($"Server=.;Database={database};Trusted_Connection=True;TrustServerCertificate=True"))
             .BuildServiceProvider();
         var missing = "SchoolManagementDb_NoSuchDatabase_" + DbFixture.Unique();               // never created: every migration is pending
@@ -318,6 +310,41 @@ public sealed class HealthClinicSecurityTests(DbFixture fx)
         return (await SignInAsync(AdminEmail, password), id);
     }
 
+    /// <summary>A signed-in individual Super Admin: a staff member's own account given the Super Admin role (the only kind that can
+    /// use break-glass). Disposing it removes the role and disables the account, leaving the test database's one Super Admin.</summary>
+    private sealed class IndividualAdmin(HttpClient client, string accountId, int staffId, string email, Func<Task> undo) : IAsyncDisposable
+    {
+        public HttpClient Client => client;
+        public string AccountId => accountId;
+        public int StaffId => staffId;
+        public string Email => email;
+        public async ValueTask DisposeAsync() => await undo();
+    }
+
+    private async Task<IndividualAdmin> IndividualSuperAdminAsync()
+    {
+        var (staffId, _) = await fx.NewTeacherAsync();
+        GeneratedCredential credential;
+        string id;
+        using (var scope = SignedInHost.Services.CreateScope())
+        {
+            var provisioning = Provisioning(scope.ServiceProvider);
+            var (result, c) = await provisioning.CreateForPersonAsync(staffId, false);
+            Assert.True(result.Succeeded, string.Join(" | ", result.Errors.Select(e => e.Value)));
+            credential = c!;
+            id = (await scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>().FindByEmailAsync(credential.Email))!.Id;
+            Assert.True((await provisioning.SetRoleAsync(id, AppRoles.SuperAdmin)).Succeeded);
+        }
+        var client = await SignInAsync(credential.Email, credential.Password);
+        return new IndividualAdmin(client, id, staffId, credential.Email, async () =>
+        {
+            using var scope = SignedInHost.Services.CreateScope();
+            var provisioning = Provisioning(scope.ServiceProvider);
+            await provisioning.SetRoleAsync(id, AppRoles.Staff);
+            await provisioning.SetDisabledAsync(id, true);
+        });
+    }
+
     private async Task<(HttpClient Client, int StaffId)> StaffAsync(params ClinicPermission[] grants)
     {
         var (staffId, _) = await fx.NewTeacherAsync();
@@ -365,7 +392,8 @@ public sealed class HealthClinicSecurityTests(DbFixture fx)
         var overview = await lead.GetAsync("/clinic");
         Assert.Equal(HttpStatusCode.OK, overview.StatusCode);
         var html = await overview.Content.ReadAsStringAsync();
-        Assert.Contains(HealthClinicOptions.DevelopmentBanner, html);
+        Assert.DoesNotContain("Development / test data only", html);                          // no development or lock banner
+        Assert.DoesNotContain("Records locked", html);
         Assert.Contains("href=\"/clinic\"", html[..html.IndexOf("</aside>", StringComparison.Ordinal)]);   // sidebar: held permission
         Assert.Contains("no-store", overview.Headers.CacheControl!.ToString());
         Assert.Contains("noindex", string.Join(",", overview.Headers.GetValues("X-Robots-Tag")));
@@ -401,14 +429,26 @@ public sealed class HealthClinicSecurityTests(DbFixture fx)
     [Fact]
     public async Task Break_glass_records_the_signed_in_account_never_a_typed_name_and_logs_each_access()
     {
-        var (admin, accountId) = await SuperAdminAsync();
         var student = await StudentAsync();
+        // The shared Super Admin account is nobody's own account: the page says so and starting is refused.
+        var (shared, _) = await SuperAdminAsync();
+        Assert.Contains("not a verified individual account", await shared.GetStringAsync($"/clinic/break-glass/{student}"));
+        var sharedStart = await shared.PostAsync($"/clinic/break-glass/{student}", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = await TokenAsync(shared, "/clinic/permissions"), ["Reason"] = GoodReason, ["Acknowledged"] = "true",
+        }));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, sharedStart.StatusCode);
+        await using (var db = fx.NewContext()) Assert.False(await db.HealthBreakGlassSessions.AnyAsync(s => s.StudentId == student));
+
+        await using var individual = await IndividualSuperAdminAsync();
+        var admin = individual.Client;
+        var accountId = individual.AccountId;
         var page = await admin.GetAsync($"/clinic/break-glass/{student}");
         Assert.Equal(HttpStatusCode.OK, page.StatusCode);
         var html = await page.Content.ReadAsStringAsync();
         Assert.DoesNotContain("name=\"ActorAccountName\"", html);
         Assert.DoesNotContain("name=\"Name\"", html);
-        Assert.Contains("not a verified individual account", html);
+        Assert.DoesNotContain("not a verified individual account", html);
         var token = Token.Match(html).Groups[1].Value;
 
         async Task<HttpResponseMessage> Start(Dictionary<string, string> fields)
@@ -431,10 +471,10 @@ public sealed class HealthClinicSecurityTests(DbFixture fx)
         HealthBreakGlassSession session;
         await using (var db = fx.NewContext()) session = await db.HealthBreakGlassSessions.AsNoTracking().SingleAsync(s => s.StudentId == student);
         Assert.Equal(accountId, session.ActorUserAccountId);
-        Assert.Equal(AdminEmail, session.ActorAccountName);
+        Assert.Equal(individual.Email, session.ActorAccountName);
         Assert.DoesNotContain("Typed", session.ActorDisplayName ?? "");
-        Assert.Null(session.ActorStaffId);
-        Assert.False(session.ActorIsIndividual);                                             // the shared Super Admin account
+        Assert.Equal(individual.StaffId, session.ActorStaffId);                              // the account's own person, never the typed "1"
+        Assert.True(session.ActorIsIndividual);
         Assert.Equal(GoodReason, session.Reason);
         Assert.True(session.ReasonAcknowledged);
         Assert.Equal(BreakGlassReviewStatus.Pending, session.ReviewStatus);
@@ -522,30 +562,30 @@ public sealed class HealthClinicSecurityTests(DbFixture fx)
     }
 
     [Fact]
-    public async Task With_real_data_approved_a_non_individual_account_is_refused()
+    public async Task A_non_individual_account_is_refused_break_glass()
     {
         var student = await StudentAsync();
         var form = new BreakGlassForm { Reason = GoodReason, Acknowledged = true };
-        using (var shared = AsSuperAdmin("acct-shared-" + DbFixture.Unique(), realData: true, individual: false))
+        using (var shared = AsSuperAdmin("acct-shared-" + DbFixture.Unique(), individual: false))
         {
             var r = await shared.BreakGlass.StartAsync(student, form);
             Assert.False(r.Succeeded);
             Assert.Equal(BreakGlassService.NotIndividual, r.Errors.First().Value);
             Assert.False(await shared.Db.HealthBreakGlassSessions.AnyAsync(s => s.StudentId == student));
         }
-        // A session started on development data by the shared account cannot be used once real data is approved.
-        var account = "acct-dev-" + DbFixture.Unique();
+        // A session cannot be used once the account is no longer an individual one.
+        var account = "acct-was-ind-" + DbFixture.Unique();
         int id;
-        using (var dev = AsSuperAdmin(account))
+        using (var before = AsSuperAdmin(account))
         {
-            var r = await dev.BreakGlass.StartAsync(student, form);
+            var r = await before.BreakGlass.StartAsync(student, form);
             Ok(r);
             id = r.EntityId!.Value;
         }
-        using (var later = AsSuperAdmin(account, realData: true, individual: false))
+        using (var later = AsSuperAdmin(account, individual: false))
             await Assert.ThrowsAsync<ModuleAccessDeniedException>(() => later.BreakGlass.OpenAsync(id));
-        // An account Accounts has verified as individual (not available yet: a test double) is accepted and recorded as such.
-        using (var individual = AsSuperAdmin("acct-ind-" + DbFixture.Unique(), realData: true, individual: true))
+        // An account Accounts has verified as individual (a test double here) is accepted and recorded as such.
+        using (var individual = AsSuperAdmin("acct-ind-" + DbFixture.Unique()))
         {
             var r = await individual.BreakGlass.StartAsync(student, form);
             Ok(r);

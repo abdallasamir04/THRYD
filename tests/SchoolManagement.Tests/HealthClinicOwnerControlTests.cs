@@ -65,13 +65,13 @@ public sealed class HealthClinicOwnerControlTests(DbFixture fx)
         public void Dispose() => Scope.Dispose();
     }
 
-    private Svc As(ICurrentUser user, ClinicPermission[] held, bool realData = false, bool realGrants = false)
+    private Svc As(ICurrentUser user, ClinicPermission[] held, bool realGrants = false)
     {
         var scope = fx.Factory.Services.CreateScope();
         var sp = scope.ServiceProvider;
         var db = sp.GetRequiredService<SchoolDbContext>();
         // Real-data approval is simulated with the synthetic flag kept on, so records stay open in the test database.
-        var options = new Monitor<HealthClinicOptions>(new HealthClinicOptions { Enabled = true, SyntheticDataOnly = true, RealDataApproved = realData });
+        var options = new Monitor<HealthClinicOptions>(new HealthClinicOptions { Enabled = true });
         var workflow = new ClinicWorkflowStore(db);
         // realGrants: the person's real Health & Clinic grants (ModuleAccessGrants), as in the app; otherwise the listed permissions.
         IModuleAccess modules = realGrants ? new ModuleAccess(db, user) : new ClinicGrants(db, user, held);
@@ -80,12 +80,12 @@ public sealed class HealthClinicOwnerControlTests(DbFixture fx)
         var recorder = new ClinicAccessRecorder(db, new SensitiveAccessLogger(db, user, accessor));
         var activity = new ModuleActivityLog(db, user);
         var serials = new SerialNumberService(db);
-        var history = new ClinicHistory(db, sp.GetRequiredService<ClinicFieldCipher>(), user);
+        var history = new ClinicHistory(db, user);
         var store = sp.GetRequiredService<IClinicFileStore>();
         var settings = new ClinicSettingsService(db, clinic, activity);
         return new Svc(scope, db, clinic,
             new ClinicMedicationService(db, clinic, recorder, activity, history, user, serials, store, sp.GetRequiredService<IStudentPhotoStore>(), workflow),
-            new ClinicInjuryService(db, clinic, recorder, activity, history, user, serials, sp.GetRequiredService<IPdfExportService>(), options),
+            new ClinicInjuryService(db, clinic, recorder, activity, history, user, serials, sp.GetRequiredService<IPdfExportService>()),
             new ClinicSickLeaveService(db, clinic, recorder, activity, history, user, serials, store, settings, workflow, new AttendanceAlertService(db, user)),
             new ClinicWorkflowSettingsService(db, clinic, workflow, activity),
             new ClinicMedicineCatalog(db, clinic, workflow, user, activity),
@@ -107,7 +107,7 @@ public sealed class HealthClinicOwnerControlTests(DbFixture fx)
 
     private Svc AsNurse() => As(new Person(921_001, name: "Synthetic Nurse"), Nurse);
     private Svc AsLead(params ClinicPermission[] extra) => As(new Person(921_002, name: "Synthetic Lead"), [.. Lead, .. extra]);
-    private Svc AsOwner(string? accountId = null, bool realData = false) => As(new Person(superAdmin: true, accountId: accountId), [], realData);
+    private Svc AsOwner(string? accountId = null) => As(new Person(superAdmin: true, accountId: accountId), []);
     private Svc AsStaff(int staffId) => As(new Person(staffId, name: "Synthetic staff"), [], realGrants: true);
 
     private static void Ok(ServiceResult r) => Assert.True(r.Succeeded, string.Join("; ", r.Errors.Select(e => $"{e.Key}: {e.Value}")));
@@ -182,11 +182,10 @@ public sealed class HealthClinicOwnerControlTests(DbFixture fx)
     [Fact]
     public async Task The_verified_Super_Admin_holds_every_clinic_permission_present_and_future_from_the_role_alone()
     {
-        foreach (var realData in new[] { false, true })
+        using (var owner = AsOwner())
         {
-            using var owner = AsOwner(realData: realData);
             foreach (var p in Enum.GetValues<ClinicPermission>())
-                Assert.True(await owner.Clinic.HasAsync(p), $"{p} (real data {realData})");   // every value: one added later is held too
+                Assert.True(await owner.Clinic.HasAsync(p), $"{p}");                          // every value: one added later is held too
             Assert.False(await owner.Clinic.HasAsync((ClinicPermission)250));              // only defined permissions exist
         }
         // No self-grant row is involved: the account has none.

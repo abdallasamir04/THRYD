@@ -15,8 +15,7 @@ namespace SchoolManagement.Web.Services;
 /// LocalMachine "My" store), otherwise on Windows by DPAPI (<c>DataProtection:DpapiLocalMachine</c> true = machine scope, else the
 /// account's own).</item>
 /// </list>
-/// Existing keys copied into the folder keep working for the account that created them. This is <b>never</b> the medical key: clinic
-/// data uses its own AES-256-GCM key ring (<see cref="HealthClinic.ProductionClinicKeyRing"/>).
+/// Existing keys copied into the folder keep working for the account that created them.
 /// </summary>
 public static class DataProtectionSetup
 {
@@ -34,7 +33,7 @@ public static class DataProtectionSetup
             .SetApplicationName(section["ApplicationName"] is { Length: > 0 } name ? name : DefaultApplicationName)
             .PersistKeysToFileSystem(new DirectoryInfo(folder));
         if (section["CertificateThumbprint"] is { Length: > 0 } thumbprint)
-            builder.ProtectKeysWithCertificate(HealthClinic.ProductionClinicKeyRing.NormaliseThumbprint(thumbprint));
+            builder.ProtectKeysWithCertificate(NormaliseThumbprint(thumbprint));
         else if (OperatingSystem.IsWindows())
             builder.ProtectKeysWithDpapi(protectToLocalMachine: section.GetValue<bool>("DpapiLocalMachine"));
         return true;
@@ -54,6 +53,14 @@ public static class DataProtectionSetup
         static bool Inside(string path, string parent) =>
             (Path.TrimEndingDirectorySeparator(path) + Path.DirectorySeparatorChar)
             .StartsWith(Path.TrimEndingDirectorySeparator(parent) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>A certificate thumbprint without spaces or colons, in upper case; refused unless it is 40 hexadecimal characters.</summary>
+    public static string NormaliseThumbprint(string thumbprint)
+    {
+        var t = new string(thumbprint.Where(c => !char.IsWhiteSpace(c) && c != ':').ToArray()).ToUpperInvariant();
+        if (t.Length != 40 || !t.All(Uri.IsHexDigit)) throw new InvalidOperationException("DataProtection:CertificateThumbprint must be 40 hexadecimal characters.");
+        return t;
     }
 
     /// <summary>Where ASP.NET Core keeps keys by default for an account with a loaded profile on Windows (for the H-4 copy).</summary>

@@ -17,7 +17,7 @@ namespace SchoolManagement.Tests;
 /// <summary>
 /// Health &amp; Clinic Phase 1c on the isolated test database with synthetic records only: clinic settings (one configured
 /// Nurse-room area, never chosen automatically), check-in (one open visit per student, the minimal operational record without a
-/// clinic-records consent, O20), the consent-gated and encrypted clinical part and vital signs (plausibility only, no
+/// clinic-records consent, O20), the consent-gated clinical part and vital signs (plausibility only, no
 /// interpretation), the board (names and times only), the Floor Management link (on the way, return confirmed once at the
 /// server's time, closing never returns a movement), send home through a Student Affairs early-dismissal request collected by a
 /// guardian (O8: request ≠ departure; released, rejected and cancelled requests), locking and correction, voiding, presence
@@ -71,7 +71,7 @@ public sealed class HealthClinicVisitsTests(DbFixture fx)
         var sp = scope.ServiceProvider;
         var db = sp.GetRequiredService<SchoolDbContext>();
         var clinic = new ClinicAccess(new ClinicGrants(db, user, held), user, new Monitor<AccountOptions>(new AccountOptions { RequireAuthentication = signIn }),
-            new Monitor<HealthClinicOptions>(new HealthClinicOptions { Enabled = enabled, SyntheticDataOnly = true }));
+            new Monitor<HealthClinicOptions>(new HealthClinicOptions { Enabled = enabled }));
         var accessor = new HttpContextAccessor { HttpContext = new DefaultHttpContext() };
         var logger = new SensitiveAccessLogger(db, user, accessor);
         var recorder = new ClinicAccessRecorder(db, logger);
@@ -82,7 +82,7 @@ public sealed class HealthClinicVisitsTests(DbFixture fx)
         var movements = new StudentMovementService(db, user, new FloorAuditAccessService(db, user), sp.GetRequiredService<ISchoolTimeService>());
         var settings = new ClinicSettingsService(db, clinic, activity);
         return new Svc(scope, db, clinic,
-            new ClinicVisitService(db, clinic, recorder, activity, sp.GetRequiredService<ClinicFieldCipher>(), user, serials, settings, dismissals, movements),
+            new ClinicVisitService(db, clinic, recorder, activity, user, serials, settings, dismissals, movements),
             settings, new ClinicPresenceService(db, clinic, settings), dismissals);
     }
 
@@ -289,7 +289,7 @@ public sealed class HealthClinicVisitsTests(DbFixture fx)
     }
 
     [Fact]
-    public async Task With_consent_clinical_details_are_encrypted_logged_and_withheld_again_when_consent_lapses()
+    public async Task With_consent_clinical_details_are_stored_logged_and_withheld_again_when_consent_lapses()
     {
         var (student, _, guardian) = await StudentAsync();
         await ClinicConsentAsync(student, guardian);
@@ -307,10 +307,10 @@ public sealed class HealthClinicVisitsTests(DbFixture fx)
         await using (var db = fx.NewContext())
         {
             var raw = await db.ClinicVisits.AsNoTracking().Where(v => v.Id == visit).Select(v => new { v.Assessment, v.ComplaintText }).FirstAsync();
-            Assert.DoesNotContain(secret, raw.Assessment);                                   // encrypted at rest
-            Assert.DoesNotContain("stomach", raw.ComplaintText);
+            Assert.Equal(secret, raw.Assessment);                                            // stored as entered
+            Assert.Equal("Synthetic stomach ache", raw.ComplaintText);
             var events = await db.ClinicVisitEvents.AsNoTracking().Where(e => e.VisitId == visit).ToListAsync();
-            Assert.Contains(events, e => e.Kind == ClinicVisitEventKind.ClinicalUpdated && e.Field == nameof(ClinicVisit.Assessment) && e.AfterValue != null && !e.AfterValue.Contains(secret));
+            Assert.Contains(events, e => e.Kind == ClinicVisitEventKind.ClinicalUpdated && e.Field == nameof(ClinicVisit.Assessment) && e.AfterValue == secret);
             Assert.DoesNotContain(events, e => e.Summary.Contains(secret, StringComparison.Ordinal) || e.Summary.Contains("stomach", StringComparison.Ordinal));
             Assert.True(await db.SensitiveAccessLogs.CountAsync(l => l.RecordType == ClinicVisitService.RecordType && l.RecordId == visit) >= 4);
             var activity = await db.ModuleActivities.AsNoTracking().Where(a => a.RecordType == ClinicVisitService.RecordType && a.RecordId == visit).ToListAsync();
@@ -688,8 +688,8 @@ public sealed class HealthClinicVisitsTests(DbFixture fx)
         await using var db = fx.NewContext();
         var corrected = await db.ClinicVisitEvents.AsNoTracking().SingleAsync(e => e.VisitId == visit && e.Kind == ClinicVisitEventKind.Corrected);
         Assert.Contains("Synthetic typo", corrected.Summary);
-        Assert.NotNull(corrected.BeforeValue);                                                // the earlier text kept, encrypted
-        Assert.DoesNotContain("Synthetic bump", corrected.BeforeValue);
+        Assert.Equal("Synthetic bump", corrected.BeforeValue);                                // the earlier text kept
+        Assert.Equal("Synthetic corrected", corrected.AfterValue);
     }
 
     [Fact]

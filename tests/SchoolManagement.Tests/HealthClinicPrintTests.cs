@@ -61,18 +61,18 @@ public sealed class HealthClinicPrintTests(DbFixture fx)
         public void Dispose() => Scope.Dispose();
     }
 
-    private Svc As(ICurrentUser user, ClinicPermission[] held, bool realDataApproved = false)
+    private Svc As(ICurrentUser user, ClinicPermission[] held)
     {
         var scope = fx.Factory.Services.CreateScope();
         var sp = scope.ServiceProvider;
         var db = sp.GetRequiredService<SchoolDbContext>();
-        var options = new Monitor<HealthClinicOptions>(new HealthClinicOptions { Enabled = true, RealDataApproved = realDataApproved, SyntheticDataOnly = !realDataApproved });
+        var options = new Monitor<HealthClinicOptions>(new HealthClinicOptions { Enabled = true });
         var clinic = new ClinicAccess(new ClinicGrants(db, user, held), user, new Monitor<AccountOptions>(new AccountOptions { RequireAuthentication = true }), options);
         var logger = new SensitiveAccessLogger(db, user, new HttpContextAccessor { HttpContext = new DefaultHttpContext() });
         var activity = new ModuleActivityLog(db, user);
         var settings = new ClinicSettingsService(db, clinic, activity);
         return new Svc(scope, db, new ClinicPrintService(db, clinic, new ClinicAccessRecorder(db, logger), activity,
-            new ClinicHistory(db, sp.GetRequiredService<ClinicFieldCipher>(), user), sp.GetRequiredService<IPdfExportService>(), options, settings), settings);
+            new ClinicHistory(db, user), sp.GetRequiredService<IPdfExportService>(), settings), settings);
     }
 
     private static readonly ClinicPermission[] Printer =
@@ -179,7 +179,7 @@ public sealed class HealthClinicPrintTests(DbFixture fx)
         var text = Text(card.Content);
         Assert.Contains(Squash(condition), text);
         Assert.Contains("CONFIDENTIAL", text);
-        Assert.Contains(Squash(HealthClinicOptions.DevelopmentBanner), text);
+        Assert.DoesNotContain(Squash("Development / test data only"), text);                       // real records: no development banner
         Assert.DoesNotContain(Squash(ClinicPrintService.Withheld), text);
         Assert.DoesNotContain("App_Data", text);
 
@@ -192,15 +192,11 @@ public sealed class HealthClinicPrintTests(DbFixture fx)
             Assert.Equal(2, prints.Count(p => p.Section.Contains("withheld")));
         }
 
-        // Once real data is approved, the development banner is no longer printed.
-        using (var approved = As(new Person(930_001), Printer, realDataApproved: true))
-            Assert.DoesNotContain(Squash(HealthClinicOptions.DevelopmentBanner), Text((await approved.Print.EmergencyCardAsync(st))!.Content));
-
         // Without the print permission: refused, nothing logged (the Super Admin holds it through the role: see the ownership tests).
         using var viewer = As(new Person(930_002), [ClinicPermission.VisitsView, ClinicPermission.ProfilesView]);
         await Assert.ThrowsAsync<ModuleAccessDeniedException>(() => viewer.Print.EmergencyCardAsync(st));
         await using (var db = fx.NewContext())
-            Assert.Equal(4, await db.SensitiveAccessLogs.CountAsync(l => l.RecordType == "EmergencyCard" && l.RecordId == st));
+            Assert.Equal(3, await db.SensitiveAccessLogs.CountAsync(l => l.RecordType == "EmergencyCard" && l.RecordId == st));   // the refusal logged nothing
     }
 
     [Fact]

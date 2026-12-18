@@ -84,9 +84,9 @@ public enum GuardianContactOutcome : byte
 /// <summary>
 /// A clinic visit (blueprint §4.5). Students only (D11). Created at check-in (status In clinic). Operational facts (times,
 /// status, location, disposition, guardian contact, sent home, return confirmation) are always recordable; the clinical part
-/// (complaint category, 🔒 complaint text, assessment, treatment, confidential and referral notes, head injury, vital signs) is
+/// (complaint category, complaint text, assessment, treatment, confidential and referral notes, head injury, vital signs) is
 /// saved and shown only while a valid health-data consent covering clinic records exists (O20: minimal operational record, no
-/// bypass). 🔒 fields hold ciphertext bound to this table, the column and <see cref="RecordKey"/>. A closed visit is locked; a
+/// bypass). A closed visit is locked; a
 /// correction needs VisitsCorrect and a reason (history in <see cref="ClinicVisitEvent"/>).
 /// </summary>
 public class ClinicVisit : IAuditable
@@ -320,7 +320,7 @@ public enum ClinicVisitEventKind : byte
 
 /// <summary>
 /// The visit timeline (append-only). <see cref="Summary"/> is operational wording only, never a clinical value; a correction
-/// keeps the earlier and later clinical text encrypted (🔒, bound to this row's <see cref="RecordKey"/>).
+/// keeps the earlier and later clinical text.
 /// </summary>
 public class ClinicVisitEvent
 {

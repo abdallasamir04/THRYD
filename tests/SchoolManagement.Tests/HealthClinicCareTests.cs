@@ -71,21 +71,19 @@ public sealed class HealthClinicCareTests(DbFixture fx)
         var sp = scope.ServiceProvider;
         var db = sp.GetRequiredService<SchoolDbContext>();
         var clinic = new ClinicAccess(new ClinicGrants(db, user, held), user, new Monitor<AccountOptions>(new AccountOptions { RequireAuthentication = true }),
-            new Monitor<HealthClinicOptions>(new HealthClinicOptions { Enabled = enabled, SyntheticDataOnly = true }));
+            new Monitor<HealthClinicOptions>(new HealthClinicOptions { Enabled = enabled }));
         var accessor = new HttpContextAccessor { HttpContext = new DefaultHttpContext() };
         var logger = new SensitiveAccessLogger(db, user, accessor);
         var recorder = new ClinicAccessRecorder(db, logger);
         var activity = new ModuleActivityLog(db, user);
         var serials = new SerialNumberService(db);
-        var cipher = sp.GetRequiredService<ClinicFieldCipher>();
-        var history = new ClinicHistory(db, cipher, user);
+        var history = new ClinicHistory(db, user);
         var store = sp.GetRequiredService<IClinicFileStore>();
         var settings = new ClinicSettingsService(db, clinic, activity);
         var alerts = new AttendanceAlertService(db, user);
         return new Svc(scope, db,
             new ClinicMedicationService(db, clinic, recorder, activity, history, user, serials, store, sp.GetRequiredService<IStudentPhotoStore>()),
-            new ClinicInjuryService(db, clinic, recorder, activity, history, user, serials, sp.GetRequiredService<IPdfExportService>(),
-                new Monitor<HealthClinicOptions>(new HealthClinicOptions { Enabled = enabled, SyntheticDataOnly = true })),
+            new ClinicInjuryService(db, clinic, recorder, activity, history, user, serials, sp.GetRequiredService<IPdfExportService>()),
             new ClinicSickLeaveService(db, clinic, recorder, activity, history, user, serials, store, settings),
             new AttendanceExcuseService(db, user, alerts), new InjuryIncidentLinks(db, clinic), settings);
     }
@@ -509,7 +507,7 @@ public sealed class HealthClinicCareTests(DbFixture fx)
         var stored = await db.MedicationErrorReports.AsNoTracking().SingleAsync(e => e.Id == id);
         Assert.Equal(MedicationErrorStatus.Closed, stored.Status);
         Assert.NotNull(stored.DoctorInformedAt);
-        Assert.DoesNotContain("Synthetic", stored.Description);                          // encrypted at rest
+        Assert.Equal("Synthetic: dose given 40 minutes late", stored.Description);       // stored as entered
         Assert.DoesNotContain(typeof(MedicationErrorReport).GetProperties(), p => p.Name.Contains("Fault") || p.Name.Contains("Blame") || p.Name.Contains("Discipl"));
     }
 
@@ -542,7 +540,7 @@ public sealed class HealthClinicCareTests(DbFixture fx)
         Assert.True(page!.ClinicalShown);
         Assert.Equal("Synthetic cold pack", page.FirstAid);
         await using (var db = fx.NewContext())
-            Assert.DoesNotContain("cold pack", (await db.InjuryReports.AsNoTracking().SingleAsync(x => x.Id == id)).FirstAid);
+            Assert.Equal("Synthetic cold pack", (await db.InjuryReports.AsNoTracking().SingleAsync(x => x.Id == id)).FirstAid);   // stored as entered
 
         Ok(await s.Injuries.SubmitAsync(id, page.Version));
         Refused(await s.Injuries.SaveAsync(id, edit), "submitted");
@@ -810,7 +808,7 @@ public sealed class HealthClinicCareTests(DbFixture fx)
         Assert.Contains("Healthrecord:handleundertheschool", text);                                 // the footer (blueprint §6.7); the
         Assert.Contains("health-recordspolicy", text);                                              // apostrophe extracts as ’
         Assert.Contains("Signatures", text);
-        Assert.Contains(HealthClinicOptions.DevelopmentBanner.Replace(" ", ""), text);
+        Assert.DoesNotContain("Development/testdataonly", text);                                    // no development banner: real records
 
         // Consent withdrawn: the operational part still prints, the clinical part does not.
         await using (var db = fx.NewContext())

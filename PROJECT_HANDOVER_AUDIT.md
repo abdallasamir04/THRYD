@@ -1,5 +1,7 @@
 # THRYD (SchoolManagement) — Project Handover Audit
 
+> **Superseded in part (18 Dec 2026):** Health & Clinic no longer uses field or file encryption, key rings, certificates, `RealDataApproved`, `SyntheticDataOnly` or a records lock; clinic records are stored like every other module's and reached through sign-in, permissions, consent and the access log. Current record: `docs/erp/HEALTH_CLINIC_NO_ENCRYPTION_2026-12-18.md`.
+
 **Audit date:** 2026-12-09 · **Scope:** read-only investigation (no code, data, tests, git or deployment changes)
 **Repository:** `E:\noo\SchoolManagement` · **Branch:** `main` @ `42e59cb` (= `origin/main`, pushed)
 

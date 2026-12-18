@@ -154,7 +154,7 @@ public interface IClinicInjuryService
 /// (InjuriesReview) can remove a wrong link with a reason; both steps are kept in the report's history.
 /// </summary>
 public sealed class ClinicInjuryService(SchoolDbContext db, IClinicAccess clinic, ClinicAccessRecorder recorder, IModuleActivityLog activity,
-    ClinicHistory history, ICurrentUser user, ISerialNumberService serials, IPdfExportService pdf, IOptionsMonitor<HealthClinicOptions> options)
+    ClinicHistory history, ICurrentUser user, ISerialNumberService serials, IPdfExportService pdf)
     : IClinicInjuryService
 {
     public const string RecordType = "InjuryReport";
@@ -164,7 +164,6 @@ public sealed class ClinicInjuryService(SchoolDbContext db, IClinicAccess clinic
         " Check the reference with the discipline team: the incident must be submitted (not a draft) and list this student in any role.";
     public const string ReferenceFormat = "An incident reference has letters, digits and dashes only, for example INC-2026-0001.";
     private static readonly System.Text.RegularExpressions.Regex ReferencePattern = new(@"^[A-Z0-9][A-Z0-9-]{0,19}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
-    private const string Table = "InjuryReports";
 
     private static readonly ClinicPermission[] Viewers = [ClinicPermission.InjuriesReport, ClinicPermission.InjuriesReview];
 
@@ -197,9 +196,9 @@ public sealed class ClinicInjuryService(SchoolDbContext db, IClinicAccess clinic
                 WitnessStaffIds = r.Witnesses.Where(w => w.StaffMemberId != null).Select(w => w.StaffMemberId!.Value).ToList(),
                 WitnessNames = string.Join("\n", r.Witnesses.Where(w => w.Name != null).Select(w => w.Name)),
                 InjuryType = shown ? r.InjuryType : null, Severity = shown ? r.Severity : null, HospitalReferral = shown && r.HospitalReferral, HeadInjury = shown && r.HeadInjury,
-                BodyParts = shown ? history.Open(r.BodyParts, Table, nameof(r.BodyParts), r.RecordKey) : null,
-                HowItHappened = shown ? history.Open(r.HowItHappened, Table, nameof(r.HowItHappened), r.RecordKey) : null,
-                FirstAid = shown ? history.Open(r.FirstAid, Table, nameof(r.FirstAid), r.RecordKey) : null,
+                BodyParts = shown ? r.BodyParts : null,
+                HowItHappened = shown ? r.HowItHappened : null,
+                FirstAid = shown ? r.FirstAid : null,
             };
         }
         else form = posted ?? new InjuryForm { StudentId = studentId, ClinicVisitId = visitId, OccurredAt = SchoolTime.Current.Now };
@@ -277,9 +276,9 @@ public sealed class ClinicInjuryService(SchoolDbContext db, IClinicAccess clinic
             r.Severity = form.Severity;
             r.HospitalReferral = form.HospitalReferral;
             r.HeadInjury = form.HeadInjury;
-            r.BodyParts = history.Seal(bodyParts, Table, nameof(r.BodyParts), r.RecordKey);
-            r.HowItHappened = history.Seal(how, Table, nameof(r.HowItHappened), r.RecordKey);
-            r.FirstAid = history.Seal(firstAid, Table, nameof(r.FirstAid), r.RecordKey);
+            r.BodyParts = bodyParts;
+            r.HowItHappened = how;
+            r.FirstAid = firstAid;
         }
         r.UpdatedBy = history.Actor();
         // Replace the witness list: the old rows are deleted (the relationship is required, so they are never left orphaned).
@@ -321,10 +320,10 @@ public sealed class ClinicInjuryService(SchoolDbContext db, IClinicAccess clinic
         return new InjuryPage
         {
             Report = r, Student = (await ClinicStudents.FindAsync(db, r.StudentId, ct))!, Consent = consent, ClinicalShown = shown,
-            BodyParts = shown ? history.Open(r.BodyParts, Table, nameof(r.BodyParts), r.RecordKey) : null,
-            HowItHappened = shown ? history.Open(r.HowItHappened, Table, nameof(r.HowItHappened), r.RecordKey) : null,
-            FirstAid = shown ? history.Open(r.FirstAid, Table, nameof(r.FirstAid), r.RecordKey) : null,
-            ReviewNote = shown ? history.Open(r.ReviewNote, Table, nameof(r.ReviewNote), r.RecordKey) : null,
+            BodyParts = shown ? r.BodyParts : null,
+            HowItHappened = shown ? r.HowItHappened : null,
+            FirstAid = shown ? r.FirstAid : null,
+            ReviewNote = shown ? r.ReviewNote : null,
             AreaName = r.FloorArea?.Name, SupervisingStaff = r.SupervisingStaff?.FullName,
             Witnesses = r.Witnesses.Select(w => w.StaffMember?.FullName ?? w.Name ?? HealthLabels.NotRecorded).ToList(),
             IncidentReference = r.Incident?.ReferenceId, VisitNumber = r.ClinicVisit?.Number,
@@ -354,7 +353,6 @@ public sealed class ClinicInjuryService(SchoolDbContext db, IClinicAccess clinic
         string Val(string? v) => string.IsNullOrWhiteSpace(v) ? HealthLabels.NotRecorded : v;
 
         var sections = new List<PdfSection>();
-        if (!options.CurrentValue.RealDataApproved) sections.Add(new PdfNotice { Text = HealthClinicOptions.DevelopmentBanner, Tone = PdfTone.Warning });
         sections.Add(new PdfFields
         {
             Title = "What happened", Columns = 2,
@@ -377,12 +375,12 @@ public sealed class ClinicInjuryService(SchoolDbContext db, IClinicAccess clinic
                 [
                     new PdfField("Type", InjuryLabels.Type(r.InjuryType)),
                     new PdfField("Severity (as recorded)", InjuryLabels.Severity(r.Severity)),
-                    new PdfField("Body parts", Val(history.Open(r.BodyParts, Table, nameof(r.BodyParts), r.RecordKey)), Wide: true),
-                    new PdfField("How it happened", Val(history.Open(r.HowItHappened, Table, nameof(r.HowItHappened), r.RecordKey)), Wide: true),
-                    new PdfField("First aid given", Val(history.Open(r.FirstAid, Table, nameof(r.FirstAid), r.RecordKey)), Wide: true),
+                    new PdfField("Body parts", Val(r.BodyParts), Wide: true),
+                    new PdfField("How it happened", Val(r.HowItHappened), Wide: true),
+                    new PdfField("First aid given", Val(r.FirstAid), Wide: true),
                     new PdfField("Head injury", r.HeadInjury ? "Yes" : "No"),
                     new PdfField("Referred to hospital", r.HospitalReferral ? "Yes" : "No"),
-                    new PdfField("Review note", Val(history.Open(r.ReviewNote, Table, nameof(r.ReviewNote), r.RecordKey)), Wide: true),
+                    new PdfField("Review note", Val(r.ReviewNote), Wide: true),
                 ],
             });
         else
@@ -448,7 +446,7 @@ public sealed class ClinicInjuryService(SchoolDbContext db, IClinicAccess clinic
         if (clean is not null)
         {
             if (!(await HealthConsentGate.ClinicRecordsAsync(db, r.StudentId, ct)).IsValid) return ServiceResult.Fail("", ClinicVisitService.NoConsent);
-            r.ReviewNote = history.Seal(clean, Table, nameof(r.ReviewNote), r.RecordKey);
+            r.ReviewNote = clean;
         }
         var before = InjuryLabels.Status(r.Status);
         r.Status = close ? InjuryReportStatus.Closed : InjuryReportStatus.Reviewed;

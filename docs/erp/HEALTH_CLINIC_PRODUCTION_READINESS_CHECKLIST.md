@@ -1,5 +1,7 @@
 # Health & Clinic: production security and legal readiness checklist
 
+> **Superseded in part (18 Dec 2026):** Health & Clinic no longer uses field or file encryption, key rings, certificates, `RealDataApproved`, `SyntheticDataOnly` or a records lock; clinic records are stored like every other module's and reached through sign-in, permissions, consent and the access log. Current record: `docs/erp/HEALTH_CLINIC_NO_ENCRYPTION_2026-12-18.md`.
+
 **Date:** 15 December 2026. **Applies to:** the live THRYD installation (`SchoolManagementDb` on this server).
 **Companion records:** `HEALTH_CLINIC_PRODUCTION_ROLLOUT_2026-12-15.md` (what was deployed and migrated, recovery),
 `HEALTH_CLINIC_IMPLEMENTATION_BLUEPRINT.md` §6.5 and §12 (decisions and gates).

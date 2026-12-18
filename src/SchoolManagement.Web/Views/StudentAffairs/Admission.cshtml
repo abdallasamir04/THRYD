@@ -216,7 +216,7 @@
                         }
                     </ul>
                     @* Health & Clinic (O12): the write-only admission health upload, for holders of permission 56. The file goes to
-                       encrypted clinic storage; nothing here lists or opens clinic files. *@
+                       clinic storage; nothing here lists or opens clinic files. *@
                     @{ var healthTypes = Model.Documents.Where(d => d.IsHealthDocument == true).ToList(); }
                     @if (!closed && healthTypes.Count > 0 && await Clinic.HasAsync(SchoolManagement.Web.Services.HealthClinic.ClinicPermission.HealthDocumentsAdmissionUpload))
                     {
@@ -225,7 +225,7 @@
                             <form method="post" action="/student-affairs/admissions/@a.Id/health-documents" enctype="multipart/form-data" class="saf-health-upload__form" data-loading
                                   data-confirm="The file goes to protected clinic storage. You will not be able to open it afterwards." data-confirm-title="Upload to clinic storage?" data-confirm-button="Upload" data-confirm-tone="info">
                                 @Html.AntiForgeryToken()
-                                <p class="hint">Kept encrypted by the clinic and moved to the student at enrolment. Only the clinic can open it.</p>
+                                <p class="hint">Kept by the clinic and moved to the student at enrolment. Only the clinic can open it.</p>
                                 <div class="field">
                                     <label class="label" for="health-type">Document <span class="req" aria-hidden="true">*</span></label>
                                     <select class="select" id="health-type" name="typeId" required>

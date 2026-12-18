@@ -349,7 +349,7 @@ public interface IClinicVisitService
 /// Return to class confirms the linked Floor Audit movement at the server's time (D5); closing a visit never closes a movement.
 /// </summary>
 public sealed class ClinicVisitService(SchoolDbContext db, IClinicAccess clinic, ClinicAccessRecorder recorder, IModuleActivityLog activity,
-    ClinicFieldCipher cipher, ICurrentUser user, ISerialNumberService serials, IClinicSettingsService settings, IDismissalService dismissals,
+    ICurrentUser user, ISerialNumberService serials, IClinicSettingsService settings, IDismissalService dismissals,
     IStudentMovementService movements, IAttendanceAlertService? alerts = null, IStudentPhotoStore? photos = null) : IClinicVisitService
 {
     /// <summary>
@@ -372,8 +372,6 @@ public sealed class ClinicVisitService(SchoolDbContext db, IClinicAccess clinic,
     public const string NotOpen = "This visit is closed. A closed visit can only be corrected, with a reason.";
     public const string OpenVisitExists = "This student already has an open clinic visit.";
 
-    private const string VisitsTable = "ClinicVisits";
-    private const string EventsTable = "ClinicVisitEvents";
 
     private static readonly ClinicVisitStatus[] OpenStatuses = [ClinicVisitStatus.EnRoute, ClinicVisitStatus.InClinic, ClinicVisitStatus.Observation, ClinicVisitStatus.AwaitingPickup];
 
@@ -594,8 +592,8 @@ public sealed class ClinicVisitService(SchoolDbContext db, IClinicAccess clinic,
             Origin = SaText.Clean(form.Origin, ClinicVisit.NoteMaxLength), Reasons = consent.IsValid ? reasons : null,
             EmergencyDeclaredAt = form.Urgency == ClinicUrgency.Emergency ? now : null, EmergencyDeclaredBy = form.Urgency == ClinicUrgency.Emergency ? Actor() : null,
         };
-        if (consent.IsValid) visit.ComplaintText = Seal(complaint, nameof(ClinicVisit.ComplaintText), visit);
-        if (consent.IsValid) visit.ReceptionNote = Seal(receptionNote, nameof(ClinicVisit.ReceptionNote), visit);
+        if (consent.IsValid) visit.ComplaintText = complaint;
+        if (consent.IsValid) visit.ReceptionNote = receptionNote;
         try
         {
             await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -696,11 +694,11 @@ public sealed class ClinicVisitService(SchoolDbContext db, IClinicAccess clinic,
             Disposition = v.Disposition, ReferralTarget = v.ReferralTarget, RecordedWithoutConsent = v.RecordedWithoutConsent, AttendedBy = v.AttendedBy,
             ClinicRecords = consent, ClinicalShown = shown,
             ComplaintCategory = shown ? v.ComplaintCategory : null,
-            ComplaintText = shown ? Open(v.ComplaintText, nameof(v.ComplaintText), v) : null,
-            Assessment = shown ? Open(v.Assessment, nameof(v.Assessment), v) : null,
-            Treatment = shown ? Open(v.Treatment, nameof(v.Treatment), v) : null,
-            ConfidentialNote = shown ? Open(v.ConfidentialNote, nameof(v.ConfidentialNote), v) : null,
-            ReferralNote = shown ? Open(v.ReferralNote, nameof(v.ReferralNote), v) : null,
+            ComplaintText = shown ? v.ComplaintText : null,
+            Assessment = shown ? v.Assessment : null,
+            Treatment = shown ? v.Treatment : null,
+            ConfidentialNote = shown ? v.ConfidentialNote : null,
+            ReferralNote = shown ? v.ReferralNote : null,
             HeadInjury = shown && v.HeadInjury, Vitals = vitals,
             GuardianContacted = v.GuardianContacted, ContactedGuardianName = v.ContactedGuardian?.FullName, ContactChannel = v.ContactChannel, ContactOutcome = v.ContactOutcome,
             ContactedAt = v.ContactedAt, ContactedBy = v.ContactedBy, Guardians = guardians,
@@ -725,7 +723,7 @@ public sealed class ClinicVisitService(SchoolDbContext db, IClinicAccess clinic,
         string? reason = null;
         if (correcting)
         {
-            // A closed visit is locked: a correction needs its own permission and a reason; the earlier text is kept encrypted.
+            // A closed visit is locked: a correction needs its own permission and a reason; the earlier text is kept.
             if (!await clinic.HasAsync(ClinicPermission.VisitsCorrect, ct)) return ServiceResult.Fail("", NotOpen);
             reason = SaText.Clean(form.CorrectionReason, ClinicVisit.NoteMaxLength);
             if (reason is null) return ServiceResult.Fail(nameof(form.CorrectionReason), "Give the reason for the correction.");
@@ -741,10 +739,10 @@ public sealed class ClinicVisitService(SchoolDbContext db, IClinicAccess clinic,
         var changes = new List<(string Field, string? Before, string? After)>();
         void Text(string field, string? stored, string? next, Action<string?> apply)
         {
-            var old = v.RecordedWithoutConsent ? null : Open(stored, field, v);
+            var old = v.RecordedWithoutConsent ? null : stored;
             if (old == next) return;
             changes.Add((field, old, next));
-            apply(Seal(next, field, v));
+            apply(next);
         }
         void Plain<T>(string field, T current, T next, Action<T> apply, Func<T, string?> show)
         {
@@ -1128,17 +1126,10 @@ public sealed class ClinicVisitService(SchoolDbContext db, IClinicAccess clinic,
             VisitId = v.Id, StudentId = v.StudentId, Kind = kind, Summary = ModuleActivityLog.Cut(summary, ClinicVisitEvent.SummaryMaxLength) ?? "", Field = field,
             At = SchoolTime.Current.UtcNow, By = Actor(), ByStaffId = user.StaffId,
         };
-        var key = e.RecordKey.ToString("N");
-        e.BeforeValue = before is null ? null : cipher.Encrypt(before, new ClinicFieldContext(EventsTable, nameof(e.BeforeValue), key));
-        e.AfterValue = after is null ? null : cipher.Encrypt(after, new ClinicFieldContext(EventsTable, nameof(e.AfterValue), key));
+        e.BeforeValue = before;
+        e.AfterValue = after;
         db.ClinicVisitEvents.Add(e);
     }
-
-    private string? Seal(string? plain, string column, ClinicVisit v) =>
-        plain is null ? null : cipher.Encrypt(plain, new ClinicFieldContext(VisitsTable, column, v.RecordKey.ToString("N")));
-
-    private string? Open(string? stored, string column, ClinicVisit v) =>
-        stored is null ? null : cipher.Decrypt(stored, new ClinicFieldContext(VisitsTable, column, v.RecordKey.ToString("N")));
 
     private string? Actor() => ModuleActivityLog.Cut(user.AccountName(), ClinicVisit.ActorMaxLength);
 
@@ -1192,7 +1183,7 @@ public sealed class ClinicPresenceService(SchoolDbContext db, IClinicAccess clin
 
     public async Task<IReadOnlyDictionary<int, StudentClinicPresence>> ForStudentsAsync(IEnumerable<int> studentIds, DateOnly date, CancellationToken ct = default)
     {
-        if (!clinic.Enabled || !clinic.Verified || clinic.RecordsLocked) return NoStudents;
+        if (!clinic.Enabled || !clinic.Verified) return NoStudents;
         var ids = studentIds.Distinct().ToList();
         if (ids.Count == 0) return NoStudents;
         var start = SchoolTime.Current.StartOfDayUtc(date);
@@ -1229,7 +1220,7 @@ public sealed class ClinicPresenceService(SchoolDbContext db, IClinicAccess clin
 
     public async Task<IReadOnlyDictionary<int, ClinicPresence>> ForMovementsAsync(IEnumerable<int> movementIds, CancellationToken ct = default)
     {
-        if (!clinic.Enabled || !clinic.Verified || clinic.RecordsLocked) return None;
+        if (!clinic.Enabled || !clinic.Verified) return None;
         var ids = movementIds.Distinct().ToList();
         if (ids.Count == 0) return None;
         var rows = await db.ClinicVisits.AsNoTracking().Where(v => v.StudentMovementId != null && ids.Contains(v.StudentMovementId.Value) && v.Status != ClinicVisitStatus.Voided)

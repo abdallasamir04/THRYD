@@ -261,7 +261,7 @@ public sealed class ClinicConsentService(SchoolDbContext db, IClinicAccess clini
         if (!result.Succeeded) return result;
         var answered = form.Status != ConsentStatus.Requested;
 
-        // The signed copy, checked and encrypted before anything is saved.
+        // The signed copy, checked before anything is saved.
         Stored? copy = null;
         if (form.File is { } file)
         {
@@ -330,13 +330,13 @@ public static class ClinicStudents
             .Select(s => new ClinicStudent(s.Id, s.FullName, s.SchoolClass.Name, s.SchoolClassId)).FirstOrDefaultAsync(ct);
 }
 
-/// <summary>A file saved encrypted in clinic storage whose row is not saved yet.</summary>
-public sealed record Stored(string StoredName, int KeyVersion, string Sha256, long Length, string FileName, string Extension)
+/// <summary>A file saved in clinic storage whose row is not saved yet.</summary>
+public sealed record Stored(string StoredName, string Sha256, long Length, string FileName, string Extension)
 {
     public ClinicFile ToFile(ClinicFileOwnerType type, int? ownerId, int? studentId, int? applicationId, int? documentTypeId, string? note, ICurrentUser user) => new()
     {
         OwnerType = type, OwnerId = ownerId, StudentId = studentId, ApplicationId = applicationId, DocumentTypeId = documentTypeId,
-        FileName = FileName, Extension = Extension, SizeBytes = Length, StoredName = StoredName, Sha256 = Sha256, KeyVersion = KeyVersion, Note = note,
+        FileName = FileName, Extension = Extension, SizeBytes = Length, StoredName = StoredName, Sha256 = Sha256, KeyVersion = ClinicFile.UnencryptedKeyVersion, Note = note,
         UploadedAt = SchoolTime.Current.UtcNow, UploadedBy = ModuleActivityLog.Cut(user.AccountName(), ClinicFile.ActorMaxLength), UploadedByStaffId = user.StaffId,
     };
 }
@@ -359,6 +359,6 @@ public static class ClinicUploads
         var saved = await store.SaveAsync(buffer, ct);
         var name = TaskAttachmentRules.CleanName(file.FileName, extension);
         if (name.Length > ClinicFile.FileNameMaxLength) name = name[^ClinicFile.FileNameMaxLength..];
-        return (new Stored(saved.StoredName, saved.KeyVersion, saved.Sha256, saved.Length, name, extension), null);
+        return (new Stored(saved.StoredName, saved.Sha256, saved.Length, name, extension), null);
     }
 }

@@ -339,7 +339,7 @@ public sealed class HealthClinicDayDischargeController(IClinicObservationService
     [ValidateAntiForgeryToken]
     [RequestSizeLimit(16 * 1024 * 1024)]
     public async Task<IActionResult> Upload(int id, PhotoUploadForm form, IFormFile? file, CancellationToken ct) =>
-        Done(await photos.UploadAsync(id, form, file, ct), "Photo saved (encrypted, location and camera data removed).", $"/clinic/visits/{id}/photos");
+        Done(await photos.UploadAsync(id, form, file, ct), "Photo saved (location and camera data removed).", $"/clinic/visits/{id}/photos");
 
     [HttpGet("photos/{pid:int}")]
     public async Task<IActionResult> Photo(int pid, [FromQuery] bool download, CancellationToken ct)

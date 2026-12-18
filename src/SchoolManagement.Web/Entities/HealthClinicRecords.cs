@@ -66,9 +66,8 @@ public enum ConditionSource : byte
 
 /// <summary>
 /// A student's health profile (blueprint §4.2). Created only when the clinic first records data for the student; until then
-/// every page shows "Not recorded". The primary key is the student's id. 🔒 fields hold ciphertext from
-/// <c>ClinicFieldCipher</c> (bound to this table, the column and the student id); they are never queried or indexed. Field
-/// history is in <see cref="HealthRecordChange"/> (encrypted before / after values).
+/// every page shows "Not recorded". The primary key is the student's id. The clinical notes are shown only with a valid consent
+/// and are never queried or indexed. Field history is in <see cref="HealthRecordChange"/> (before / after values).
 /// </summary>
 public class StudentHealthProfile : IAuditable
 {
@@ -117,7 +116,7 @@ public class StudentHealthProfile : IAuditable
 /// A health condition (blueprint §4.3). The clinical part (Name, Reaction 🔒, ClinicalDetail 🔒) is clinic-only. The staff
 /// part is <see cref="StaffNotice"/> and <see cref="StaffAction"/>: plain words, no diagnosis, shown to staff in reach only
 /// while sharing is approved and a valid health-data consent covering staff safety notices exists (checked at every read).
-/// Ended, never deleted. <see cref="RecordKey"/> binds the encrypted fields to this row before its id exists.
+/// Ended, never deleted.
 /// </summary>
 public class HealthCondition : IAuditable
 {
@@ -189,8 +188,7 @@ public enum HealthRecordChangeKind : byte
 
 /// <summary>
 /// The field history of health profiles and conditions: one row per changed field, never edited or deleted. Before and after
-/// values are encrypted (🔒, bound to this row's <see cref="RecordKey"/>); the activity timeline only says that fields
-/// changed, never their values.
+/// values are kept here; the activity timeline only says that fields changed, never their values.
 /// </summary>
 public class HealthRecordChange
 {
@@ -231,7 +229,7 @@ public enum ClinicFileOwnerType : byte
 }
 
 /// <summary>
-/// A file in protected clinic storage (blueprint §4.9, D9, O12): encrypted on disk outside wwwroot under a random stored
+/// A file in protected clinic storage (blueprint §4.9, D9, O12): on disk outside wwwroot under a random stored
 /// name; opened only through the clinic with its permission and an access-log row. It belongs to exactly one of a student
 /// (<see cref="StudentId"/>) or an admission application (<see cref="ApplicationId"/>); at enrolment it moves to the new
 /// student inside the enrolment transaction (the transfer fields record who and when), and nothing on disk changes.
@@ -267,9 +265,16 @@ public class ClinicFile : IAuditable
     public long SizeBytes { get; set; }
     public string StoredName { get; set; } = "";
 
-    /// <summary>SHA-256 of the plaintext (hex), checked on every opening.</summary>
+    /// <summary>SHA-256 of the file (hex), checked on every opening.</summary>
     public string Sha256 { get; set; } = "";
+
+    /// <summary>
+    /// Kept from the former storage format so the schema is unchanged (the column has a check constraint KeyVersion &gt;= 1, so
+    /// every file is saved with <see cref="UnencryptedKeyVersion"/>). Not read: files are stored as uploaded.
+    /// </summary>
     public int KeyVersion { get; set; }
+
+    public const int UnencryptedKeyVersion = 1;
     public string? Note { get; set; }
     public DateTime UploadedAt { get; set; }
     public string? UploadedBy { get; set; }

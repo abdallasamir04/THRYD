@@ -111,7 +111,6 @@ public interface IClinicQueueService
 public sealed class ClinicQueueService(ClinicDayKit kit, IClinicSetupService setup, IClinicStaffService staff) : IClinicQueueService
 {
     public const string RecordType = ClinicVisitService.RecordType;
-    private const string Table = "ClinicVisits";
     private SchoolManagement.Web.Data.SchoolDbContext Db => kit.Db;
 
     private static readonly ClinicVisitStatus[] Open = [ClinicVisitStatus.EnRoute, ClinicVisitStatus.InClinic, ClinicVisitStatus.Observation, ClinicVisitStatus.AwaitingPickup];
@@ -344,7 +343,7 @@ public sealed class ClinicQueueService(ClinicDayKit kit, IClinicSetupService set
         var v = await Db.ClinicVisits.AsNoTracking().Include(x => x.Student).ThenInclude(s => s.SchoolClass).FirstOrDefaultAsync(x => x.Id == visitId && x.Status != ClinicVisitStatus.Voided, ct);
         if (v is null) return null;
         var actions = (await Db.ClinicEmergencyActions.AsNoTracking().Where(a => a.VisitId == visitId).OrderBy(a => a.At).ToListAsync(ct))
-            .Select(a => new EmergencyActionRow(a.At, a.Kind, kit.Open(a.Note, "ClinicEmergencyActions", nameof(a.Note), a.RecordKey), a.By)).ToList();
+            .Select(a => new EmergencyActionRow(a.At, a.Kind, a.Note, a.By)).ToList();
         var guardians = (await StudentRecordService.GuardianLinksAsync(Db, v.StudentId, ct))
             .OrderByDescending(l => l.IsEmergencyContact).ThenBy(l => l.EmergencyOrder ?? 99)
             .Select(l => new VisitGuardian(l.GuardianId, l.FullName, l.RelationshipLabel, l.Phone, l.CanPickUp, l.PickupRestricted, l.RestrictionNote, l.IsEmergencyContact)).ToList();
@@ -355,7 +354,7 @@ public sealed class ClinicQueueService(ClinicDayKit kit, IClinicSetupService set
         {
             VisitId = v.Id, Number = v.Number, StudentName = v.Student.FullName, ClassName = v.Student.SchoolClass?.Name, Urgency = v.Urgency, Stage = v.Stage,
             DeclaredAt = v.EmergencyDeclaredAt, DeclaredBy = v.EmergencyDeclaredBy, Responsible = v.EmergencyResponsibleName, ClosedAt = v.EmergencyClosedAt,
-            Review = canManage && (consent || v.EmergencyBasisAt is not null) ? kit.Open(v.EmergencyReview, Table, nameof(v.EmergencyReview), v.RecordKey) : null,
+            Review = canManage && (consent || v.EmergencyBasisAt is not null) ? v.EmergencyReview : null,
             BasisAt = v.EmergencyBasisAt, BasisBy = v.EmergencyBasisBy, BasisReason = v.EmergencyBasisReason, ConsentValid = consent,
             Clinic = await setup.ProfileAsync(ct), Actions = actions, Guardians = guardians, CanManage = canManage, Version = SaVersion.Encode(v.RowVersion),
             Staff = canManage ? (await Db.StaffMembers.AsNoTracking().Where(s => s.ArchivedAt == null).OrderBy(s => s.FullName).Select(s => new { s.Id, s.FullName }).ToListAsync(ct))
@@ -397,7 +396,7 @@ public sealed class ClinicQueueService(ClinicDayKit kit, IClinicSetupService set
     private void AddAction(ClinicVisit v, EmergencyActionKind kind, string? note)
     {
         var a = new ClinicEmergencyAction { VisitId = v.Id, StudentId = v.StudentId, Kind = kind, At = SchoolTime.Current.UtcNow, ByStaffId = kit.User.StaffId, By = kit.Actor() };
-        a.Note = kit.Seal(note, "ClinicEmergencyActions", nameof(a.Note), a.RecordKey);
+        a.Note = note;
         Db.ClinicEmergencyActions.Add(a);
     }
 
@@ -450,7 +449,7 @@ public sealed class ClinicQueueService(ClinicDayKit kit, IClinicSetupService set
         if (clean is null) return ServiceResult.Fail("review", "Write the short review of the emergency (what happened, what went well, what to improve).");
         v.EmergencyClosedAt = SchoolTime.Current.UtcNow;
         v.EmergencyClosedBy = kit.Actor();
-        if (await kit.ClinicalAllowedAsync(v, ct)) v.EmergencyReview = kit.Seal(clean, Table, nameof(v.EmergencyReview), v.RecordKey);
+        if (await kit.ClinicalAllowedAsync(v, ct)) v.EmergencyReview = clean;
         v.UpdatedBy = kit.Actor();
         kit.Event(v, ClinicVisitEventKind.EmergencyAction, "Emergency completed and reviewed");
         kit.Activity.Add(ErpModule.HealthClinic, RecordType, v.Id, "Emergency closed", v.Number);

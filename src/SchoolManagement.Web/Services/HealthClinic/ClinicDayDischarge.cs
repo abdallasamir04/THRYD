@@ -54,8 +54,6 @@ public interface IClinicObservationService
 
 public sealed class ClinicObservationService(ClinicDayKit kit, IClinicSetupService setup, IClinicNotificationService notifications) : IClinicObservationService
 {
-    private const string SessionsTable = "ClinicObservationSessions";
-    private const string ReadingsTable = "ClinicObservationReadings";
     public const string RecordType = "ClinicObservation";
     private SchoolManagement.Web.Data.SchoolDbContext Db => kit.Db;
 
@@ -97,7 +95,7 @@ public sealed class ClinicObservationService(ClinicDayKit kit, IClinicSetupServi
             var of = readings.Where(r => r.SessionId == x.s.Id).ToList();
             rows.Add(new ObservationSessionRow(x.s.Id, x.s.VisitId, x.Number, x.s.StudentId, x.Name, x.Class, x.s.BedId, x.Bed, x.s.StartedAt, x.s.ResponsibleName, x.s.IntervalMinutes,
                 of.Count == 0 ? null : of.Max(r => r.At), allowed,
-                allowed ? of.Select(r => new ObservationReadingRow(r.At, r.By, r.Trend, kit.Open(r.Note, ReadingsTable, nameof(r.Note), r.RecordKey),
+                allowed ? of.Select(r => new ObservationReadingRow(r.At, r.By, r.Trend, r.Note,
                     r.VitalSignId is { } vid && vitals.TryGetValue(vid, out var v)
                         ? new VitalsRow(v.Id, v.RecordedAt, v.TemperatureC, v.Systolic, v.Diastolic, v.Pulse, v.RespiratoryRate, v.SpO2, v.GlucoseMgDl, v.PainScore, v.By, v.StruckAt, v.StruckReason)
                         : null)).ToList() : [],
@@ -199,7 +197,7 @@ public sealed class ClinicObservationService(ClinicDayKit kit, IClinicSetupServi
             await Db.SaveChangesAsync(ct);
         }
         var r = new ClinicObservationReading { SessionId = s.Id, VisitId = s.VisitId, StudentId = s.StudentId, At = now, VitalSignId = sign?.Id, Trend = form.Trend, ByStaffId = kit.User.StaffId, By = kit.Actor() };
-        r.Note = kit.Seal(note, ReadingsTable, nameof(r.Note), r.RecordKey);
+        r.Note = note;
         Db.ClinicObservationReadings.Add(r);
         // A worsening student is flagged at once: the urgency rises (never lowered here).
         if (form.Trend == SymptomTrend.Worse && s.Visit.Urgency < ClinicUrgency.Urgent) kit.SetUrgency(s.Visit, ClinicUrgency.Urgent, "Worse during observation");
@@ -221,7 +219,7 @@ public sealed class ClinicObservationService(ClinicDayKit kit, IClinicSetupServi
         var v = s.Visit;
         s.EndedAt = now;
         s.Decision = decision;
-        if (await kit.ClinicalAllowedAsync(v, ct)) s.EndNote = kit.Seal(SaText.Clean(note, ClinicObservationSession.NoteMaxLength), SessionsTable, nameof(s.EndNote), s.RecordKey);
+        if (await kit.ClinicalAllowedAsync(v, ct)) s.EndNote = SaText.Clean(note, ClinicObservationSession.NoteMaxLength);
         s.UpdatedBy = kit.Actor();
         s.Bed.Status = ClinicBedStatus.Cleaning;
         s.Bed.UpdatedBy = kit.Actor();
@@ -339,8 +337,6 @@ public sealed record ReferralPrint(string Number, string StudentName, string? Cl
 
 public sealed class ClinicDischargeService(ClinicDayKit kit, IClinicVisitService visits, IClinicSetupService setup, IClinicNotificationService notifications) : IClinicDischargeService
 {
-    private const string ReferralsTable = "ClinicHospitalReferrals";
-    private const string VisitsTable = "ClinicVisits";
     public const string RecordType = ClinicVisitService.RecordType;
     private SchoolManagement.Web.Data.SchoolDbContext Db => kit.Db;
 
@@ -385,9 +381,9 @@ public sealed class ClinicDischargeService(ClinicDayKit kit, IClinicVisitService
             .FirstOrDefaultAsync(ct);
         return r is null ? null : new ReferralView(r.Id, r.Destination, r.DestinationPhone, r.ReferredAt, r.ClinicianName, r.Transport, r.EscortName, r.AmbulanceCalledAt,
             r.GuardianContactedAt, r.GuardianResponse, r.Status, r.DepartedAt, r.DepartedConfirmedBy,
-            clinical ? kit.Open(r.Reason, ReferralsTable, nameof(r.Reason), r.RecordKey) : null,
-            clinical ? kit.Open(r.EmergencyActions, ReferralsTable, nameof(r.EmergencyActions), r.RecordKey) : null,
-            clinical ? kit.Open(r.ClinicalSummary, ReferralsTable, nameof(r.ClinicalSummary), r.RecordKey) : null, SaVersion.Encode(r.RowVersion));
+            clinical ? r.Reason : null,
+            clinical ? r.EmergencyActions : null,
+            clinical ? r.ClinicalSummary : null, SaVersion.Encode(r.RowVersion));
     }
 
     // ------------------------------------------------------------------ A. return to class
@@ -418,13 +414,12 @@ public sealed class ClinicDischargeService(ClinicDayKit kit, IClinicVisitService
         v.TeacherNotified = form.TeacherNotified;
         v.DischargedAt = now;
         v.DischargedBy = kit.Actor();
-        if (clinical) v.DischargeInstructions = kit.Seal(SaText.Clean(form.Instructions, ClinicVisit.ClinicalMaxLength), VisitsTable, nameof(v.DischargeInstructions), v.RecordKey);
+        if (clinical) v.DischargeInstructions = SaText.Clean(form.Instructions, ClinicVisit.ClinicalMaxLength);
         kit.Event(v, ClinicVisitEventKind.Discharged, $"Discharged to class{(form.TeacherNotified ? " · teacher informed" : "")}");
         if (form.FollowUpOn is { } d)
         {
             var fu = new ClinicFollowUp { StudentId = v.StudentId, VisitId = v.Id, DueOn = d, Source = FollowUpSource.Manual, CreatedBy = kit.Actor(), UpdatedBy = kit.Actor() };
-            fu.What = kit.Seal(clinical ? SaText.Clean(form.FollowUpWhat, ClinicFollowUp.TextMaxLength) ?? "Follow-up after the clinic visit" : "Follow-up after the clinic visit",
-                "ClinicFollowUps", nameof(fu.What), fu.RecordKey);
+            fu.What = (clinical ? SaText.Clean(form.FollowUpWhat, ClinicFollowUp.TextMaxLength) ?? "Follow-up after the clinic visit" : "Follow-up after the clinic visit");
             Db.ClinicFollowUps.Add(fu);
         }
         try { await Db.SaveChangesAsync(ct); }
@@ -562,9 +557,9 @@ public sealed class ClinicDischargeService(ClinicDayKit kit, IClinicVisitService
         // Clinical text is kept with the consent or the emergency basis; the operational referral is never blocked.
         if (clinical)
         {
-            r.Reason = kit.Seal(SaText.Clean(form.Reason, ClinicHospitalReferral.TextMaxLength), ReferralsTable, nameof(r.Reason), r.RecordKey);
-            r.EmergencyActions = kit.Seal(SaText.Clean(form.EmergencyActions, ClinicHospitalReferral.TextMaxLength), ReferralsTable, nameof(r.EmergencyActions), r.RecordKey);
-            r.ClinicalSummary = kit.Seal(SaText.Clean(form.ClinicalSummary, ClinicHospitalReferral.TextMaxLength), ReferralsTable, nameof(r.ClinicalSummary), r.RecordKey);
+            r.Reason = SaText.Clean(form.Reason, ClinicHospitalReferral.TextMaxLength);
+            r.EmergencyActions = SaText.Clean(form.EmergencyActions, ClinicHospitalReferral.TextMaxLength);
+            r.ClinicalSummary = SaText.Clean(form.ClinicalSummary, ClinicHospitalReferral.TextMaxLength);
         }
         Db.ClinicHospitalReferrals.Add(r);
         v.EscortStaffId = form.EscortStaffId ?? v.EscortStaffId;
@@ -685,7 +680,6 @@ public interface IClinicFollowUpService
 
 public sealed class ClinicFollowUpService(ClinicDayKit kit) : IClinicFollowUpService
 {
-    private const string Table = "ClinicFollowUps";
 
     public async Task<IReadOnlyList<FollowUpRow>> ListAsync(bool openOnly, CancellationToken ct = default)
     {
@@ -699,8 +693,8 @@ public sealed class ClinicFollowUpService(ClinicDayKit kit) : IClinicFollowUpSer
         {
             var allowed = (await HealthConsentGate.ClinicRecordsAsync(kit.Db, x.f.StudentId, ct)).IsValid
                 || (x.f.VisitId is { } vid && await kit.Db.ClinicVisits.AnyAsync(v => v.Id == vid && v.EmergencyBasisAt != null, ct));
-            result.Add(new FollowUpRow(x.f.Id, x.f.StudentId, x.Name, x.f.VisitId, x.Number, x.f.DueOn, allowed ? kit.Open(x.f.What, Table, nameof(x.f.What), x.f.RecordKey) : null,
-                x.f.Source, x.f.Status, x.f.DoneAt, x.f.DoneBy, allowed ? kit.Open(x.f.Outcome, Table, nameof(x.f.Outcome), x.f.RecordKey) : null, SaVersion.Encode(x.f.RowVersion)));
+            result.Add(new FollowUpRow(x.f.Id, x.f.StudentId, x.Name, x.f.VisitId, x.Number, x.f.DueOn, allowed ? x.f.What : null,
+                x.f.Source, x.f.Status, x.f.DoneAt, x.f.DoneBy, allowed ? x.f.Outcome : null, SaVersion.Encode(x.f.RowVersion)));
         }
         await kit.Recorder.RecordAsync("ClinicFollowUp", 0, "Follow-ups", SensitiveAccessAction.View, null, ct: ct);
         return result;
@@ -718,7 +712,7 @@ public sealed class ClinicFollowUpService(ClinicDayKit kit) : IClinicFollowUpSer
         f.Status = status;
         f.DoneAt = SchoolTime.Current.UtcNow;
         f.DoneBy = kit.Actor();
-        f.Outcome = kit.Seal(clean, Table, nameof(f.Outcome), f.RecordKey);
+        f.Outcome = clean;
         f.UpdatedBy = kit.Actor();
         kit.Activity.Add(ErpModule.HealthClinic, "ClinicFollowUp", f.Id, status == FollowUpStatus.Done ? "Follow-up done" : "Follow-up cancelled", null);
         try { await kit.Db.SaveChangesAsync(ct); }

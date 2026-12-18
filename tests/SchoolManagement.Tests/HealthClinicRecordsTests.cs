@@ -18,7 +18,7 @@ namespace SchoolManagement.Tests;
 
 /// <summary>
 /// Health &amp; Clinic Phase 1b on the isolated test database with synthetic records only: health profiles and conditions
-/// (created on first record, encrypted clinical fields, history, consent gating, the notice never naming the condition),
+/// (created on first record, consent-gated clinical fields, history, consent gating, the notice never naming the condition),
 /// clinic consents (purposes 6–7, 8 refused, scopes, validity, supersession, revocation), staff notices (approval, consent at
 /// time of use, reach, the five places, O10 logging with server-issued interactions, fail closed, no unrelated save),
 /// health document classification and protection, the write-only admission upload (permission 56) and the enrolment
@@ -83,7 +83,7 @@ public sealed class HealthClinicRecordsTests(DbFixture fx)
         var sp = scope.ServiceProvider;
         var db = sp.GetRequiredService<SchoolDbContext>();
         var clinic = new ClinicAccess(new ClinicGrants(db, user, held), user, new Monitor<AccountOptions>(new AccountOptions { RequireAuthentication = signIn }),
-            new Monitor<HealthClinicOptions>(new HealthClinicOptions { Enabled = enabled, SyntheticDataOnly = true }));
+            new Monitor<HealthClinicOptions>(new HealthClinicOptions { Enabled = enabled }));
         var http = new DefaultHttpContext();
         var accessor = new HttpContextAccessor { HttpContext = http };
         var logger = new SensitiveAccessLogger(db, user, accessor);
@@ -93,7 +93,7 @@ public sealed class HealthClinicRecordsTests(DbFixture fx)
         var store = sp.GetRequiredService<IClinicFileStore>();
         var files = sp.GetRequiredService<StudentDocumentFiles>();
         return new Svc(scope, db, user, clinic, http,
-            new HealthProfileService(db, clinic, recorder, activity, sp.GetRequiredService<ClinicFieldCipher>(), user),
+            new HealthProfileService(db, clinic, recorder, activity, user),
             new ClinicConsentService(db, clinic, recorder, activity, store, user),
             new HealthNoticeService(db, clinic, user, logger, Interactions, accessor, new NoStaffRule(), sa, sp.GetRequiredService<IClassTeamService>()),
             new DocumentClassificationService(db, clinic, activity),
@@ -206,7 +206,7 @@ public sealed class HealthClinicRecordsTests(DbFixture fx)
     // ================================================================== A. profiles and conditions
 
     [Fact]
-    public async Task A_profile_exists_only_once_recorded_and_clinical_notes_are_encrypted_consent_gated_and_kept_in_history()
+    public async Task A_profile_exists_only_once_recorded_and_clinical_notes_are_stored_consent_gated_and_kept_in_history()
     {
         var (student, _, guardian) = await StudentAsync();
         using var h = AsDoctor();
@@ -236,26 +236,18 @@ public sealed class HealthClinicRecordsTests(DbFixture fx)
         form.HistoryNote = "Synthetic history line";
         Ok(await h.Profiles.SaveProfileAsync(form));
 
+        // Stored in the database as entered, like every other module's records.
         var raw = await h.Db.StudentHealthProfiles.AsNoTracking().SingleAsync(p => p.StudentId == student);
-        Assert.StartsWith("v", raw.RegularMedicationsNote);
-        Assert.DoesNotContain("inhaler", raw.RegularMedicationsNote!, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("history", raw.HistoryNote!, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal("Synthetic: vegetarian", raw.DietaryNotes);                            // not clinical: plain
+        Assert.Equal("Synthetic inhaler before sport", raw.RegularMedicationsNote);
+        Assert.Equal("Synthetic history line", raw.HistoryNote);
+        Assert.Equal("Synthetic: vegetarian", raw.DietaryNotes);
 
         page = (await h.Profiles.RecordAsync(student))!;
         Assert.Equal("Synthetic inhaler before sport", page.Profile!.RegularMedicationsNote);
         Assert.Contains(page.History, x => x.Field == nameof(StudentHealthProfile.RegularMedicationsNote) && x.After == "Synthetic inhaler before sport");
         var changes = await h.Db.HealthRecordChanges.AsNoTracking().Where(c => c.StudentId == student).ToListAsync();
         Assert.NotEmpty(changes);
-        Assert.All(changes.Where(c => c.AfterValue is not null), c => Assert.DoesNotContain("inhaler", c.AfterValue!, StringComparison.OrdinalIgnoreCase));
-
-        // Encrypted values are bound to their row: a ciphertext copied to another student's profile does not open.
-        var (other, _, _) = await StudentAsync();
-        await ConsentAsync(other, guardian, ConsentPurpose.HealthDataProcessing, Scope(ConsentScopes.ClinicRecords));
-        h.Db.StudentHealthProfiles.Add(new StudentHealthProfile { StudentId = other, RegularMedicationsNote = raw.RegularMedicationsNote, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow });
-        await h.Db.SaveChangesAsync();
-        h.Db.ChangeTracker.Clear();
-        await Assert.ThrowsAnyAsync<Exception>(() => h.Profiles.RecordAsync(other));
+        Assert.Contains(changes, c => c.Field == nameof(StudentHealthProfile.RegularMedicationsNote) && c.AfterValue == "Synthetic inhaler before sport");
 
         // Every opening is logged; the log carries no clinical content.
         var logs = await LogsAsync(student);
@@ -311,8 +303,7 @@ public sealed class HealthClinicRecordsTests(DbFixture fx)
 
         Ok(await h.Profiles.SaveConditionAsync(form));
         var saved = await h.Db.HealthConditions.AsNoTracking().SingleAsync(c => c.StudentId == student);
-        Assert.StartsWith("v", saved.ClinicalDetail);
-        Assert.DoesNotContain("hives", saved.ClinicalDetail!, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("Synthetic detail: hives after exposure", saved.ClinicalDetail);
         Assert.Null(saved.ShareApprovedAt);                                                // proposing is not approving
         Assert.True(await h.Db.HealthRecordChanges.AnyAsync(c => c.RecordType == HealthProfileService.ConditionRecordType && c.RecordId == saved.Id && c.Kind == HealthRecordChangeKind.Created));
 
@@ -425,7 +416,7 @@ public sealed class HealthClinicRecordsTests(DbFixture fx)
         Refused(await h.Consents.RecordAsync(noWording));
         Assert.False(await h.Db.GuardianConsents.AnyAsync(c => c.StudentId == student));
 
-        // Scopes are stored in canonical order; the signed copy goes to encrypted clinic storage.
+        // Scopes are stored in canonical order; the signed copy goes to clinic storage.
         var first = Form(ConsentPurpose.HealthDataProcessing, ConsentScopes.StaffSafetyNotices, ConsentScopes.ClinicRecords);
         first.File = Pdf("signed.pdf");
         var r1 = await h.Consents.RecordAsync(first);
@@ -932,7 +923,7 @@ public sealed class HealthClinicRecordsTests(DbFixture fx)
         Assert.Equal(before.Sha256, after.Sha256);
         Assert.Equal(before.KeyVersion, after.KeyVersion);
         Assert.Equal(before.UploadedBy, after.UploadedBy);
-        Assert.Equal(bytesBefore, await ReadAsync(h, after.Id));                               // same bytes, no re-encryption needed
+        Assert.Equal(bytesBefore, await ReadAsync(h, after.Id));                               // same bytes
         Assert.True(await admin.Db.ModuleActivities.AnyAsync(a => a.RecordType == AdmissionHealthUploadService.RecordType && a.RecordId == before.Id && a.Action == "Moved to student"));
         // A retry moves nothing more.
         await using (var tx = await admin.Db.Database.BeginTransactionAsync())
@@ -981,10 +972,10 @@ public sealed class HealthClinicRecordsTests(DbFixture fx)
         Assert.StartsWith("%PDF", Encoding.ASCII.GetString(bytes, 0, 4));
         Assert.Contains(await LogsAsync(student), l => l.RecordType == ClinicDocumentService.ClinicFileRecordType && l.RecordId == file.Id && l.Action == SensitiveAccessAction.Download);
         Assert.Null(await h.Documents.OpenClinicFileAsync(int.MaxValue));
-        // The stored bytes on disk are not the plain file.
+        // The file on disk is the uploaded file, under its random stored name in clinic storage.
         var root = DbFixture.ClinicFileRoot;
         var onDisk = Directory.EnumerateFiles(root, file.StoredName + "*", SearchOption.AllDirectories).Single();
-        Assert.DoesNotContain("%PDF", Encoding.ASCII.GetString(await File.ReadAllBytesAsync(onDisk)));
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(onDisk));
         using var viewer = As(new Person(900_070), [ClinicPermission.ProfilesView, ClinicPermission.ConsentsRecord]);
         await Assert.ThrowsAsync<ModuleAccessDeniedException>(() => viewer.Documents.OpenClinicFileAsync(file.Id));
     }

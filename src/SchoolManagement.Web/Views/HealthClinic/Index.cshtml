@@ -258,7 +258,7 @@
                 </div>
                 <dl class="hc-facts hc-facts--panel">
                     <div><dt>Break-glass reviews</dt><dd>@(pendingReviews == 0 ? "None waiting" : $"{pendingReviews} waiting")</dd></div>
-                    <div><dt>Break-glass sessions</dt><dd>@(Model.RecordsLocked ? "Unavailable while locked" : $"{Model.BreakGlassMinutes} minutes per session")</dd></div>
+                    <div><dt>Break-glass sessions</dt><dd>@Model.BreakGlassMinutes minutes per session</dd></div>
                     <div><dt>Record openings</dt><dd>Every opening is logged</dd></div>
                     <div><dt>Sign-in</dt><dd>Required on every page</dd></div>
                 </dl>
@@ -281,20 +281,16 @@
             <section class="hc-panel" aria-labelledby="state-title">
                 <div class="hc-panel__head">
                     <h3 class="hc-panel__title" id="state-title">@Ui.Icon("lock")Module state</h3>
-                    <span class="hc-panel__total">@(Model.RecordsLocked ? "Records locked" : "Records open")</span>
+                    <span class="hc-panel__total">Records open</span>
                 </div>
                 <dl class="hc-facts hc-facts--panel">
-                    <div><dt>Real medical records</dt><dd>@(Model.RealDataApproved ? "Approved" : "Not authorised")</dd></div>
-                    <div><dt>Clinical records</dt><dd>@(Model.KeysMissing ? "Locked until the encryption keys are installed on this server: setup only" : Model.RecordsLocked ? "Locked until real medical data is approved: setup only" : Model.RealDataApproved ? "Open to permitted staff" : "Synthetic test data only")</dd></div>
+                    <div><dt>Clinical records</dt><dd>Open to permitted staff</dd></div>
+                    <div><dt>Clinical text</dt><dd>Needs a valid guardian consent</dd></div>
                     <div><dt>Permissions</dt><dd>Given by the Super Admin</dd></div>
                     <div><dt>Your access</dt><dd>@(Model.IsSuperAdmin ? "Every permission (Super Admin)" : "Permissions given to you")</dd></div>
                 </dl>
-                @if (Model.RecordsLocked)
-                {
-                    <p class="hc-muted">Open now: this overview, @if (canSetup) { <a href="/clinic/settings">clinic settings</a> } else { <span>clinic settings</span> } (clinic area, lists, emergency numbers, health document types), @if (Model.CanSeeAccessLog) { <a href="/clinic/access-log">the access log</a> } else { <span>the access log</span> } and, for the Super Admin, Permissions. Visits, health profiles, consents, medicines, injuries, sick notes, emergency cards and reports open only after the legal, security and governance approvals.</p>
-                }
                 <div class="hc-panel__foot">
-                    <span>The records lock applies to everyone</span>
+                    <span>Access follows the clinic permissions</span>
                     @if (Model.IsSuperAdmin) { <a href="/clinic/permissions">Manage other accounts</a> }
                 </div>
             </section>

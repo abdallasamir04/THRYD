@@ -2,7 +2,7 @@
 @using SchoolManagement.Web.Services.HealthClinic
 @*
     The health profile form (ProfilesManage). Empty fields stay "Not recorded"; nothing is pre-filled. The two clinical notes
-    are encrypted and can be saved only with a valid consent covering clinic records.
+    can be saved only with a valid consent covering clinic records.
 *@
 @{
     ViewData["Title"] = $"{Model.StudentName} · Health profile";
@@ -69,8 +69,8 @@
                     <div class="field"><label class="label" asp-for="DietaryNotes">Dietary notes</label><textarea class="input" asp-for="DietaryNotes" rows="2" dir="auto"></textarea><span asp-validation-for="DietaryNotes" class="field-validation-error"></span></div>
                     @if (Model.ClinicRecordsConsent)
                     {
-                        <div class="field"><label class="label" asp-for="RegularMedicationsNote">Regular medicines (clinic only, encrypted)</label><textarea class="input" asp-for="RegularMedicationsNote" rows="3" dir="auto"></textarea><span asp-validation-for="RegularMedicationsNote" class="field-validation-error"></span></div>
-                        <div class="field"><label class="label" asp-for="HistoryNote">History (clinic only, encrypted)</label><textarea class="input" asp-for="HistoryNote" rows="3" dir="auto"></textarea><span asp-validation-for="HistoryNote" class="field-validation-error"></span></div>
+                        <div class="field"><label class="label" asp-for="RegularMedicationsNote">Regular medicines (clinic only)</label><textarea class="input" asp-for="RegularMedicationsNote" rows="3" dir="auto"></textarea><span asp-validation-for="RegularMedicationsNote" class="field-validation-error"></span></div>
+                        <div class="field"><label class="label" asp-for="HistoryNote">History (clinic only)</label><textarea class="input" asp-for="HistoryNote" rows="3" dir="auto"></textarea><span asp-validation-for="HistoryNote" class="field-validation-error"></span></div>
                     }
                     else
                     {

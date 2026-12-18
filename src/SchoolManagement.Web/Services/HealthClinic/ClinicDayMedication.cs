@@ -100,9 +100,6 @@ public interface IClinicVisitMedicationService
 public sealed class ClinicVisitMedicationService(ClinicDayKit kit, IClinicWorkflowStore workflow, IClinicNotificationService notifications) : IClinicVisitMedicationService
 {
     public const string RecordType = "ClinicMedicationOrder";
-    private const string OrdersTable = "ClinicMedicationOrders";
-    private const string DosesTable = "MedicationAdministrations";
-    private const string ReactionsTable = "ClinicAdverseReactions";
     private SchoolManagement.Web.Data.SchoolDbContext Db => kit.Db;
 
     public static string Amount(decimal d) => d.ToString("0.###", CultureInfo.InvariantCulture);
@@ -128,13 +125,13 @@ public sealed class ClinicVisitMedicationService(ClinicDayKit kit, IClinicWorkfl
             {
                 var s = stock.GetValueOrDefault(o.MedicineId);
                 orders.Add(new VisitOrderRow(o.Id, Label(o.Medicine), o.Medicine.ActiveIngredient, o.DoseAmount, o.DoseUnit, o.Route, o.Frequency, o.Duration,
-                    kit.Open(o.Instructions, OrdersTable, nameof(o.Instructions), o.RecordKey), o.Basis, o.PrescriberName, o.OrderedAt, o.Status, o.AllergyOverridden,
-                    kit.Open(o.OverrideReason, OrdersTable, nameof(o.OverrideReason), o.RecordKey), o.Medicine.IsControlled, o.Medicine.IsAntibiotic,
+                    o.Instructions, o.Basis, o.PrescriberName, o.OrderedAt, o.Status, o.AllergyOverridden,
+                    o.OverrideReason, o.Medicine.IsControlled, o.Medicine.IsAntibiotic,
                     s.Tracked, s.Available, s.Unit,
                     doses.Where(d => d.ClinicOrderId == o.Id).Select(d =>
                     {
                         var i = issues.FirstOrDefault(x => x.AdministrationId == d.Id);
-                        return new VisitDoseRow(d.Id, d.GivenAt, d.Outcome, d.DoseGiven, d.By, kit.Open(d.Note, DosesTable, nameof(d.Note), d.RecordKey), d.IdentityCheck,
+                        return new VisitDoseRow(d.Id, d.GivenAt, d.Outcome, d.DoseGiven, d.By, d.Note, d.IdentityCheck,
                             i is null ? null : -i.Quantity, i?.BatchNumber, i?.Reversed ?? false, corrected.Contains(d.Id), d.Overrides);
                     }).ToList(), SaVersion.Encode(o.RowVersion)));
             }
@@ -160,8 +157,8 @@ public sealed class ClinicVisitMedicationService(ClinicDayKit kit, IClinicWorkfl
             : [];
         var reactions = header.ClinicalAllowed
             ? (await Db.ClinicAdverseReactions.AsNoTracking().Where(r => r.VisitId == visitId).OrderBy(r => r.ObservedAt).ToListAsync(ct))
-                .Select(r => new ReactionRow(r.Id, r.ObservedAt, r.Severity, kit.Open(r.Description, ReactionsTable, nameof(r.Description), r.RecordKey),
-                    kit.Open(r.ActionTaken, ReactionsTable, nameof(r.ActionTaken), r.RecordKey), r.By)).ToList()
+                .Select(r => new ReactionRow(r.Id, r.ObservedAt, r.Severity, r.Description,
+                    r.ActionTaken, r.By)).ToList()
             : [];
         var canPrescribe = await kit.Clinic.HasAsync(ClinicPermission.MedicationsPrescribe, ct);
         var (_, problem) = canPrescribe ? await kit.VerifiedDoctorAsync(ct) : (null, null);
@@ -320,8 +317,8 @@ public sealed class ClinicVisitMedicationService(ClinicDayKit kit, IClinicWorkfl
             OrderedAt = SchoolTime.Current.UtcNow, AllergyOverridden = allergy, DuplicateAcknowledged = form.AcknowledgeDuplicate,
             CreatedBy = kit.Actor(), UpdatedBy = kit.Actor(),
         };
-        order.Instructions = kit.Seal(SaText.Clean(form.Instructions, ClinicMedicationOrder.InstructionsMaxLength), OrdersTable, nameof(order.Instructions), order.RecordKey);
-        order.OverrideReason = kit.Seal(allergy ? overrideReason : null, OrdersTable, nameof(order.OverrideReason), order.RecordKey);
+        order.Instructions = SaText.Clean(form.Instructions, ClinicMedicationOrder.InstructionsMaxLength);
+        order.OverrideReason = (allergy ? overrideReason : null);
         Db.ClinicMedicationOrders.Add(order);
         if (v.Stage is ClinicVisitStage.WithDoctor or ClinicVisitStage.NurseAssessment or ClinicVisitStage.WaitingForDoctor) kit.SetStage(v, ClinicVisitStage.Treatment, "Medicine ordered");
         v.UpdatedBy = kit.Actor();
@@ -463,7 +460,7 @@ public sealed class ClinicVisitMedicationService(ClinicDayKit kit, IClinicWorkfl
             ControlledStoreChecked = given && m.IsControlled && form.ControlledStoreChecked, WitnessStaffId = witnessId,
             WitnessName = witnessName is null ? null : ModuleActivityLog.Cut(witnessName, MedicationAdministration.ActorMaxLength),
         };
-        row.Note = kit.Seal(note, DosesTable, nameof(row.Note), row.RecordKey);
+        row.Note = note;
         await using var tx = await Db.Database.BeginTransactionAsync(ct);
         try
         {
@@ -528,10 +525,10 @@ public sealed class ClinicVisitMedicationService(ClinicDayKit kit, IClinicWorkfl
             DoctorInformedAt = form.DoctorInformed ? now : null, DoctorInformedBy = form.DoctorInformed ? kit.Actor() : null, ByStaffId = kit.User.StaffId, By = kit.Actor(),
             CreatedBy = kit.Actor(), UpdatedBy = kit.Actor(),
         };
-        r.Description = kit.Seal(description, ReactionsTable, nameof(r.Description), r.RecordKey);
-        r.ActionTaken = kit.Seal(SaText.Clean(form.ActionTaken, ClinicAdverseReaction.TextMaxLength), ReactionsTable, nameof(r.ActionTaken), r.RecordKey);
+        r.Description = description;
+        r.ActionTaken = SaText.Clean(form.ActionTaken, ClinicAdverseReaction.TextMaxLength);
         var fu = new ClinicFollowUp { StudentId = v.StudentId, VisitId = v.Id, DueOn = SchoolTime.Current.Today.AddDays(1), Source = FollowUpSource.AdverseReaction, CreatedBy = kit.Actor(), UpdatedBy = kit.Actor() };
-        fu.What = kit.Seal("Review after an adverse reaction to a medicine", "ClinicFollowUps", nameof(fu.What), fu.RecordKey);
+        fu.What = "Review after an adverse reaction to a medicine";
         Db.ClinicFollowUps.Add(fu);
         await Db.SaveChangesAsync(ct);
         r.FollowUpId = fu.Id;

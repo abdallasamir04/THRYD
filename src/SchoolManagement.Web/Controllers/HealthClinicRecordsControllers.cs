@@ -118,7 +118,7 @@ public sealed class HealthClinicRecordsController(IHealthProfileService profiles
     public async Task<IActionResult> ApplicationDocuments(CancellationToken ct) =>
         View(V("ApplicationDocuments"), await documents.ApplicationFilesAsync(ct));
 
-    /// <summary>A clinic file (encrypted store): permission 55, logged first, sent as an attachment, never cached.</summary>
+    /// <summary>A clinic file (clinic storage): permission 55, logged first, sent as an attachment, never cached.</summary>
     [HttpGet("files/{id:int}")]
     public async Task<IActionResult> OpenClinicFile(int id, CancellationToken ct) =>
         Attachment(await documents.OpenClinicFileAsync(id, ct));

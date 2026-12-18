@@ -37,7 +37,7 @@ public sealed class DbFixture : IAsyncLifetime
 
     public WebApplicationFactory<Program> Factory { get; private set; } = null!;
 
-    /// <summary>Where this test run stores encrypted clinic files.</summary>
+    /// <summary>Where this test run stores clinic files.</summary>
     public static readonly string ClinicFileRoot = Path.Combine(Path.GetTempPath(), "thryd-tests", "clinic-files-run");
 
     /// <summary>Where this test run stores School Policies attachments.</summary>
@@ -70,16 +70,9 @@ public sealed class DbFixture : IAsyncLifetime
         Environment.SetEnvironmentVariable("Storage__StudentDocuments", Path.Combine(Path.GetTempPath(), "thryd-tests", "student-documents"));
         // School Policies attachments likewise.
         Environment.SetEnvironmentVariable("Storage__PolicyFiles", PolicyFileRoot);
-        // Health & Clinic: encrypted clinic files and the development key of the test run, never the development App_Data or key.
+        // Health & Clinic: the test run's clinic files, never the development App_Data. The module runs exactly as configured in
+        // appsettings.json (switched on); nothing else is set for it.
         Environment.SetEnvironmentVariable("Storage__ClinicFiles", ClinicFileRoot);
-        Environment.SetEnvironmentVariable("HealthClinic__DevelopmentKeyDirectory", Path.Combine(Path.GetTempPath(), "thryd-tests", "clinic-dev-keys"));
-        // appsettings.json switches Health & Clinic on with clinical records locked (the live school). The test database is synthetic,
-        // so the suite records clinic data under the test run's development key; the locked mode has its own hosts and tests.
-        Environment.SetEnvironmentVariable("HealthClinic__SyntheticDataOnly", "true");
-        // The synthetic test run never approves real data and never names a production key ring, whatever appsettings.json says.
-        Environment.SetEnvironmentVariable("HealthClinic__RealDataApproved", "false");
-        Environment.SetEnvironmentVariable("HealthClinic__KeyRing__Directory", "");
-        Environment.SetEnvironmentVariable("HealthClinic__KeyRing__CertificateThumbprint", "");
         await using (var db = NewContext()) await db.Database.EnsureDeletedAsync();
         Factory = new WebApplicationFactory<Program>();
         _ = Factory.Server; // starts the app: applies both migrations to the empty test database

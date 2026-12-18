@@ -60,8 +60,8 @@ public sealed class ClinicHistoryService(ClinicDayKit kit) : IClinicHistoryServi
             // Clinical detail of a visit shows with the clinic-records consent, or for a visit recorded under the emergency basis.
             var open = clinical || v.EmergencyBasisAt is not null;
             return new HistoryVisit(v.Id, v.Number, v.ArrivedAt, v.LeftAt, v.Status, v.Stage, v.Urgency, v.Disposition, open ? ClinicReasons.Text(v.Reasons) : null,
-                open && c is not null ? kit.Open(c.Diagnosis ?? c.PreliminaryAssessment, "DoctorConsultations", c.Diagnosis is not null ? nameof(c.Diagnosis) : nameof(c.PreliminaryAssessment), c.RecordKey) : null,
-                open && c is not null ? kit.Open(c.Plan, "DoctorConsultations", nameof(c.Plan), c.RecordKey) : null,
+                open && c is not null ? (c.Diagnosis ?? c.PreliminaryAssessment) : null,
+                open && c is not null ? c.Plan : null,
                 v.Doses, v.Vitals, v.Observation, v.Referral, v.HeadInjury, v.EmergencyBasisAt is not null, v.Photos);
         }).ToList();
         var doses = clinical
@@ -80,8 +80,8 @@ public sealed class ClinicHistoryService(ClinicDayKit kit) : IClinicHistoryServi
         foreach (var f in await db.ClinicFollowUps.AsNoTracking().Where(f => f.StudentId == studentId).OrderByDescending(f => f.DueOn).Take(50)
                      .Select(f => new { f, Number = f.Visit != null ? f.Visit.Number : null }).ToListAsync(ct))
             followUps.Add(new FollowUpRow(f.f.Id, studentId, student.FullName, f.f.VisitId, f.Number, f.f.DueOn,
-                clinical ? kit.Open(f.f.What, "ClinicFollowUps", nameof(f.f.What), f.f.RecordKey) : null, f.f.Source, f.f.Status, f.f.DoneAt, f.f.DoneBy,
-                clinical ? kit.Open(f.f.Outcome, "ClinicFollowUps", nameof(f.f.Outcome), f.f.RecordKey) : null, SaVersion.Encode(f.f.RowVersion)));
+                clinical ? f.f.What : null, f.f.Source, f.f.Status, f.f.DoneAt, f.f.DoneBy,
+                clinical ? f.f.Outcome : null, SaVersion.Encode(f.f.RowVersion)));
         await kit.Recorder.RecordAsync("ClinicHistory", studentId, clinical ? "Student clinic history" : "Student clinic history (clinical detail withheld: no consent)",
             SensitiveAccessAction.View, studentId, ct: ct);
         return new StudentHistoryPage

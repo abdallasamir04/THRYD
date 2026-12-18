@@ -1,5 +1,7 @@
 # Health & Clinic: production integration and live migration record (15 December 2026)
 
+> **Superseded in part (18 Dec 2026):** Health & Clinic no longer uses field or file encryption, key rings, certificates, `RealDataApproved`, `SyntheticDataOnly` or a records lock; clinic records are stored like every other module's and reached through sign-in, permissions, consent and the access log. Current record: `docs/erp/HEALTH_CLINIC_NO_ENCRYPTION_2026-12-18.md`.
+
 **Authorisation:** the owner's "Full authorization — THRYD Health & Clinic production integration" (15 Dec 2026). It covers:
 - integrating Phases 1a–1e into the main application;
 - the production schema rollout, with the mandatory sequence: inspect, backup, verify, restore, rehearse, verify modules,

@@ -34,7 +34,7 @@
             </dl>
             @if (!Model.ActorIsIndividual)
             {
-                <p class="hc-banner hc-banner--warn" role="note">@Ui.Icon("alert-circle")<span>This account is not a verified individual account, so break-glass cannot be used on real medical records. It is available here for development and testing only.</span></p>
+                <p class="hc-banner hc-banner--warn" role="note">@Ui.Icon("alert-circle")<span>This account is not a verified individual account, so break-glass cannot be used. Give your own staff account the Super Admin role on the Accounts page.</span></p>
             }
             @if (general is not null) { <p class="hc-banner hc-banner--danger" role="alert">@Ui.Icon("x-circle")<span>@general</span></p> }
             @if (Model.Active is { } active)
@@ -42,7 +42,7 @@
                 <p>You already have a running session for this student until @Ui.DateTime(active.ExpiresAt).</p>
                 <a class="btn btn--primary" href="/clinic/break-glass/sessions/@active.Id">Continue the session</a>
             }
-            else if (Model.RealDataApproved && !Model.ActorIsIndividual)
+            else if (!Model.ActorIsIndividual)
             {
                 <p>@SchoolManagement.Web.Services.HealthClinic.BreakGlassService.NotIndividual</p>
             }

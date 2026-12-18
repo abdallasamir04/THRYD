@@ -1,7 +1,7 @@
 @model SchoolManagement.Web.Services.HealthClinic.ClinicStudentDocumentsPage
 @using SchoolManagement.Web.Services.HealthClinic
 @*
-    A student's health documents (permission 55; opening the page and every download are logged). Clinic files are encrypted;
+    A student's health documents (permission 55; opening the page and every download are logged). Clinic files are kept in clinic storage;
     Student Affairs files of health or not-yet-assessed types are read in place and never moved.
 *@
 @{
@@ -23,7 +23,7 @@
     <partial name="~/Views/HealthClinic/_StudentHead.cshtml" model='(s, "documents")' />
 
     <section class="card" aria-labelledby="clinic-files">
-        <div class="card__head"><div><h2 class="card__title" id="clinic-files">@Ui.Icon("lock")Clinic storage</h2><p class="card__sub">Encrypted files kept by the clinic.</p></div></div>
+        <div class="card__head"><div><h2 class="card__title" id="clinic-files">@Ui.Icon("lock")Clinic storage</h2><p class="card__sub">Files kept by the clinic.</p></div></div>
         @if (Model.ClinicFiles.Count == 0)
         {
             <div class="card__body"><p class="hc-muted">No file in clinic storage.</p></div>

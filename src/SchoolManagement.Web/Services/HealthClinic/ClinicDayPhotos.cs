@@ -110,7 +110,6 @@ public interface IClinicPhotoService
 public sealed class ClinicPhotoService(ClinicDayKit kit, IClinicFileStore store) : IClinicPhotoService
 {
     public const string RecordType = "ClinicAttachment";
-    private const string Table = "ClinicAttachments";
 
     /// <summary>Default retention for medical photos when the school has not set one (years after capture). Documented choice.</summary>
     public const int DefaultRetentionYears = 5;
@@ -132,7 +131,7 @@ public sealed class ClinicPhotoService(ClinicDayKit kit, IClinicFileStore store)
         var consent = await HealthConsentGate.CheckAsync(Db, header.StudentId, ConsentScopes.ScopedPurpose, ConsentScopes.MedicalPhotographs, ct);
         var rows = (await Db.ClinicAttachments.AsNoTracking().Where(a => a.VisitId == visitId).OrderBy(a => a.CapturedAt)
                 .Select(a => new { a, a.File.SizeBytes, a.File.Extension }).ToListAsync(ct))
-            .Select(x => new PhotoRow(x.a.Id, x.a.Category, canView ? kit.Open(x.a.Description, Table, nameof(x.a.Description), x.a.RecordKey) : null, x.a.CapturedAt, x.a.UploadedBy,
+            .Select(x => new PhotoRow(x.a.Id, x.a.Category, canView ? x.a.Description : null, x.a.CapturedAt, x.a.UploadedBy,
                 x.a.EmergencyBasis, x.a.RetainUntil, x.a.LegalHold, x.a.RemovedAt, x.a.RemovedReason, x.a.DestroyedAt, x.SizeBytes, x.Extension)).ToList();
         await kit.Recorder.RecordAsync(ClinicVisitService.RecordType, visitId, "Visit photos (list)", SensitiveAccessAction.View, header.StudentId, ct: ct);
         return new VisitPhotosPage
@@ -183,7 +182,7 @@ public sealed class ClinicPhotoService(ClinicDayKit kit, IClinicFileStore store)
         try
         {
             await using var tx = await Db.Database.BeginTransactionAsync(ct);
-            var stored = new Stored(saved.StoredName, saved.KeyVersion, saved.Sha256, saved.Length, $"{v.Number}-{category}.{extension}", extension);
+            var stored = new Stored(saved.StoredName, saved.Sha256, saved.Length, $"{v.Number}-{category}.{extension}", extension);
             var row = stored.ToFile(ClinicFileOwnerType.InjuryPhoto, null, v.StudentId, null, null, null, kit.User);
             Db.ClinicFiles.Add(row);
             await Db.SaveChangesAsync(ct);
@@ -193,8 +192,8 @@ public sealed class ClinicPhotoService(ClinicDayKit kit, IClinicFileStore store)
                 UploadedByStaffId = kit.User.StaffId, UploadedBy = kit.Actor(), EmergencyBasis = emergency,
                 RetainUntil = SchoolTime.Current.Today.AddYears(await RetentionYearsAsync(ct)), CreatedBy = kit.Actor(), UpdatedBy = kit.Actor(),
             };
-            a.Description = kit.Seal(SaText.Clean(form.Description, ClinicAttachment.TextMaxLength), Table, nameof(a.Description), a.RecordKey);
-            a.EmergencyReason = kit.Seal(emergency ? emergencyReason : null, Table, nameof(a.EmergencyReason), a.RecordKey);
+            a.Description = SaText.Clean(form.Description, ClinicAttachment.TextMaxLength);
+            a.EmergencyReason = (emergency ? emergencyReason : null);
             Db.ClinicAttachments.Add(a);
             await Db.SaveChangesAsync(ct);
             row.OwnerId = a.Id;

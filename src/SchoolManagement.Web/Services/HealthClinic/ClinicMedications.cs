@@ -334,9 +334,6 @@ public sealed class ClinicMedicationService(SchoolDbContext db, IClinicAccess cl
     public const string ErrorSeries = "MAE";
     public const string StaleMessage = "Someone else changed this record. Reload the page and try again.";
     public const string DuplicateDose = "This dose was already recorded (the form was sent twice, or someone else recorded it). Nothing was recorded again.";
-    private const string OrdersTable = "MedicationAuthorizations";
-    private const string DosesTable = "MedicationAdministrations";
-    private const string ErrorsTable = "MedicationErrorReports";
 
     private static readonly ClinicPermission[] Viewers = [ClinicPermission.MedicationsAdminister, ClinicPermission.MedicationsAuthorize];
 
@@ -539,7 +536,7 @@ public sealed class ClinicMedicationService(SchoolDbContext db, IClinicAccess cl
                 order.LabelCheckedBy = history.Actor();
                 order.LabelCheckedByStaffId = user.StaffId;
             }
-            order.PrnIndication = history.Seal(SaText.Clean(form.PrnIndication, MedicationAuthorization.IndicationMaxLength), OrdersTable, nameof(order.PrnIndication), order.RecordKey);
+            order.PrnIndication = SaText.Clean(form.PrnIndication, MedicationAuthorization.IndicationMaxLength);
             await using var tx = await db.Database.BeginTransactionAsync(ct);
             db.MedicationAuthorizations.Add(order);
             await db.SaveChangesAsync(ct);
@@ -623,7 +620,7 @@ public sealed class ClinicMedicationService(SchoolDbContext db, IClinicAccess cl
         await recorder.RecordAsync(OrderType, id, "Medication order", SensitiveAccessAction.View, o.StudentId, ct: ct);
         return new MedicationOrderPage
         {
-            Order = o, Student = student, PrnIndication = history.Open(o.PrnIndication, OrdersTable, nameof(o.PrnIndication), o.RecordKey),
+            Order = o, Student = student, PrnIndication = o.PrnIndication,
             ConsentGuardianName = o.ConsentGuardian?.FullName, AllergyConflict = conflict, AllergyCheckAvailable = available,
             Problems = Problems(o, SchoolTime.Current.Today), Mar = mar, Schedule = ParseSchedule(o.ScheduleTimes),
             CanRecord = await clinic.HasAsync(ClinicPermission.MedicationsAdminister, ct), CanAuthorize = await clinic.HasAsync(ClinicPermission.MedicationsAuthorize, ct),
@@ -641,7 +638,7 @@ public sealed class ClinicMedicationService(SchoolDbContext db, IClinicAccess cl
         var errors = await db.MedicationErrorReports.Where(e => e.AdministrationId != null && ids.Contains(e.AdministrationId.Value))
             .Select(e => new { e.AdministrationId, e.Number }).ToListAsync(ct);
         return rows.Select(a => new MarRow(a.Id, a.GivenAt, a.ScheduledFor, a.Outcome, a.DoseGiven,
-            history.Open(a.Note, DosesTable, nameof(a.Note), a.RecordKey), a.Overrides, a.OverrideReason, a.By, a.CorrectsId, a.CorrectionReason, corrected.Contains(a.Id),
+            a.Note, a.Overrides, a.OverrideReason, a.By, a.CorrectsId, a.CorrectionReason, corrected.Contains(a.Id),
             a.GuardianNotified, errors.FirstOrDefault(e => e.AdministrationId == a.Id)?.Number, a.WitnessName, a.ControlledStoreChecked)).ToList();
     }
 
@@ -843,7 +840,7 @@ public sealed class ClinicMedicationService(SchoolDbContext db, IClinicAccess cl
             ControlledStoreChecked = given && controlled && form.ControlledStoreChecked, WitnessStaffId = witnessId,
             WitnessName = witnessName is null ? null : ModuleActivityLog.Cut(witnessName, MedicationAdministration.ActorMaxLength),
         };
-        row.Note = history.Seal(note, DosesTable, nameof(row.Note), row.RecordKey);
+        row.Note = note;
         try
         {
             db.MedicationAdministrations.Add(row);
@@ -891,15 +888,14 @@ public sealed class ClinicMedicationService(SchoolDbContext db, IClinicAccess cl
             DoseGiven = MedicationLabels.IsGiven(outcome) ? SaText.Clean(form.DoseGiven, MedicationAdministration.DoseMaxLength) ?? original.DoseGiven : null,
             RightsConfirmed = rights, CorrectsId = original.Id, CorrectionReason = reason, ByStaffId = user.StaffId, By = history.Actor(), CreatedAt = now,
         };
-        row.Note = history.Seal(note, DosesTable, nameof(row.Note), row.RecordKey);
+        row.Note = note;
         var report = new MedicationErrorReport
         {
             StudentId = original.StudentId, AuthorizationId = original.AuthorizationId, StandingOrderId = original.StandingOrderId, AdministrationId = original.Id,
             ClinicVisitId = original.ClinicVisitId, OccurredAt = original.GivenAt, ReportedAt = now, ReportedByStaffId = user.StaffId, ReportedBy = history.Actor(),
             ErrorType = type, CreatedBy = history.Actor(), UpdatedBy = history.Actor(),
         };
-        report.Description = history.Seal(SaText.Clean(form.ErrorDescription, MedicationErrorReport.TextMaxLength) ?? $"Administration record corrected: {reason}",
-            ErrorsTable, nameof(report.Description), report.RecordKey);
+        report.Description = (SaText.Clean(form.ErrorDescription, MedicationErrorReport.TextMaxLength) ?? $"Administration record corrected: {reason}");
         try
         {
             await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -1040,8 +1036,8 @@ public sealed class ClinicMedicationService(SchoolDbContext db, IClinicAccess cl
             StudentId = sid, AuthorizationId = form.AuthorizationId, StandingOrderId = form.StandingOrderId, ClinicVisitId = form.ClinicVisitId, OccurredAt = occurred,
             ReportedAt = now, ReportedByStaffId = user.StaffId, ReportedBy = history.Actor(), ErrorType = form.ErrorType!.Value, CreatedBy = history.Actor(), UpdatedBy = history.Actor(),
         };
-        report.Description = history.Seal(description, ErrorsTable, nameof(report.Description), report.RecordKey);
-        report.ImmediateResponse = history.Seal(SaText.Clean(form.ImmediateResponse, MedicationErrorReport.TextMaxLength), ErrorsTable, nameof(report.ImmediateResponse), report.RecordKey);
+        report.Description = description;
+        report.ImmediateResponse = SaText.Clean(form.ImmediateResponse, MedicationErrorReport.TextMaxLength);
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
             report.Number = await serials.NextAsync(ErrorSeries, SchoolTime.Current.Today.Year, ct);
@@ -1068,10 +1064,10 @@ public sealed class ClinicMedicationService(SchoolDbContext db, IClinicAccess cl
         return new MedicationErrorPage
         {
             Report = e, Student = student, Related = related,
-            Description = history.Open(e.Description, ErrorsTable, nameof(e.Description), e.RecordKey),
-            ImmediateResponse = history.Open(e.ImmediateResponse, ErrorsTable, nameof(e.ImmediateResponse), e.RecordKey),
-            FollowUp = history.Open(e.FollowUp, ErrorsTable, nameof(e.FollowUp), e.RecordKey),
-            ReviewNote = history.Open(e.ReviewNote, ErrorsTable, nameof(e.ReviewNote), e.RecordKey),
+            Description = e.Description,
+            ImmediateResponse = e.ImmediateResponse,
+            FollowUp = e.FollowUp,
+            ReviewNote = e.ReviewNote,
             CanReview = await clinic.HasAsync(ClinicPermission.MedicationErrorsReview, ct), Version = SaVersion.Encode(e.RowVersion),
         };
     }
@@ -1090,11 +1086,11 @@ public sealed class ClinicMedicationService(SchoolDbContext db, IClinicAccess cl
         var now = SchoolTime.Current.UtcNow;
         var actor = history.Actor(MedicationErrorReport.NameMaxLength);
         var before = MedicationLabels.ErrorStatus(e.Status);
-        var oldNote = history.Open(e.ReviewNote, ErrorsTable, nameof(e.ReviewNote), e.RecordKey);
+        var oldNote = e.ReviewNote;
         e.Status = status;
-        if (note != oldNote) e.ReviewNote = history.Seal(note, ErrorsTable, nameof(e.ReviewNote), e.RecordKey);
+        if (note != oldNote) e.ReviewNote = note;
         var followUp = SaText.Clean(form.FollowUp, MedicationErrorReport.TextMaxLength);
-        e.FollowUp = history.Seal(followUp, ErrorsTable, nameof(e.FollowUp), e.RecordKey);
+        e.FollowUp = followUp;
         e.FollowUpDueOn = form.FollowUpDueOn;
         if (form.FollowUpDone && e.FollowUpDoneAt is null) e.FollowUpDoneAt = now;
         // Recorded facts only: THRYD sends no message to the doctor, the principal or the guardian.

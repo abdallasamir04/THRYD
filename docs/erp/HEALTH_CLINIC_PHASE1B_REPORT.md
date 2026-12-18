@@ -1,5 +1,7 @@
 # Health & Clinic — Phase 1b (Records, Consents, Staff Notices, Health Documents) — implementation record
 
+> **Superseded in part (18 Dec 2026):** Health & Clinic no longer uses field or file encryption, key rings, certificates, `RealDataApproved`, `SyntheticDataOnly` or a records lock; clinic records are stored like every other module's and reached through sign-in, permissions, consent and the access log. Current record: `docs/erp/HEALTH_CLINIC_NO_ENCRYPTION_2026-12-18.md`.
+
 Date: 2026-12-14. Source: `HEALTH_CLINIC_IMPLEMENTATION_BLUEPRINT.md` revision 4.1 and the owner's Phase 1b execution authorisation.
 Scope: Phase 1b only (A–E below). **Phases 1c, 1d and 1e are not started.**
 

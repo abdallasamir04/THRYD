@@ -29,8 +29,6 @@
         "ASPNETCORE_ENVIRONMENT": "Development",
         "ConnectionStrings__SchoolDb": "Server=.;Database=SchoolManagementDb_ClinicDev;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=False",
         "HealthClinic__Enabled": "true",
-        "HealthClinic__RealDataApproved": "false",
-        "HealthClinic__SyntheticDataOnly": "true",
         "Database__MigrateOnStartup": "false",
         "Storage__ClinicFiles": "App_Data/clinic-dev/clinic-files",
         "Storage__StudentDocuments": "App_Data/clinic-dev/student-documents",

@@ -213,11 +213,11 @@ public interface IHealthProfileService
 /// Health profiles and conditions (blueprint §4.2, §4.3). Clinic only: viewing needs ProfilesView (every view logged),
 /// changes need ProfilesManage, approving a staff notice needs StaffNoticesManage. Conditions, clinical detail, history and
 /// regular-medication notes are saved and shown only with a valid health-data consent covering clinic records. Clinical text
-/// is encrypted; field history keeps encrypted before / after values; the activity timeline never holds a clinical value.
+/// is stored in the database like every other module's records; field history keeps before / after values; the activity timeline never holds a clinical value.
 /// Nothing here gives a clinical recommendation.
 /// </summary>
 public sealed class HealthProfileService(SchoolDbContext db, IClinicAccess clinic, ClinicAccessRecorder recorder, IModuleActivityLog activity,
-    ClinicFieldCipher cipher, ICurrentUser user) : IHealthProfileService
+    ICurrentUser user) : IHealthProfileService
 {
     public const string ProfileRecordType = "HealthProfile";
     public const string ConditionRecordType = "HealthCondition";
@@ -225,9 +225,6 @@ public sealed class HealthProfileService(SchoolDbContext db, IClinicAccess clini
     public const string StaleMessage = "Someone else changed this record. Reload the page and try again.";
     public const string NoClinicRecordsConsent = "Clinical records cannot be saved: there is no valid health data consent covering clinic records.";
 
-    private const string ProfilesTable = "StudentHealthProfiles";
-    private const string ConditionsTable = "HealthConditions";
-    private const string ChangesTable = "HealthRecordChanges";
 
     // ------------------------------------------------------------------ list
 
@@ -301,8 +298,8 @@ public sealed class HealthProfileService(SchoolDbContext db, IClinicAccess clini
         {
             profile = new HealthProfileView(p.BloodGroup, p.Rh, p.FamilyDoctorName, p.FamilyDoctorPhone, p.InsuranceType, p.InsuranceProvider, p.InsuranceNumber,
                 p.DietaryNotes,
-                records.IsValid ? Open(p.RegularMedicationsNote, ProfilesTable, nameof(p.RegularMedicationsNote), Key(studentId)) : null,
-                records.IsValid ? Open(p.HistoryNote, ProfilesTable, nameof(p.HistoryNote), Key(studentId)) : null,
+                records.IsValid ? p.RegularMedicationsNote : null,
+                records.IsValid ? p.HistoryNote : null,
                 p.LastReviewedAt, p.LastReviewedBy, p.UpdatedBy, p.UpdatedAt);
         }
         var conditions = new List<HealthConditionView>();
@@ -315,8 +312,8 @@ public sealed class HealthProfileService(SchoolDbContext db, IClinicAccess clini
             foreach (var h in await db.HealthRecordChanges.AsNoTracking().Where(x => x.StudentId == studentId).OrderByDescending(x => x.ChangedAt).ThenByDescending(x => x.Id)
                          .Take(100).ToListAsync(ct))
                 history.Add(new HealthChangeRow(h.ChangedAt, h.ChangedBy, h.RecordType, h.RecordId, h.Field, h.Kind,
-                    Open(h.BeforeValue, ChangesTable, nameof(h.BeforeValue), h.RecordKey.ToString("N")),
-                    Open(h.AfterValue, ChangesTable, nameof(h.AfterValue), h.RecordKey.ToString("N"))));
+                    h.BeforeValue,
+                    h.AfterValue));
         }
         await recorder.RecordAsync("Student", studentId, records.IsValid ? "Health record" : "Health record (clinical part withheld)", SensitiveAccessAction.View, studentId, ct: ct);
         return new HealthRecordPage
@@ -332,13 +329,12 @@ public sealed class HealthProfileService(SchoolDbContext db, IClinicAccess clini
 
     private HealthConditionView View(HealthCondition c, HealthConsentCheck notices)
     {
-        var key = c.RecordKey.ToString("N");
         var share = !c.Active ? NoticeShareState.Ended
             : !c.ShareWithStaff || c.StaffNotice is null ? NoticeShareState.NotProposed
             : c.ShareApprovedAt is null ? NoticeShareState.AwaitingApproval
             : notices.IsValid ? NoticeShareState.Shared : NoticeShareState.NotSharedNoConsent;
-        return new HealthConditionView(c.Id, c.Category, c.Name, c.AllergenType, c.AllergyClass, Open(c.Reaction, ConditionsTable, nameof(c.Reaction), key),
-            c.Severity, c.RequiresEpinephrine, c.EpinephrineLocation, Open(c.ClinicalDetail, ConditionsTable, nameof(c.ClinicalDetail), key), c.StaffNotice,
+        return new HealthConditionView(c.Id, c.Category, c.Name, c.AllergenType, c.AllergyClass, c.Reaction,
+            c.Severity, c.RequiresEpinephrine, c.EpinephrineLocation, c.ClinicalDetail, c.StaffNotice,
             c.StaffAction, c.ShareWithStaff, c.ShareApprovedBy, c.ShareApprovedAt, c.Active, c.DiagnosedOn, c.Source, c.EndedAt, c.EndedReason, c.UpdatedBy,
             c.UpdatedAt, share, SaVersion.Encode(c.RowVersion));
     }
@@ -361,8 +357,8 @@ public sealed class HealthProfileService(SchoolDbContext db, IClinicAccess clini
             form.InsuranceType = p.InsuranceType; form.InsuranceProvider = p.InsuranceProvider; form.InsuranceNumber = p.InsuranceNumber; form.DietaryNotes = p.DietaryNotes;
             if (records.IsValid)
             {
-                form.RegularMedicationsNote = Open(p.RegularMedicationsNote, ProfilesTable, nameof(p.RegularMedicationsNote), Key(studentId));
-                form.HistoryNote = Open(p.HistoryNote, ProfilesTable, nameof(p.HistoryNote), Key(studentId));
+                form.RegularMedicationsNote = p.RegularMedicationsNote;
+                form.HistoryNote = p.HistoryNote;
             }
             await recorder.RecordAsync(ProfileRecordType, studentId, "Health profile (edit form)", SensitiveAccessAction.View, studentId, ct: ct);
         }
@@ -417,18 +413,17 @@ public sealed class HealthProfileService(SchoolDbContext db, IClinicAccess clini
         Set(nameof(p.DietaryNotes), p.DietaryNotes, SaText.Clean(form.DietaryNotes, StudentHealthProfile.DietaryMaxLength), v => p.DietaryNotes = v, v => v);
         if (records.IsValid)
         {
-            var key = Key(form.StudentId);
-            var oldMeds = Open(p.RegularMedicationsNote, ProfilesTable, nameof(p.RegularMedicationsNote), key);
+            var oldMeds = p.RegularMedicationsNote;
             if (oldMeds != medications)
             {
                 changes.Add((nameof(p.RegularMedicationsNote), oldMeds, medications));
-                p.RegularMedicationsNote = Seal(medications, ProfilesTable, nameof(p.RegularMedicationsNote), key);
+                p.RegularMedicationsNote = medications;
             }
-            var oldHistory = Open(p.HistoryNote, ProfilesTable, nameof(p.HistoryNote), key);
+            var oldHistory = p.HistoryNote;
             if (oldHistory != historyNote)
             {
                 changes.Add((nameof(p.HistoryNote), oldHistory, historyNote));
-                p.HistoryNote = Seal(historyNote, ProfilesTable, nameof(p.HistoryNote), key);
+                p.HistoryNote = historyNote;
             }
         }
         if (form.Reviewed)
@@ -464,11 +459,10 @@ public sealed class HealthProfileService(SchoolDbContext db, IClinicAccess clini
         if (!(await HealthConsentGate.ClinicRecordsAsync(db, studentId, ct)).IsValid) return null;
         var c = await db.HealthConditions.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.StudentId == studentId && x.Active, ct);
         if (c is null) return null;
-        var key = c.RecordKey.ToString("N");
         form.Id = c.Id; form.Version = SaVersion.Encode(c.RowVersion); form.Category = c.Category; form.Name = c.Name; form.AllergenType = c.AllergenType;
-        form.AllergyClass = c.AllergyClass; form.Reaction = Open(c.Reaction, ConditionsTable, nameof(c.Reaction), key); form.Severity = c.Severity;
+        form.AllergyClass = c.AllergyClass; form.Reaction = c.Reaction; form.Severity = c.Severity;
         form.RequiresEpinephrine = c.RequiresEpinephrine; form.EpinephrineLocation = c.EpinephrineLocation;
-        form.ClinicalDetail = Open(c.ClinicalDetail, ConditionsTable, nameof(c.ClinicalDetail), key); form.StaffNotice = c.StaffNotice; form.StaffAction = c.StaffAction;
+        form.ClinicalDetail = c.ClinicalDetail; form.StaffNotice = c.StaffNotice; form.StaffAction = c.StaffAction;
         form.ShareWithStaff = c.ShareWithStaff; form.DiagnosedOn = c.DiagnosedOn; form.Source = c.Source; form.WasApproved = c.ShareApprovedAt is not null;
         await recorder.RecordAsync(ConditionRecordType, c.Id, "Health condition (edit form)", SensitiveAccessAction.View, studentId, ct: ct);
         return form;
@@ -519,7 +513,6 @@ public sealed class HealthProfileService(SchoolDbContext db, IClinicAccess clini
             c = new HealthCondition { StudentId = form.StudentId, CreatedBy = Actor() };
             db.HealthConditions.Add(c);
         }
-        var key = c.RecordKey.ToString("N");
         var changes = new List<(string Field, string? Before, string? After)>();
         void Set<T>(string field, T current, T next, Action<T> apply, Func<T, string?> show)
         {
@@ -530,10 +523,10 @@ public sealed class HealthProfileService(SchoolDbContext db, IClinicAccess clini
         }
         void SetSealed(string field, string? current, string? next, Action<string?> apply)
         {
-            var old = isNew ? null : Open(current, ConditionsTable, field, key);
+            var old = isNew ? null : current;
             if (old == next) return;
             changes.Add((field, old, next));
-            apply(Seal(next, ConditionsTable, field, key));
+            apply(next);
         }
         var noticeChanged = !isNew && (c.StaffNotice != notice || c.StaffAction != action || c.ShareWithStaff != form.ShareWithStaff || c.Severity != form.Severity);
         Set(nameof(c.Category), c.Category, form.Category!.Value, v => c.Category = v, v => HealthLabels.Category(v));
@@ -649,19 +642,10 @@ public sealed class HealthProfileService(SchoolDbContext db, IClinicAccess clini
             StudentId = studentId, RecordType = recordType, RecordId = recordId, Field = field, Kind = kind,
             ChangedAt = SchoolTime.Current.UtcNow, ChangedBy = Actor(), ChangedByStaffId = user.StaffId,
         };
-        var key = row.RecordKey.ToString("N");
-        row.BeforeValue = Seal(before, ChangesTable, nameof(row.BeforeValue), key);
-        row.AfterValue = Seal(after, ChangesTable, nameof(row.AfterValue), key);
+        row.BeforeValue = before;
+        row.AfterValue = after;
         db.HealthRecordChanges.Add(row);
     }
-
-    private string? Seal(string? plain, string table, string column, string key) =>
-        plain is null ? null : cipher.Encrypt(plain, new ClinicFieldContext(table, column, key));
-
-    private string? Open(string? stored, string table, string column, string key) =>
-        stored is null ? null : cipher.Decrypt(stored, new ClinicFieldContext(table, column, key));
-
-    private static string Key(int studentId) => studentId.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private string? Actor() => ModuleActivityLog.Cut(user.AccountName(), StudentHealthProfile.ActorMaxLength);
 }

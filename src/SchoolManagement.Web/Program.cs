@@ -36,17 +36,9 @@ var staffQualificationsCommand = args.Length > 0 && args[0] == SchoolManagement.
 var staffRecordsCommand = args.Length > 0 && args[0] == SchoolManagement.Web.Services.StaffRecords.StaffRecordsReconcileCommand.Name;
 // "auto-resolve-staff-sources [--apply]": settles every open staff source value automatically (see StaffSourceAutoResolveCommand).
 var staffAutoResolveCommand = args.Length > 0 && args[0] == SchoolManagement.Web.Services.StaffRecords.StaffSourceAutoResolveCommand.Name;
-// "clinic-keyring status|init|rotate": the production Health & Clinic key ring (HealthClinic:KeyRing); never touches the database.
-var clinicKeyRingCommand = args.Length > 0 && args[0] == SchoolManagement.Web.Services.HealthClinic.ClinicKeyRingCommand.Name;
 // "clinic-setup [--apply]": the clinic's starting configuration from facts already in THRYD (timetable, Nurse room); preview without --apply.
 var clinicSetupCommand = args.Length > 0 && args[0] == SchoolManagement.Web.Services.HealthClinic.ClinicSetupCommand.Name;
-var builder = WebApplication.CreateBuilder(testDataCommand is null && !orgSeedCommand && !rosterCommand && !floorCommand && !officialStaffCommand && !accountsCommand && !officialTimetableCommand && !studentAccountsCommand && !staffSourcesCommand && !staffQualificationsCommand && !staffRecordsCommand && !staffAutoResolveCommand && !clinicKeyRingCommand && !clinicSetupCommand ? args : []);
-
-if (clinicKeyRingCommand)
-{
-    Environment.ExitCode = SchoolManagement.Web.Services.HealthClinic.ClinicKeyRingCommand.Run(builder.Configuration, builder.Environment.ContentRootPath, args, Console.Out);
-    return;
-}
+var builder = WebApplication.CreateBuilder(testDataCommand is null && !orgSeedCommand && !rosterCommand && !floorCommand && !officialStaffCommand && !accountsCommand && !officialTimetableCommand && !studentAccountsCommand && !staffSourcesCommand && !staffQualificationsCommand && !staffRecordsCommand && !staffAutoResolveCommand && !clinicSetupCommand ? args : []);
 
 // The ASP.NET Core Data Protection key ring (sign-in cookies, anti-forgery tokens, PTC links; blueprint D14 Part 1). Off unless
 // DataProtection:KeyDirectory is set: until the hosting checks H-1 to H-5 are answered the default key store stays in use.
@@ -242,22 +234,16 @@ builder.Services.AddScoped<SchoolManagement.Web.Services.StudentAffairs.IGuardia
 builder.Services.AddScoped<SchoolManagement.Web.Services.StudentAffairs.IStudentAffairsIndicatorService, SchoolManagement.Web.Services.StudentAffairs.StudentAffairsIndicatorService>();
 // Finance is not built: Student Affairs shows "Not configured" until a Finance module registers its own source.
 builder.Services.AddScoped<SchoolManagement.Web.Services.StudentAffairs.IStudentFinanceStatusSource, SchoolManagement.Web.Services.StudentAffairs.NotConfiguredFinanceStatusSource>();
-// Health & Clinic, Phase 1a (security foundation). Switched off unless HealthClinic:Enabled is true; real medical data is not
-// approved unless HealthClinic:RealDataApproved is true (both default to false in HealthClinicOptions, not in appsettings).
+// Health & Clinic. Switched off unless HealthClinic:Enabled is true (the default is false in HealthClinicOptions). Clinic records are
+// stored in the database like every other module's records and reached through the clinic permissions, consent and the access log.
 builder.Services.Configure<SchoolManagement.Web.Services.HealthClinic.HealthClinicOptions>(builder.Configuration.GetSection(SchoolManagement.Web.Services.HealthClinic.HealthClinicOptions.Section));
-// Real data approved on a server with no production key (no HealthClinic:KeyRing, or an empty key folder): records stay locked and the
-// module's setup pages work, instead of the whole application refusing to start. Keys that exist are still checked at startup.
-builder.Services.AddSingleton<Microsoft.Extensions.Options.IPostConfigureOptions<SchoolManagement.Web.Services.HealthClinic.HealthClinicOptions>, SchoolManagement.Web.Services.HealthClinic.ClinicKeyRingPresence>();
 builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicAccess, SchoolManagement.Web.Services.HealthClinic.ClinicAccess>();
 builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicPermissionsWorkspaceService, SchoolManagement.Web.Services.HealthClinic.ClinicPermissionsWorkspaceService>();
 // An individual Super Admin account (O15, gate G15) is a Super Admin account linked to one active staff record; the shared
 // Super Admin account never is.
 builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IIndividualAccountPolicy, SchoolManagement.Web.Services.HealthClinic.LinkedPersonSuperAdminPolicy>();
-// The clinic key ring: production (HealthClinic:KeyRing, certificate-wrapped) when configured; the development key only on a
-// synthetic database (HealthClinic:SyntheticDataOnly); otherwise none at all (clinical records locked). See ClinicKeyRings.
-builder.Services.AddSingleton<SchoolManagement.Web.Services.HealthClinic.IClinicKeyRing>(SchoolManagement.Web.Services.HealthClinic.ClinicKeyRings.Create);
-builder.Services.AddSingleton<SchoolManagement.Web.Services.HealthClinic.ClinicFieldCipher>();
-builder.Services.AddSingleton<SchoolManagement.Web.Services.HealthClinic.IClinicFileStore, SchoolManagement.Web.Services.HealthClinic.EncryptedClinicFileStore>();
+// Clinic files on disk (Storage:ClinicFiles, default App_Data/clinic-files), checked against their SHA-256 on every opening.
+builder.Services.AddSingleton<SchoolManagement.Web.Services.HealthClinic.IClinicFileStore, SchoolManagement.Web.Services.HealthClinic.ClinicFileStore>();
 builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.ClinicAccessRecorder>();
 builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IBreakGlassService, SchoolManagement.Web.Services.HealthClinic.BreakGlassService>();
 builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicAccessLogService, SchoolManagement.Web.Services.HealthClinic.ClinicAccessLogService>();
@@ -423,9 +409,6 @@ var app = builder.Build();
 
 // Static helpers (SchoolWeek.Today, Ui.DateTime, views) use the same school clock as the injected services.
 SchoolTime.Current = app.Services.GetRequiredService<ISchoolTimeService>();
-
-// Health & Clinic: refuses to start with real medical data approved while the only clinic key is a development key.
-SchoolManagement.Web.Services.HealthClinic.HealthClinicStartup.Validate(app.Services);
 
 // Applies pending migrations (the first one creates the tables and the 25 default classes) only when
 // Database:MigrateOnStartup is explicitly true; a missing setting never migrates (see StartupMigrations).

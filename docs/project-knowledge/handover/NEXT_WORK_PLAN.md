@@ -1,5 +1,7 @@
 # Health & Clinic — next work plan (Phases 1c, 1d, 1e)
 
+> **Superseded in part (18 Dec 2026):** Health & Clinic no longer uses field or file encryption, key rings, certificates, `RealDataApproved`, `SyntheticDataOnly` or a records lock; clinic records are stored like every other module's and reached through sign-in, permissions, consent and the access log. Current record: `docs/erp/HEALTH_CLINIC_NO_ENCRYPTION_2026-12-18.md`.
+
 > **Status 2026-12-14: Phases 1c–1e are built** (see `docs/erp/HEALTH_CLINIC_PHASE1C_1E_REPORT.md`). This plan is kept as the
 > record of how the work was scoped. What remains: owner review, the open decisions (O6, O7, O9, controlled medicines),
 > the gates G1–G15, and an approved live rollout (rehearsal, backup, migration).

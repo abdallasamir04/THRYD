@@ -1,5 +1,7 @@
 # Health & Clinic: activation in the local Development environment (2026-12-14)
 
+> **Superseded in part (18 Dec 2026):** Health & Clinic no longer uses field or file encryption, key rings, certificates, `RealDataApproved`, `SyntheticDataOnly` or a records lock; clinic records are stored like every other module's and reached through sign-in, permissions, consent and the access log. Current record: `docs/erp/HEALTH_CLINIC_NO_ENCRYPTION_2026-12-18.md`.
+
 > **Update, 15 December 2026 (production integration).** Parts of §1 and §5 below are superseded. See
 > `HEALTH_CLINIC_PRODUCTION_ROLLOUT_2026-12-15.md` and `HEALTH_CLINIC_PRODUCTION_READINESS_CHECKLIST.md`.
 > - **Live is migrated.** The four Health & Clinic migrations (1a–1d) were applied to `SchoolManagementDb` after a rehearsal

@@ -9,11 +9,11 @@ namespace SchoolManagement.Web.Services.HealthClinic;
 
 /// <summary>
 /// What every Phase 2 (clinic day) service shares: the database, the clinic's access policy, the access recorder, the activity
-/// log, field encryption, the signed-in person and their clinic profile, the clinical gate (consent or the emergency basis) and
+/// log, the signed-in person and their clinic profile, the clinical gate (consent or the emergency basis) and
 /// the visit timeline. One per request.
 /// </summary>
 public sealed class ClinicDayKit(SchoolDbContext db, IClinicAccess clinic, ClinicAccessRecorder recorder, IModuleActivityLog activity,
-    ClinicFieldCipher cipher, ICurrentUser user)
+    ICurrentUser user)
 {
     public SchoolDbContext Db => db;
     public IClinicAccess Clinic => clinic;
@@ -27,12 +27,6 @@ public sealed class ClinicDayKit(SchoolDbContext db, IClinicAccess clinic, Clini
     public const string VisitClosed = "This visit is closed.";
 
     public string? Actor() => ModuleActivityLog.Cut(user.AccountName(), 150);
-
-    public string? Seal(string? plain, string table, string column, Guid key) =>
-        plain is null ? null : cipher.Encrypt(plain, new ClinicFieldContext(table, column, key.ToString("N")));
-
-    public string? Open(string? stored, string table, string column, Guid key) =>
-        stored is null ? null : cipher.Decrypt(stored, new ClinicFieldContext(table, column, key.ToString("N")));
 
     /// <summary>The signed-in person's active clinic profile, if any.</summary>
     public async Task<ClinicStaffProfile?> MyProfileAsync(CancellationToken ct) =>

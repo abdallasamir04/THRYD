@@ -161,7 +161,7 @@ public sealed class HealthNoticeService(SchoolDbContext db, IClinicAccess clinic
 
     public async Task<HealthNoticeBatch> ForStudentsAsync(IEnumerable<int> studentIds, HealthNoticeLocation location, CancellationToken ct = default)
     {
-        if (!clinic.Enabled || !clinic.Verified || clinic.RecordsLocked || string.IsNullOrEmpty(user.AccountId)) return new HealthNoticeBatch { Location = location };
+        if (!clinic.Enabled || !clinic.Verified || string.IsNullOrEmpty(user.AccountId)) return new HealthNoticeBatch { Location = location };
         // Staff safety notices switched off by the school (Settings → Workflows): none is shown anywhere.
         if (workflow is not null && !(await workflow.GetAsync(ct)).IsOn(ClinicFeature.StaffNotices)) return new HealthNoticeBatch { Location = location };
         var ids = studentIds.Distinct().ToList();
@@ -296,7 +296,7 @@ public sealed class HealthNoticeService(SchoolDbContext db, IClinicAccess clinic
     private async Task<StudentReach> ReachAsync(CancellationToken ct)
     {
         if (_reach is not null) return _reach;
-        if (!clinic.Enabled || !clinic.Verified || clinic.RecordsLocked) return _reach = StudentReach.None;
+        if (!clinic.Enabled || !clinic.Verified) return _reach = StudentReach.None;
         if (clinic.IsVerifiedSuperAdmin) return _reach = StudentReach.Everyone;
         if (user.StaffId is not { } me) return _reach = StudentReach.None;
         if (await staffAccess.AllowsAsync(StaffAccessRule.StudentRecords, ct)) return _reach = StudentReach.Everyone;

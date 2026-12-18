@@ -4,9 +4,8 @@ namespace SchoolManagement.Web.Entities;
 // the one school clinic's setup, staff and duty, the live queue around the visit, nurse assessment, doctor consultation with
 // revisions, visit-linked medication orders, medicine stock, observation beds, the three discharge paths, emergencies, guardian
 // notifications, medical photographs and follow-ups. Built on Phases 1a–1f: the visit stays the central record, the medication
-// administration record (MAR), encrypted files, consents, the access log and the activity log are reused, never duplicated.
-// Every enum value is stored with an explicit number: never reuse one. Nothing here is hard-deleted. 🔒 = ciphertext bound to
-// its table, column and the row's RecordKey (ClinicFieldCipher).
+// administration record (MAR), clinic files, consents, the access log and the activity log are reused, never duplicated.
+// Every enum value is stored with an explicit number: never reuse one. Nothing here is hard-deleted.
 
 // ============================================================================ the one clinic
 
@@ -469,7 +468,7 @@ public class DoctorConsultation : IAuditable
 }
 
 /// <summary>
-/// One finalized version of a consultation: the whole content as an encrypted snapshot, the names of the fields that changed and
+/// One finalized version of a consultation: the whole content as a snapshot, the names of the fields that changed and
 /// the reason. Append-only.
 /// </summary>
 public class ConsultationRevision
@@ -1065,7 +1064,7 @@ public enum ClinicAttachmentCategory : byte
 }
 
 /// <summary>
-/// A medical photograph or document of a visit: the encrypted <see cref="ClinicFile"/> (EXIF and location stripped), its category
+/// A medical photograph or document of a visit: the <see cref="ClinicFile"/> (EXIF and location stripped), its category
 /// and description, the consent basis (the medical-photographs consent scope, or an emergency with its reason) and retention.
 /// Never in notifications, the ordinary student profile or general exports.
 /// </summary>
@@ -1101,7 +1100,7 @@ public class ClinicAttachment : IAuditable
     public string? RemovedBy { get; set; }
     public string? RemovedReason { get; set; }
 
-    /// <summary>The encrypted file was securely deleted after retention (the row stays as evidence).</summary>
+    /// <summary>The file was securely deleted after retention (the row stays as evidence).</summary>
     public DateTime? DestroyedAt { get; set; }
     public string? CreatedBy { get; set; }
     public string? UpdatedBy { get; set; }

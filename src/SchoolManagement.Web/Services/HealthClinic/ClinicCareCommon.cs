@@ -26,12 +26,11 @@ public static class ClinicAccessExtensions
 }
 
 /// <summary>
-/// Field history of the clinic's Phase 1d records in the existing <see cref="HealthRecordChange"/> table (encrypted before and
-/// after values, who and when). Saved with the caller's next SaveChanges.
+/// Field history of the clinic's Phase 1d records in the existing <see cref="HealthRecordChange"/> table (before and after
+/// values, who and when). Saved with the caller's next SaveChanges.
 /// </summary>
-public sealed class ClinicHistory(SchoolDbContext db, ClinicFieldCipher cipher, ICurrentUser user)
+public sealed class ClinicHistory(SchoolDbContext db, ICurrentUser user)
 {
-    private const string ChangesTable = "HealthRecordChanges";
 
     public void Add(int studentId, string recordType, int recordId, string field, HealthRecordChangeKind kind, string? before, string? after)
     {
@@ -40,17 +39,10 @@ public sealed class ClinicHistory(SchoolDbContext db, ClinicFieldCipher cipher, 
             StudentId = studentId, RecordType = recordType, RecordId = recordId, Field = field, Kind = kind,
             ChangedAt = SchoolTime.Current.UtcNow, ChangedBy = ModuleActivityLog.Cut(user.AccountName(), HealthRecordChange.ActorMaxLength), ChangedByStaffId = user.StaffId,
         };
-        var key = row.RecordKey.ToString("N");
-        row.BeforeValue = before is null ? null : cipher.Encrypt(before, new ClinicFieldContext(ChangesTable, nameof(row.BeforeValue), key));
-        row.AfterValue = after is null ? null : cipher.Encrypt(after, new ClinicFieldContext(ChangesTable, nameof(row.AfterValue), key));
+        row.BeforeValue = before;
+        row.AfterValue = after;
         db.HealthRecordChanges.Add(row);
     }
-
-    public string? Seal(string? plain, string table, string column, Guid recordKey) =>
-        plain is null ? null : cipher.Encrypt(plain, new ClinicFieldContext(table, column, recordKey.ToString("N")));
-
-    public string? Open(string? stored, string table, string column, Guid recordKey) =>
-        stored is null ? null : cipher.Decrypt(stored, new ClinicFieldContext(table, column, recordKey.ToString("N")));
 
     public string? Actor(int max = 150) => ModuleActivityLog.Cut(user.AccountName(), max);
 }

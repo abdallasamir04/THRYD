@@ -125,10 +125,6 @@ public interface IClinicCareService
 
 public sealed class ClinicCareService(ClinicDayKit kit, IClinicSetupService setup) : IClinicCareService
 {
-    private const string AssessTable = "NurseAssessments";
-    private const string ConsultTable = "DoctorConsultations";
-    private const string RevisionTable = "ConsultationRevisions";
-    private const string FollowTable = "ClinicFollowUps";
     public const string RecordType = ClinicVisitService.RecordType;
     private SchoolManagement.Web.Data.SchoolDbContext Db => kit.Db;
 
@@ -167,9 +163,9 @@ public sealed class ClinicCareService(ClinicDayKit kit, IClinicSetupService setu
     {
         var rows = await Db.NurseAssessments.AsNoTracking().Include(a => a.VitalSign).Where(a => a.VisitId == visitId).OrderByDescending(a => a.AssessedAt).ToListAsync(ct);
         return rows.Select(a => new AssessmentRow(a.Id, a.AssessedAt, a.By,
-            kit.Open(a.MainComplaint, AssessTable, nameof(a.MainComplaint), a.RecordKey), kit.Open(a.Symptoms, AssessTable, nameof(a.Symptoms), a.RecordKey),
-            kit.Open(a.Onset, AssessTable, nameof(a.Onset), a.RecordKey), a.Avpu, a.VisibleInjury, kit.Open(a.InjuryDescription, AssessTable, nameof(a.InjuryDescription), a.RecordKey),
-            kit.Open(a.Observations, AssessTable, nameof(a.Observations), a.RecordKey), a.Urgency, a.Decision,
+            a.MainComplaint, a.Symptoms,
+            a.Onset, a.Avpu, a.VisibleInjury, a.InjuryDescription,
+            a.Observations, a.Urgency, a.Decision,
             a.VitalSign is { } v ? new VitalsRow(v.Id, v.RecordedAt, v.TemperatureC, v.Systolic, v.Diastolic, v.Pulse, v.RespiratoryRate, v.SpO2, v.GlucoseMgDl, v.PainScore, v.By, v.StruckAt, v.StruckReason) : null,
             a.VitalSign?.WeightKg, a.OutOfRangeConfirmed)).ToList();
     }
@@ -257,11 +253,11 @@ public sealed class ClinicCareService(ClinicDayKit kit, IClinicSetupService setu
             VisitId = v.Id, StudentId = v.StudentId, AssessedAt = now, Avpu = form.Avpu, VisibleInjury = form.VisibleInjury, Urgency = form.Urgency, Decision = form.Decision,
             VitalSignId = sign?.Id, OutOfRangeConfirmed = warnings.Count > 0, ByStaffId = kit.User.StaffId, By = kit.Actor(),
         };
-        a.MainComplaint = kit.Seal(complaint, AssessTable, nameof(a.MainComplaint), a.RecordKey);
-        a.Symptoms = kit.Seal(SaText.Clean(form.Symptoms, NurseAssessment.TextMaxLength), AssessTable, nameof(a.Symptoms), a.RecordKey);
-        a.Onset = kit.Seal(SaText.Clean(form.Onset, NurseAssessment.TextMaxLength), AssessTable, nameof(a.Onset), a.RecordKey);
-        a.InjuryDescription = kit.Seal(form.VisibleInjury ? injury : null, AssessTable, nameof(a.InjuryDescription), a.RecordKey);
-        a.Observations = kit.Seal(SaText.Clean(form.Observations, NurseAssessment.TextMaxLength), AssessTable, nameof(a.Observations), a.RecordKey);
+        a.MainComplaint = complaint;
+        a.Symptoms = SaText.Clean(form.Symptoms, NurseAssessment.TextMaxLength);
+        a.Onset = SaText.Clean(form.Onset, NurseAssessment.TextMaxLength);
+        a.InjuryDescription = (form.VisibleInjury ? injury : null);
+        a.Observations = SaText.Clean(form.Observations, NurseAssessment.TextMaxLength);
         Db.NurseAssessments.Add(a);
 
         if (v.AssignedNurseStaffId is null && await kit.MyProfileAsync(ct) is { } me)
@@ -318,9 +314,9 @@ public sealed class ClinicCareService(ClinicDayKit kit, IClinicSetupService setu
         if (c is not null && header.ClinicalAllowed)
             foreach (var r in await Db.ConsultationRevisions.AsNoTracking().Where(r => r.ConsultationId == c.Id).OrderByDescending(r => r.Revision).ToListAsync(ct))
             {
-                var json = kit.Open(r.Snapshot, RevisionTable, nameof(r.Snapshot), r.RecordKey);
+                var json = r.Snapshot;
                 var values = json is null ? new Dictionary<string, string?>() : JsonSerializer.Deserialize<Dictionary<string, string?>>(json) ?? [];
-                revisions.Add(new RevisionRow(r.Revision, r.At, r.By, r.ChangedFields, kit.Open(r.Reason, RevisionTable, nameof(r.Reason), r.RecordKey), values));
+                revisions.Add(new RevisionRow(r.Revision, r.At, r.By, r.ChangedFields, r.Reason, values));
             }
         var canRecord = await kit.Clinic.HasAsync(ClinicPermission.ConsultationRecord, ct);
         var (doctor, problem) = canRecord ? await kit.VerifiedDoctorAsync(ct) : (null, null);
@@ -341,10 +337,10 @@ public sealed class ClinicCareService(ClinicDayKit kit, IClinicSetupService setu
 
     private ConsultationForm ToForm(DoctorConsultation c) => new()
     {
-        Observations = kit.Open(c.Observations, ConsultTable, nameof(c.Observations), c.RecordKey), Findings = kit.Open(c.Findings, ConsultTable, nameof(c.Findings), c.RecordKey),
-        PreliminaryAssessment = kit.Open(c.PreliminaryAssessment, ConsultTable, nameof(c.PreliminaryAssessment), c.RecordKey),
-        Diagnosis = kit.Open(c.Diagnosis, ConsultTable, nameof(c.Diagnosis), c.RecordKey), Plan = kit.Open(c.Plan, ConsultTable, nameof(c.Plan), c.RecordKey),
-        Recommendations = kit.Open(c.Recommendations, ConsultTable, nameof(c.Recommendations), c.RecordKey), FollowUp = kit.Open(c.FollowUp, ConsultTable, nameof(c.FollowUp), c.RecordKey),
+        Observations = c.Observations, Findings = c.Findings,
+        PreliminaryAssessment = c.PreliminaryAssessment,
+        Diagnosis = c.Diagnosis, Plan = c.Plan,
+        Recommendations = c.Recommendations, FollowUp = c.FollowUp,
         FollowUpOn = c.FollowUpOn, Referral = c.Referral, CanReturnToClass = c.CanReturnToClass, GuardianCollectionRequired = c.GuardianCollectionRequired,
     };
 
@@ -368,13 +364,13 @@ public sealed class ClinicCareService(ClinicDayKit kit, IClinicSetupService setu
 
     private void Apply(DoctorConsultation c, ConsultationForm f)
     {
-        c.Observations = kit.Seal(f.Observations, ConsultTable, nameof(c.Observations), c.RecordKey);
-        c.Findings = kit.Seal(f.Findings, ConsultTable, nameof(c.Findings), c.RecordKey);
-        c.PreliminaryAssessment = kit.Seal(f.PreliminaryAssessment, ConsultTable, nameof(c.PreliminaryAssessment), c.RecordKey);
-        c.Diagnosis = kit.Seal(f.Diagnosis, ConsultTable, nameof(c.Diagnosis), c.RecordKey);
-        c.Plan = kit.Seal(f.Plan, ConsultTable, nameof(c.Plan), c.RecordKey);
-        c.Recommendations = kit.Seal(f.Recommendations, ConsultTable, nameof(c.Recommendations), c.RecordKey);
-        c.FollowUp = kit.Seal(f.FollowUp, ConsultTable, nameof(c.FollowUp), c.RecordKey);
+        c.Observations = f.Observations;
+        c.Findings = f.Findings;
+        c.PreliminaryAssessment = f.PreliminaryAssessment;
+        c.Diagnosis = f.Diagnosis;
+        c.Plan = f.Plan;
+        c.Recommendations = f.Recommendations;
+        c.FollowUp = f.FollowUp;
         c.FollowUpOn = f.FollowUpOn;
         c.Referral = f.Referral;
         c.CanReturnToClass = f.CanReturnToClass;
@@ -470,15 +466,15 @@ public sealed class ClinicCareService(ClinicDayKit kit, IClinicSetupService setu
     private void AddRevision(DoctorConsultation c, ConsultationForm f, string? changed, string? reason)
     {
         var r = new ConsultationRevision { ConsultationId = c.Id, Revision = c.Revision, At = SchoolTime.Current.UtcNow, ByStaffId = kit.User.StaffId, By = kit.Actor(), ChangedFields = changed };
-        r.Snapshot = kit.Seal(JsonSerializer.Serialize(Values(f)), RevisionTable, nameof(r.Snapshot), r.RecordKey)!;
-        r.Reason = kit.Seal(reason, RevisionTable, nameof(r.Reason), r.RecordKey);
+        r.Snapshot = JsonSerializer.Serialize(Values(f))!;
+        r.Reason = reason;
         Db.ConsultationRevisions.Add(r);
     }
 
     private void AddFollowUp(ClinicVisit v, DateOnly due, string? what, FollowUpSource source)
     {
         var fu = new ClinicFollowUp { StudentId = v.StudentId, VisitId = v.Id, DueOn = due, Source = source, CreatedBy = kit.Actor(), UpdatedBy = kit.Actor() };
-        fu.What = kit.Seal(what ?? "Follow-up after the clinic visit", FollowTable, nameof(fu.What), fu.RecordKey);
+        fu.What = (what ?? "Follow-up after the clinic visit");
         Db.ClinicFollowUps.Add(fu);
     }
 

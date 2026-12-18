@@ -1,5 +1,7 @@
 # THRYD — Project master context
 
+> **Superseded in part (18 Dec 2026):** Health & Clinic no longer uses field or file encryption, key rings, certificates, `RealDataApproved`, `SyntheticDataOnly` or a records lock; clinic records are stored like every other module's and reached through sign-in, permissions, consent and the access log. Current record: `docs/erp/HEALTH_CLINIC_NO_ENCRYPTION_2026-12-18.md`.
+
 **Written:** 2026-12-14, by a read-only handover investigation (no code, database, configuration or Git change).
 **Read this first.** The other handover documents in this folder are:
 

@@ -18,7 +18,7 @@ namespace SchoolManagement.Tests;
 /// <summary>
 /// Health &amp; Clinic Phase 2, the clinic day, on the isolated test database with synthetic students and guardians only.
 /// Scenarios: A routine illness (reception → nurse → doctor draft/finalize/revision → return to class), B injury (urgency,
-/// consented encrypted photo with metadata stripped, every view logged), C observation (one student per bed, readings, bed to
+/// consented photo with metadata stripped, every view logged), C observation (one student per bed, readings, bed to
 /// cleaning), D guardian collection (Student Affairs early dismissal reused), E hospital referral (recommendation ≠ departure),
 /// F medication safety (verified doctor, allergy block and override, antibiotic basis, consent, single/daily limits, interval,
 /// expired stock, atomic never-negative stock, one dose per submission, compensating reversal), G operational failures
@@ -87,20 +87,19 @@ public sealed class HealthClinicDayTests(DbFixture fx)
         var scope = fx.Factory.Services.CreateScope();
         var sp = scope.ServiceProvider;
         var db = sp.GetRequiredService<SchoolDbContext>();
-        var options = new Monitor<HealthClinicOptions>(new HealthClinicOptions { Enabled = true, SyntheticDataOnly = true });
+        var options = new Monitor<HealthClinicOptions>(new HealthClinicOptions { Enabled = true });
         var clinic = new ClinicAccess(new ClinicGrants(db, user, held), user, new Monitor<AccountOptions>(new AccountOptions { RequireAuthentication = true }), options);
         var accessor = new HttpContextAccessor { HttpContext = new DefaultHttpContext() };
         var logger = new SensitiveAccessLogger(db, user, accessor);
         var recorder = new ClinicAccessRecorder(db, logger);
         var activity = new ModuleActivityLog(db, user);
         var serials = new SerialNumberService(db);
-        var cipher = sp.GetRequiredService<ClinicFieldCipher>();
         var sa = new StudentAffairsAccess(new ModuleAccess(db, user), db);
         var dismissals = new DismissalService(db, sa, serials, activity, logger, user);
         var movements = new StudentMovementService(db, user, new FloorAuditAccessService(db, user), sp.GetRequiredService<ISchoolTimeService>());
         var settings = new ClinicSettingsService(db, clinic, activity);
-        var visits = new ClinicVisitService(db, clinic, recorder, activity, cipher, user, serials, settings, dismissals, movements);
-        var kit = new ClinicDayKit(db, clinic, recorder, activity, cipher, user);
+        var visits = new ClinicVisitService(db, clinic, recorder, activity, user, serials, settings, dismissals, movements);
+        var kit = new ClinicDayKit(db, clinic, recorder, activity, user);
         var setup = new ClinicSetupService(kit);
         var staff = new ClinicStaffService(kit);
         IGuardianMessageProvider[] channels = providers.Length > 0 ? providers : [new UnconfiguredProvider(NotificationChannel.Sms, "SMS")];
@@ -363,7 +362,7 @@ public sealed class HealthClinicDayTests(DbFixture fx)
     // ================================================================== B. injury and photographs
 
     [Fact]
-    public async Task B_Injury_photo_needs_photo_consent_is_encrypted_without_metadata_and_every_view_is_logged()
+    public async Task B_Injury_photo_needs_photo_consent_is_stored_without_metadata_and_every_view_is_logged()
     {
         var (student, _, guardian) = await StudentAsync();
         await ClinicConsentAsync(student, guardian);
@@ -621,7 +620,7 @@ public sealed class HealthClinicDayTests(DbFixture fx)
                 "need a doctor's prescription");
         var order = await db.ClinicMedicationOrders.AsNoTracking().FirstAsync(o => o.VisitId == visit);
         Assert.True(order.AllergyOverridden);
-        Assert.NotEqual("Synthetic clinical reason", order.OverrideReason);   // stored encrypted
+        Assert.Equal("Synthetic clinical reason", order.OverrideReason);      // stored as entered
     }
 
     [Fact]

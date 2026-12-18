@@ -167,7 +167,7 @@ public enum SickLeaveStatus : byte
 
 /// <summary>
 /// A sick-leave certificate (blueprint §4.8, D3): the medical evidence, held by Health &amp; Clinic. The scanned file is a
-/// clinic file (encrypted). The certificate holds no diagnosis. Intake (SickLeaveReceive) cannot read it again afterwards;
+/// clinic file. The certificate holds no diagnosis. Intake (SickLeaveReceive) cannot read it again afterwards;
 /// review (SickLeaveReview) accepts or rejects it. Acceptance asks Attendance for a <see cref="AttendanceExcuse"/>; it never
 /// changes an attendance record.
 /// </summary>

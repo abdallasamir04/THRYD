@@ -88,12 +88,12 @@ public interface IClinicPrintService
 /// Health &amp; Clinic printouts and reports (blueprint §4.9, §7 H; Phase 1e). Every document is built only after the server has
 /// checked the permission, is logged (Print or Export) before it is returned, is generated in memory and streamed once (never
 /// stored, never at a public URL, no path or key in it) and carries a confidential line naming the reader, the time and a
-/// reference. While real data is not approved, every document says so. The emergency card shows health information only with
+/// reference. The emergency card shows health information only with
 /// the guardian's health-data consent that covers emergency-card use; otherwise it says that it is withheld. Reports are counts;
 /// a complaint category is counted only for visits recorded with, and still covered by, the clinic-records consent.
 /// </summary>
 public sealed class ClinicPrintService(SchoolDbContext db, IClinicAccess clinic, ClinicAccessRecorder recorder, IModuleActivityLog activity,
-    ClinicHistory history, IPdfExportService pdf, IOptionsMonitor<HealthClinicOptions> options, IClinicSettingsService settings,
+    ClinicHistory history, IPdfExportService pdf, IClinicSettingsService settings,
     IStudentPhotoStore? photos = null) : IClinicPrintService
 {
     /// <summary>Photos larger than this are left off the card (the upload rules keep profile photos well below it).</summary>
@@ -102,13 +102,9 @@ public sealed class ClinicPrintService(SchoolDbContext db, IClinicAccess clinic,
     public const string Withheld = "Health information withheld: no consent for emergency-card use.";
     public const string Confidential = ClinicPrintMarks.Confidential;
     public const int MaxReportDays = 366;
-    private const string ConditionsTable = "HealthConditions";
 
     private string FooterFor(string reference) => ClinicPrintMarks.Footer(history.Actor(), reference);
     private string WatermarkFor(string reference) => ClinicPrintMarks.Watermark(history.Actor(), reference);
-
-    private PdfNotice? DevelopmentNotice() => options.CurrentValue.RealDataApproved ? null
-        : new PdfNotice { Text = HealthClinicOptions.DevelopmentBanner, Tone = PdfTone.Warning };
 
     private static string Reference(string prefix) => $"{prefix}-{SchoolTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}";
 
@@ -121,7 +117,6 @@ public sealed class ClinicPrintService(SchoolDbContext db, IClinicAccess clinic,
         var reference = Reference($"EC-{studentId}");
         var consent = await HealthConsentGate.CheckAsync(db, studentId, ConsentScopes.ScopedPurpose, ConsentScopes.EmergencyCard, ct);
         var sections = new List<PdfSection>();
-        if (DevelopmentNotice() is { } dev) sections.Add(dev);
         // The student's profile photo, for identification in an emergency (Phase 1f). Not health information: printed with or
         // without consent, like the contacts. Read from the photo store into memory; the card itself is never stored.
         if (photos?.Find(studentId) is { } photo && File.Exists(photo.Path) && new FileInfo(photo.Path).Length is > 0 and <= MaxPhotoBytes)
@@ -179,7 +174,7 @@ public sealed class ClinicPrintService(SchoolDbContext db, IClinicAccess clinic,
                 [
                     new PdfCell(c.Name, c.RequiresEpinephrine ? $"Adrenaline auto-injector: {c.EpinephrineLocation ?? HealthLabels.NotRecorded}" : null, Strong: true),
                     HealthLabels.Category(c.Category), HealthLabels.Severity(c.Severity),
-                    history.Open(c.Reaction, ConditionsTable, nameof(c.Reaction), c.RecordKey) ?? HealthLabels.NotRecorded,
+                    c.Reaction ?? HealthLabels.NotRecorded,
                     c.StaffAction ?? HealthLabels.NotRecorded,
                 ]).ToList(),
             });
@@ -265,7 +260,6 @@ public sealed class ClinicPrintService(SchoolDbContext db, IClinicAccess clinic,
         var page = await BuildDailyLogAsync(date ?? SchoolTime.Current.Today, ct);
         var reference = Reference("DCL");
         var sections = new List<PdfSection>();
-        if (DevelopmentNotice() is { } dev) sections.Add(dev);
         var stats = new List<PdfStat> { new("Visits", page.Visits.Count.ToString(CultureInfo.InvariantCulture)), new("Sent home", page.SentHome.ToString(CultureInfo.InvariantCulture)),
             new("Still open", page.StillOpen.ToString(CultureInfo.InvariantCulture)) };
         if (page.Injuries is { } inj) stats.Add(new("Injury reports", inj.ToString(CultureInfo.InvariantCulture)));
@@ -385,7 +379,6 @@ public sealed class ClinicPrintService(SchoolDbContext db, IClinicAccess clinic,
             Rows = rows.Select(r => (IReadOnlyList<PdfCell>)[r.Label, PdfCell.Num(r.Count)]).ToList(),
         };
         var sections = new List<PdfSection>();
-        if (DevelopmentNotice() is { } dev) sections.Add(dev);
         sections.Add(new PdfSummary { Items = [new("Visits", p.Visits.ToString(CultureInfo.InvariantCulture))] });
         sections.Add(new PdfTable
         {

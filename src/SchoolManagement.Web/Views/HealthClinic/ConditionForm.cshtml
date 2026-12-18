@@ -2,7 +2,7 @@
 @using SchoolManagement.Web.Services.HealthClinic
 @*
     A condition (ProfilesManage; needs a valid consent covering clinic records). The name, reaction and clinical detail stay in
-    the clinic (the detail is encrypted). Staff can see only the short notice and action, and only after the doctor or clinic
+    the clinic. Staff can see only the short notice and action, and only after the doctor or clinic
     lead approves sharing and while a consent covers staff safety notices. The notice must not name the condition.
 *@
 @{
@@ -85,7 +85,7 @@
                         <span asp-validation-for="Reaction" class="field-validation-error"></span>
                     </div>
                     <div class="field hc-span">
-                        <label class="label" asp-for="ClinicalDetail">Clinical detail (encrypted)</label>
+                        <label class="label" asp-for="ClinicalDetail">Clinical detail (clinic only)</label>
                         <textarea class="input" asp-for="ClinicalDetail" rows="4" dir="auto"></textarea>
                         <span asp-validation-for="ClinicalDetail" class="field-validation-error"></span>
                     </div>

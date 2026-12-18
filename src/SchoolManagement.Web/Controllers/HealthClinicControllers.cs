@@ -100,9 +100,6 @@ public sealed class HealthClinicController(IClinicAccess clinic, IModuleGrantSer
             Notices = await breakGlass.NoticesAsync(ct),
             IsSuperAdmin = user.IsSuperAdmin,
             CanSeeAccessLog = await clinic.HasAsync(ClinicPermission.AccessLogView, ct),
-            RealDataApproved = options.CurrentValue.RealDataApproved,
-            RecordsLocked = options.CurrentValue.RecordsLocked,
-            KeysMissing = options.CurrentValue.RealDataApproved && options.CurrentValue.ProductionKeysMissing,
             BreakGlassMinutes = (int)options.CurrentValue.BreakGlassDuration.TotalMinutes,
             Counts = await ClinicOverview.CountsAsync(db, ct),
             // Attendance excuses are the Super Admin's (O6): the count is shown to the verified Super Admin only.
@@ -197,7 +194,7 @@ public sealed class HealthClinicController(IClinicAccess clinic, IModuleGrantSer
         return View(V("BreakGlass"), new BreakGlassStartPage
         {
             Student = page.Student, AccountHolder = page.AccountHolder, Minutes = page.Minutes, ActorIsIndividual = page.ActorIsIndividual,
-            RealDataApproved = page.RealDataApproved, Active = page.Active, Form = form,
+            Active = page.Active, Form = form,
         });
     }
 
@@ -239,10 +236,6 @@ public sealed class ClinicOverviewPage
     public required ClinicDashboard Dashboard { get; init; }
     public required bool IsSuperAdmin { get; init; }
     public required bool CanSeeAccessLog { get; init; }
-    public required bool RealDataApproved { get; init; }
-    public bool RecordsLocked { get; init; }
-    /// <summary>Real data is approved, but this server has no production key: records are locked for that reason.</summary>
-    public bool KeysMissing { get; init; }
     public required int BreakGlassMinutes { get; init; }
 
     /// <summary>Today's figures: counts only (S0), never a name (Phase 1e).</summary>

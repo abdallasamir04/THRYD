@@ -83,7 +83,7 @@ public interface IClinicSickLeaveService
 
 /// <summary>
 /// Sick-leave certificates (blueprint §4.8, §7 E; D3). Intake (SickLeaveReceive) records the certificate and its scan (an
-/// encrypted clinic file) and cannot open it again; review (SickLeaveReview) sees it, with warnings for a late submission or
+/// clinic file) and cannot open it again; review (SickLeaveReview) sees it, with warnings for a late submission or
 /// an issuer not on the school's list (only when those settings exist; the reviewer decides). Acceptance asks Attendance for a
 /// Pending attendance excuse: nothing is excused on upload, no attendance record is changed and approval stays with Attendance.
 /// One live excuse per certificate (database index). The certificate holds no diagnosis.

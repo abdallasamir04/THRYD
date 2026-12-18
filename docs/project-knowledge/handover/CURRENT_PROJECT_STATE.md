@@ -1,5 +1,7 @@
 # THRYD — current project state (snapshot 2026-12-14)
 
+> **Superseded in part (18 Dec 2026):** Health & Clinic no longer uses field or file encryption, key rings, certificates, `RealDataApproved`, `SyntheticDataOnly` or a records lock; clinic records are stored like every other module's and reached through sign-in, permissions, consent and the access log. Current record: `docs/erp/HEALTH_CLINIC_NO_ENCRYPTION_2026-12-18.md`.
+
 > **Update 2026-12-14 (later the same day): Phases 1c, 1d and 1e are now built in source** under the owner's
 > implementation authorization (decisions O8 = Guardian, O20 = minimal operational record, one configured clinic area).
 > Migrations `HealthClinicPhase1cVisits` and `HealthClinicPhase1dCare` exist in source and were applied **only to the test

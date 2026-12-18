@@ -1,5 +1,7 @@
 # Health & Clinic — Phases 1c, 1d and 1e implementation record
 
+> **Superseded in part (18 Dec 2026):** Health & Clinic no longer uses field or file encryption, key rings, certificates, `RealDataApproved`, `SyntheticDataOnly` or a records lock; clinic records are stored like every other module's and reached through sign-in, permissions, consent and the access log. Current record: `docs/erp/HEALTH_CLINIC_NO_ENCRYPTION_2026-12-18.md`.
+
 > **Status update, 15 December 2026: integrated into the main application, live migrated, real data still blocked.**
 >
 > | | Status |
