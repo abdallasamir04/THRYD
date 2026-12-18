@@ -14,9 +14,11 @@ namespace SchoolManagement.Web.Services.HealthClinic;
 /// <list type="number">
 /// <item>On a synthetic database (<see cref="HealthClinicOptions.SyntheticDataOnly"/>): the development key, even when the
 /// production key ring is configured (synthetic records never use production keys).</item>
-/// <item>Real data approved and <c>HealthClinic:KeyRing</c> configured: the production key ring (certificate-wrapped keys).</item>
+/// <item>Real data approved and <c>HealthClinic:KeyRing</c> configured with keys on disk: the production key ring
+/// (certificate-wrapped keys), checked at startup.</item>
 /// <item>Otherwise (records locked): no key at all. Every encryption or decryption fails and no key file is read or created, so
-/// the development key can never touch a real database. Real data approved without a key ring is refused at startup.</item>
+/// the development key can never touch a real database. That includes real data approved on a server with no production key
+/// (<see cref="HealthClinicOptions.ProductionKeysMissing"/>): no certificate is loaded and records stay locked.</item>
 /// </list>
 /// </summary>
 public static class ClinicKeyRings
@@ -28,9 +30,22 @@ public static class ClinicKeyRings
         // A synthetic database never touches the production keys, and the production keys load only once real data is approved:
         // locked (not approved, not synthetic) means no key at all, even when the key ring is configured.
         if (options.Value.SyntheticDataOnly) return new DevelopmentClinicKeyRing(options, env);
-        if (options.Value.RealDataApproved && options.Value.KeyRing.IsConfigured) return ProductionClinicKeyRing.FromOptions(options.Value.KeyRing, env.ContentRootPath);
+        if (options.Value.RealDataApproved && !options.Value.ProductionKeysMissing && options.Value.KeyRing.IsConfigured)
+            return ProductionClinicKeyRing.FromOptions(options.Value.KeyRing, env.ContentRootPath);
         return new UnavailableClinicKeyRing();
     }
+}
+
+/// <summary>
+/// Sets <see cref="HealthClinicOptions.ProductionKeysMissing"/> from what is on disk, whenever the options are built: real data is
+/// approved, the database is not synthetic, and this server certainly has no production key
+/// (<see cref="ProductionClinicKeyRing.KeysAbsent"/>). Only lists file names: no certificate, password or key is read.
+/// </summary>
+public sealed class ClinicKeyRingPresence(IWebHostEnvironment env) : IPostConfigureOptions<HealthClinicOptions>
+{
+    public void PostConfigure(string? name, HealthClinicOptions options) =>
+        options.ProductionKeysMissing = options.RealDataApproved && !options.SyntheticDataOnly
+                                        && ProductionClinicKeyRing.KeysAbsent(options.KeyRing, env.ContentRootPath);
 }
 
 /// <summary>
@@ -104,6 +119,29 @@ public sealed class ProductionClinicKeyRing : IClinicKeyRing
 
     /// <summary>Loads and verifies every key now (startup check). Throws a generic error if any key cannot be unwrapped.</summary>
     public IReadOnlyList<int> Verify() => [.. Load().Keys.Order()];
+
+    /// <summary>
+    /// True only when this server certainly has no production key: <c>HealthClinic:KeyRing</c> is not configured, or its folder (at
+    /// a permitted location) does not exist or holds no <c>clinic-key-v*.json</c>. Lists file names only. Half a configuration, a
+    /// refused location or a folder that cannot be listed is NOT absent: the key ring is then built and checked at startup as before,
+    /// and the application refuses to start with the reason.
+    /// </summary>
+    public static bool KeysAbsent(ClinicKeyRingOptions o, string contentRoot)
+    {
+        if (!o.IsConfigured) return true;
+        if (string.IsNullOrWhiteSpace(o.Directory) || string.IsNullOrWhiteSpace(o.CertificateThumbprint)) return false;
+        try
+        {
+            var directory = CheckDirectory(o.Directory, contentRoot, o.AllowInsideApplicationData);
+            return !System.IO.Directory.Exists(directory)
+                   || !System.IO.Directory.EnumerateFiles(directory, FilePrefix + "*" + FileSuffix).Any(f => VersionOfPath(f) > 0);
+        }
+        catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException or ArgumentException
+                                       or NotSupportedException or System.Security.SecurityException)
+        {
+            return false;
+        }
+    }
 
     /// <summary>The versions on disk, without unwrapping anything.</summary>
     public IReadOnlyList<int> VersionsOnDisk() =>

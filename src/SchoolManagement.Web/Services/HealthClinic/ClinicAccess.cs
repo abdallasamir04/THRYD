@@ -286,7 +286,7 @@ public sealed class ClinicAccess(IModuleAccess modules, ICurrentUser user, IOpti
     public async Task EnsureAsync(ClinicPermission permission, CancellationToken ct = default)
     {
         EnsureVerified();
-        if (RecordsLocked && !AvailableWhileRecordsLocked.Contains(permission)) throw new ModuleAccessDeniedException(HealthClinicOptions.RecordsLockedMessage);
+        if (RecordsLocked && !AvailableWhileRecordsLocked.Contains(permission)) throw new ModuleAccessDeniedException(options.CurrentValue.LockedMessage);
         if (await FeatureOffAsync(permission, ct) is { } off) throw new ModuleAccessDeniedException(ClinicWorkflowLabels.FeatureOff(off));
         if (!await HasAsync(permission, ct)) throw new ModuleAccessDeniedException();
     }

@@ -22,7 +22,9 @@
         </div>
     </div>
 
-    <p class="hc-banner @(Model.RecordsLocked ? "hc-banner--warn" : "")" role="status">@Ui.Icon(Model.RecordsLocked ? "lock" : "check")<span>@(Model.RealDataApproved
+    <p class="hc-banner @(Model.RecordsLocked ? "hc-banner--warn" : "")" role="status">@Ui.Icon(Model.RecordsLocked ? "lock" : "check")<span>@(Model.KeysMissing
+        ? "Clinical records are locked on this server: real medical data is approved, but the production key ring is not installed here (HealthClinic:KeyRing). Nothing is encrypted, decrypted or stored until it is installed and the application restarted."
+        : Model.RealDataApproved
         ? "Clinical records are open on this installation, encrypted with the production key ring. Every record still needs the guardian's consent, a clinic permission and leaves an access-log entry."
         : Model.Synthetic ? "This is a synthetic test database: records open under the development key, never real data."
         : "Clinical records are locked on this installation (HealthClinic:RealDataApproved is false).")</span></p>
@@ -57,7 +59,7 @@
         <div class="card__body">
             <ol class="hc-list">
                 <li>Configure the production key ring (HealthClinic:KeyRing) and run <code>clinic-keyring init</code>; back up the certificate and the key folder.</li>
-                <li>Set <code>HealthClinic:RealDataApproved=true</code> in the server's configuration and restart. THRYD refuses to start without the production key ring.</li>
+                <li>Set <code>HealthClinic:RealDataApproved=true</code> in the server's configuration and restart. Records stay locked until the key ring holds a key; a key ring whose keys cannot be read stops THRYD at startup.</li>
             </ol>
             <p class="hint">Full steps: docs/erp/HEALTH_CLINIC_PRODUCTION_READINESS_CHECKLIST.md.</p>
         </div>

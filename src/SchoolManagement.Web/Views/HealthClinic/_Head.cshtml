@@ -127,7 +127,7 @@
 </div>
 @if (locked)
 {
-    <p class="hc-banner hc-banner--dev" role="status">@Ui.Icon("lock")<span>@HealthClinicOptions.RecordsLockedBanner</span></p>
+    <p class="hc-banner hc-banner--dev" role="status">@Ui.Icon("lock")<span>@ClinicOptions.CurrentValue.LockedBanner</span></p>
 }
 else if (synthetic)
 {

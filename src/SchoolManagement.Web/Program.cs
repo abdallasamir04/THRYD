@@ -245,6 +245,9 @@ builder.Services.AddScoped<SchoolManagement.Web.Services.StudentAffairs.IStudent
 // Health & Clinic, Phase 1a (security foundation). Switched off unless HealthClinic:Enabled is true; real medical data is not
 // approved unless HealthClinic:RealDataApproved is true (both default to false in HealthClinicOptions, not in appsettings).
 builder.Services.Configure<SchoolManagement.Web.Services.HealthClinic.HealthClinicOptions>(builder.Configuration.GetSection(SchoolManagement.Web.Services.HealthClinic.HealthClinicOptions.Section));
+// Real data approved on a server with no production key (no HealthClinic:KeyRing, or an empty key folder): records stay locked and the
+// module's setup pages work, instead of the whole application refusing to start. Keys that exist are still checked at startup.
+builder.Services.AddSingleton<Microsoft.Extensions.Options.IPostConfigureOptions<SchoolManagement.Web.Services.HealthClinic.HealthClinicOptions>, SchoolManagement.Web.Services.HealthClinic.ClinicKeyRingPresence>();
 builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicAccess, SchoolManagement.Web.Services.HealthClinic.ClinicAccess>();
 builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicPermissionsWorkspaceService, SchoolManagement.Web.Services.HealthClinic.ClinicPermissionsWorkspaceService>();
 // An individual Super Admin account (O15, gate G15) is a Super Admin account linked to one active staff record; the shared

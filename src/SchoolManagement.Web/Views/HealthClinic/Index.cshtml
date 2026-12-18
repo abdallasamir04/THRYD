@@ -285,7 +285,7 @@
                 </div>
                 <dl class="hc-facts hc-facts--panel">
                     <div><dt>Real medical records</dt><dd>@(Model.RealDataApproved ? "Approved" : "Not authorised")</dd></div>
-                    <div><dt>Clinical records</dt><dd>@(Model.RecordsLocked ? "Locked until real medical data is approved: setup only" : Model.RealDataApproved ? "Open to permitted staff" : "Synthetic test data only")</dd></div>
+                    <div><dt>Clinical records</dt><dd>@(Model.KeysMissing ? "Locked until the encryption keys are installed on this server: setup only" : Model.RecordsLocked ? "Locked until real medical data is approved: setup only" : Model.RealDataApproved ? "Open to permitted staff" : "Synthetic test data only")</dd></div>
                     <div><dt>Permissions</dt><dd>Given by the Super Admin</dd></div>
                     <div><dt>Your access</dt><dd>@(Model.IsSuperAdmin ? "Every permission (Super Admin)" : "Permissions given to you")</dd></div>
                 </dl>

@@ -144,9 +144,9 @@ public sealed class HealthClinicProductionTests(DbFixture fx)
         sp.GetRequiredService<RoleManager<IdentityRole>>(), sp.GetRequiredService<IAccountAudit>(), new Person(superAdmin: true),
         sp.GetRequiredService<IOptions<AccountOptions>>(), sp.GetRequiredService<IPeopleDirectoryService>());
 
-    private async Task<HttpClient> SignInAsync(string email, string password)
+    private async Task<HttpClient> SignInAsync(string email, string password, WebApplicationFactory<Program>? host = null)
     {
-        var client = LockedHost.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var client = (host ?? LockedHost).CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var page = await (await client.GetAsync("/account/login")).Content.ReadAsStringAsync();
         var response = await client.PostAsync("/account/login", new FormUrlEncodedContent(new Dictionary<string, string>
         {
@@ -162,17 +162,17 @@ public sealed class HealthClinicProductionTests(DbFixture fx)
         return (await sp.GetRequiredService<UserManager<AppUser>>().FindByEmailAsync(AdminEmail))!.Id;
     }
 
-    private async Task<HttpClient> SuperAdminAsync()
+    private async Task<HttpClient> SuperAdminAsync(WebApplicationFactory<Program>? host = null)
     {
         string password;
-        using (var scope = LockedHost.Services.CreateScope())
+        using (var scope = (host ?? LockedHost).Services.CreateScope())
         {
             var id = await SharedSuperAdminIdAsync(scope.ServiceProvider);
             var (result, reset) = await Provisioning(scope.ServiceProvider).ResetPasswordAsync(id);
             Assert.True(result.Succeeded);
             password = reset!;
         }
-        return await SignInAsync(AdminEmail, password);
+        return await SignInAsync(AdminEmail, password, host);
     }
 
     private async Task<(HttpClient Client, int StaffId)> StaffAsync(params ClinicPermission[] clinic)
@@ -425,6 +425,251 @@ public sealed class HealthClinicProductionTests(DbFixture fx)
         var output = new StringWriter();
         Assert.Equal(2, ClinicKeyRingCommand.Run(new ConfigurationBuilder().Build(), contentRoot, ["clinic-keyring", "init"], output));
         Assert.Contains("not configured", output.ToString());
+    }
+
+    // ------------------------------------------------------------------ real data approved, no key on this server (18 Dec 2026)
+
+    private static readonly string FakeThumbprint = string.Concat(Enumerable.Repeat("AB", 20));
+
+    /// <summary>The application's own wiring (Program.cs): options bound from configuration, the key presence check, the key ring, the cipher.</summary>
+    private static ServiceProvider Wired(IEnumerable<KeyValuePair<string, string?>> settings, string contentRoot)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+        var services = new ServiceCollection().AddSingleton<IConfiguration>(configuration).AddSingleton<IWebHostEnvironment>(new Env(contentRoot));
+        services.Configure<HealthClinicOptions>(configuration.GetSection(HealthClinicOptions.Section));
+        services.AddSingleton<IPostConfigureOptions<HealthClinicOptions>, ClinicKeyRingPresence>();
+        services.AddSingleton<IClinicKeyRing>(ClinicKeyRings.Create);
+        services.AddSingleton<ClinicFieldCipher>();
+        return services.BuildServiceProvider();
+    }
+
+    private static readonly KeyValuePair<string, string?>[] Approved =
+        [new("HealthClinic:Enabled", "true"), new("HealthClinic:RealDataApproved", "true")];
+
+    private static KeyValuePair<string, string?>[] With(params (string Key, string? Value)[] keyRing) =>
+        [.. Approved, .. keyRing.Select(k => new KeyValuePair<string, string?>("HealthClinic:KeyRing:" + k.Key, k.Value))];
+
+    [Fact]
+    public async Task With_real_data_approved_and_no_key_on_this_server_the_application_starts_with_records_locked_and_loads_nothing()
+    {
+        var (contentRoot, outside) = Folders();
+        var absent = Path.Combine(outside, "keys-not-installed");
+        var empty = Directory.CreateDirectory(Path.Combine(outside, "empty")).FullName;
+        var strays = Directory.CreateDirectory(Path.Combine(outside, "strays")).FullName;
+        File.WriteAllText(Path.Combine(strays, "clinic-key-vX.json"), "{}");                  // not a key version
+        File.WriteAllText(Path.Combine(strays, "readme.txt"), "");
+        var context = new ClinicFieldContext("HealthStudentProfiles", "Allergies", "1");
+
+        foreach (var settings in new[]
+                 {
+                     Approved,                                                               // no key ring configured at all (MonsterASP)
+                     With(("Directory", absent), ("CertificateThumbprint", FakeThumbprint)),  // configured, folder not there (the 500.30)
+                     With(("Directory", empty), ("CertificateThumbprint", FakeThumbprint)),
+                     With(("Directory", strays), ("CertificateThumbprint", FakeThumbprint)),
+                     // A certificate file is never opened while there is no key: no PFX is needed to start.
+                     With(("Directory", absent), ("CertificateThumbprint", FakeThumbprint), ("CertificateFile", Path.Combine(outside, "missing.pfx")), ("CertificatePassword", "unused")),
+                 })
+        {
+            using var sp = Wired(settings, contentRoot);
+            var o = sp.GetRequiredService<IOptions<HealthClinicOptions>>().Value;
+            Assert.True(o.Enabled);                                                             // the module stays on
+            Assert.True(o.RealDataApproved);
+            Assert.True(o.ProductionKeysMissing);
+            Assert.True(o.RecordsLocked);
+            Assert.True(sp.GetRequiredService<IOptionsMonitor<HealthClinicOptions>>().CurrentValue.RecordsLocked);   // what the pages read
+            Assert.Equal(HealthClinicOptions.KeysMissingMessage, o.LockedMessage);
+            Assert.Equal(HealthClinicOptions.KeysMissingBanner, o.LockedBanner);
+
+            HealthClinicStartup.Validate(sp);                                                   // starts (was: "has no key yet")
+            Assert.IsType<UnavailableClinicKeyRing>(sp.GetRequiredService<IClinicKeyRing>());
+            // Never a plaintext fallback: every encryption and decryption fails.
+            var cipher = sp.GetRequiredService<ClinicFieldCipher>();
+            Assert.Throws<ClinicCryptoException>(() => cipher.Encrypt("Peanut allergy", context));
+            Assert.Throws<ClinicCryptoException>(() => cipher.Decrypt("v1:" + Convert.ToBase64String(new byte[64]), context));
+        }
+        Assert.False(Directory.Exists(absent));                                                 // nothing is created
+        Assert.Empty(Directory.GetFileSystemEntries(empty));
+        Assert.Equal(2, Directory.GetFiles(strays).Length);
+
+        // The access policy is the existing lock: only overview, access log and setup, for everyone, with the reason.
+        using (var sp = Wired(Approved, contentRoot))
+        {
+            var o = sp.GetRequiredService<IOptions<HealthClinicOptions>>().Value;
+            var admin = Clinic(new Person(superAdmin: true), o);
+            foreach (var p in Enum.GetValues<ClinicPermission>())
+                Assert.Equal(ClinicAccess.AvailableWhileRecordsLocked.Contains(p), await admin.HasAsync(p));
+            Assert.Equal(HealthClinicOptions.KeysMissingMessage,
+                (await Assert.ThrowsAsync<ModuleAccessDeniedException>(() => admin.EnsureAsync(ClinicPermission.VisitsLog))).Message);
+        }
+
+        // Not approved: locked for the old reason, message unchanged. Synthetic: never "missing". Configuration cannot set the flag.
+        using (var sp = Wired([new("HealthClinic:Enabled", "true")], contentRoot))
+        {
+            var o = sp.GetRequiredService<IOptions<HealthClinicOptions>>().Value;
+            Assert.False(o.ProductionKeysMissing);
+            Assert.True(o.RecordsLocked);
+            Assert.Equal(HealthClinicOptions.RecordsLockedMessage, o.LockedMessage);
+            Assert.Equal(HealthClinicOptions.RecordsLockedBanner, o.LockedBanner);
+        }
+        using (var sp = Wired([new("HealthClinic:Enabled", "true"), new("HealthClinic:SyntheticDataOnly", "true")], contentRoot))
+        {
+            Assert.False(sp.GetRequiredService<IOptions<HealthClinicOptions>>().Value.ProductionKeysMissing);
+            Assert.False(sp.GetRequiredService<IOptions<HealthClinicOptions>>().Value.RecordsLocked);
+        }
+        var bound = new HealthClinicOptions();
+        new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["ProductionKeysMissing"] = "true" }).Build().Bind(bound);
+        Assert.False(bound.ProductionKeysMissing);
+
+        // Configuration errors are not "no key": they still stop the application, as before.
+        using (var half = Wired(With(("Directory", absent)), contentRoot))
+            Assert.Contains("needs both", Assert.Throws<InvalidOperationException>(() => HealthClinicStartup.Validate(half)).Message);
+        using (var inside = Wired(With(("Directory", Path.Combine(contentRoot, "keys")), ("CertificateThumbprint", FakeThumbprint)), contentRoot))
+            Assert.Contains("must be outside the application", Assert.Throws<InvalidOperationException>(() => HealthClinicStartup.Validate(inside)).Message);
+    }
+
+    [Fact]
+    public void With_keys_on_this_server_the_production_key_ring_is_used_and_checked_at_startup_exactly_as_before()
+    {
+        var (contentRoot, outside) = Folders();
+        var keys = Path.Combine(outside, "keys");
+        var pfx = Path.Combine(outside, "certificate", "ring.pfx");
+        var thumbprint = WritePfx(pfx, "test-password");
+        var settings = With(("Directory", keys), ("CertificateThumbprint", thumbprint), ("CertificateFile", pfx), ("CertificatePassword", "test-password"));
+        var ringOptions = new ClinicKeyRingOptions { Directory = keys, CertificateThumbprint = thumbprint, CertificateFile = pfx, CertificatePassword = "test-password" };
+        Assert.Equal(1, ProductionClinicKeyRing.FromOptions(ringOptions, contentRoot).AddVersion(DateTime.UtcNow));   // what 'clinic-keyring init' does
+        var context = new ClinicFieldContext("HealthStudentProfiles", "Allergies", "1");
+
+        string stored;
+        using (var sp = Wired(settings, contentRoot))
+        {
+            var o = sp.GetRequiredService<IOptions<HealthClinicOptions>>().Value;
+            Assert.False(o.ProductionKeysMissing);
+            Assert.False(o.RecordsLocked);                                                      // records open
+            HealthClinicStartup.Validate(sp);                                                   // every key unwrapped and checked
+            var ring = Assert.IsType<ProductionClinicKeyRing>(sp.GetRequiredService<IClinicKeyRing>());
+            Assert.Equal([1], ring.Verify());
+            stored = sp.GetRequiredService<ClinicFieldCipher>().Encrypt("Peanut allergy", context);
+            Assert.StartsWith("v1:", stored);
+            Assert.DoesNotContain("Peanut", stored);
+        }
+        using (var restarted = Wired(settings, contentRoot))
+        {
+            HealthClinicStartup.Validate(restarted);
+            Assert.Equal("Peanut allergy", restarted.GetRequiredService<ClinicFieldCipher>().Decrypt(stored, context));
+        }
+        Assert.Single(Directory.GetFiles(keys));                                                // nothing added by the application
+
+        // Keys that exist but cannot be read still stop the application at startup (never "locked" instead).
+        var wrongPassword = settings.Select(kv => kv.Key.EndsWith("CertificatePassword") ? new KeyValuePair<string, string?>(kv.Key, "wrong") : kv).ToArray();
+        using (var sp = Wired(wrongPassword, contentRoot))
+        {
+            Assert.False(sp.GetRequiredService<IOptions<HealthClinicOptions>>().Value.ProductionKeysMissing);
+            Assert.Contains("keys cannot be read", Assert.Throws<InvalidOperationException>(() => HealthClinicStartup.Validate(sp)).Message);
+        }
+        var damaged = Path.Combine(outside, "damaged");
+        Directory.CreateDirectory(damaged);
+        var file = JsonNode.Parse(File.ReadAllText(Path.Combine(keys, "clinic-key-v1.json")))!;
+        file["keyCheck"] = Convert.ToBase64String(new byte[32]);
+        File.WriteAllText(Path.Combine(damaged, "clinic-key-v1.json"), file.ToJsonString());
+        var damagedSettings = settings.Select(kv => kv.Key.EndsWith(":Directory") ? new KeyValuePair<string, string?>(kv.Key, damaged) : kv).ToArray();
+        using (var sp = Wired(damagedSettings, contentRoot))
+            Assert.Contains("keys cannot be read", Assert.Throws<InvalidOperationException>(() => HealthClinicStartup.Validate(sp)).Message);
+    }
+
+    private WebApplicationFactory<Program> ApprovedHost(params (string Key, string? Value)[] keyRing) =>
+        fx.Factory.WithWebHostBuilder(b => b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Authentication:Enabled"] = "true", ["Accounts:SuperAdminOnly"] = "false", ["HealthClinic:Enabled"] = "true",
+            ["HealthClinic:RealDataApproved"] = "true", ["HealthClinic:SyntheticDataOnly"] = "false",
+            ["RateLimits:Login:PerEmailPermitLimit"] = "1000",
+        }.Concat(keyRing.Select(k => new KeyValuePair<string, string?>("HealthClinic:KeyRing:" + k.Key, k.Value))))));
+
+    [Fact]
+    public async Task On_a_server_with_real_data_approved_and_no_key_THRYD_and_the_module_work_and_every_clinical_page_stays_locked()
+    {
+        var (_, outside) = Folders();
+        var keys = Path.Combine(outside, "keys-not-installed");
+        // The repository's settings on a new host: real data approved, a key folder that is not there (thumbprint never looked up).
+        await using var host = ApprovedHost(("Directory", keys), ("CertificateThumbprint", FakeThumbprint));
+        var o = host.Services.GetRequiredService<IOptionsMonitor<HealthClinicOptions>>().CurrentValue;   // the application started
+        Assert.True(o.Enabled && o.RealDataApproved && o.ProductionKeysMissing && o.RecordsLocked);
+        Assert.IsType<UnavailableClinicKeyRing>(host.Services.GetRequiredService<IClinicKeyRing>());
+
+        var cls = await fx.NewClassAsync();
+        var (student, _) = await fx.NewStudentAsync(cls);
+        var admin = await SuperAdminAsync(host);
+
+        // The rest of THRYD works, and the module is in the sidebar.
+        var landing = await LandingAsync(admin);
+        Assert.Contains("href=\"/clinic\"", Sidebar(landing));
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync("/timetables")).StatusCode);
+
+        // Overview, settings, readiness, permissions and the access log open, with the reason for the lock.
+        var overview = await admin.GetAsync("/clinic");
+        Assert.Equal(HttpStatusCode.OK, overview.StatusCode);
+        var html = await overview.Content.ReadAsStringAsync();
+        Assert.Contains("encryption keys are installed. Setup only: no clinic record is stored or shown.", html);
+        Assert.Contains("Locked until the encryption keys are installed on this server: setup only", html);
+        Assert.Contains("Records locked", html);
+        Assert.DoesNotContain("until real medical data is approved", html);
+        foreach (var url in new[] { "/clinic/settings", "/clinic/permissions", "/clinic/access-log" })
+            Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync(url)).StatusCode);
+        var readiness = await admin.GetAsync("/clinic/settings/readiness");
+        Assert.Equal(HttpStatusCode.OK, readiness.StatusCode);
+        var readinessHtml = await readiness.Content.ReadAsStringAsync();
+        Assert.Contains("the production key ring is not installed here", readinessHtml);
+        Assert.DoesNotContain("Clinical records are open", readinessHtml);
+
+        // Everything that records or shows clinic data is refused, for the Super Admin too, with a clear message.
+        var board = await admin.GetAsync("/clinic/board");
+        Assert.Equal(HttpStatusCode.Forbidden, board.StatusCode);
+        Assert.Contains("encryption keys are not installed here yet", await board.Content.ReadAsStringAsync());
+        foreach (var url in new[]
+                 {
+                     "/clinic/visits", "/clinic/daily-log", "/clinic/students", $"/clinic/students/{student}", "/clinic/medications",
+                     "/clinic/medications/errors", "/clinic/injuries", "/clinic/sick-leave", "/clinic/reports", "/clinic/documents",
+                     $"/clinic/students/{student}/emergency-card", $"/clinic/visits/new?studentId={student}", $"/clinic/break-glass/{student}",
+                 })
+        {
+            var response = await admin.GetAsync(url);
+            Assert.True(response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.NotFound, $"{url}: {response.StatusCode}");
+        }
+
+        // Nothing was created or stored.
+        Assert.False(Directory.Exists(keys));
+        await using var db = fx.NewContext();
+        Assert.False(await db.HealthBreakGlassSessions.AnyAsync(s => s.StudentId == student));
+    }
+
+    [Fact]
+    public async Task On_a_server_with_real_data_approved_and_a_valid_key_ring_records_open_as_before()
+    {
+        var (contentRoot, outside) = Folders();
+        var keys = Path.Combine(outside, "keys");
+        var pfx = Path.Combine(outside, "certificate", "ring.pfx");
+        var thumbprint = WritePfx(pfx, "test-password");
+        Assert.Equal(1, ProductionClinicKeyRing.FromOptions(new ClinicKeyRingOptions
+        {
+            Directory = keys, CertificateThumbprint = thumbprint, CertificateFile = pfx, CertificatePassword = "test-password",
+        }, contentRoot).AddVersion(DateTime.UtcNow));
+
+        await using var host = ApprovedHost(("Directory", keys), ("CertificateThumbprint", thumbprint), ("CertificateFile", pfx), ("CertificatePassword", "test-password"));
+        var o = host.Services.GetRequiredService<IOptionsMonitor<HealthClinicOptions>>().CurrentValue;   // started: the key was checked
+        Assert.False(o.ProductionKeysMissing);
+        Assert.False(o.RecordsLocked);
+        var ring = Assert.IsType<ProductionClinicKeyRing>(host.Services.GetRequiredService<IClinicKeyRing>());
+        Assert.Equal([1], ring.Verify());
+        var cipher = host.Services.GetRequiredService<ClinicFieldCipher>();
+        var context = new ClinicFieldContext("HealthStudentProfiles", "Allergies", "1");
+        Assert.Equal("Peanut allergy", cipher.Decrypt(cipher.Encrypt("Peanut allergy", context), context));
+
+        var admin = await SuperAdminAsync(host);
+        var overview = await admin.GetAsync("/clinic");
+        Assert.Equal(HttpStatusCode.OK, overview.StatusCode);
+        var html = await overview.Content.ReadAsStringAsync();
+        Assert.Contains("Records open", html);
+        Assert.DoesNotContain("Setup only", html);
+        Assert.Single(Directory.GetFiles(keys));
     }
 
     // ------------------------------------------------------------------ the production key ring on shared hosting (MonsterASP)

@@ -102,6 +102,7 @@ public sealed class HealthClinicController(IClinicAccess clinic, IModuleGrantSer
             CanSeeAccessLog = await clinic.HasAsync(ClinicPermission.AccessLogView, ct),
             RealDataApproved = options.CurrentValue.RealDataApproved,
             RecordsLocked = options.CurrentValue.RecordsLocked,
+            KeysMissing = options.CurrentValue.RealDataApproved && options.CurrentValue.ProductionKeysMissing,
             BreakGlassMinutes = (int)options.CurrentValue.BreakGlassDuration.TotalMinutes,
             Counts = await ClinicOverview.CountsAsync(db, ct),
             // Attendance excuses are the Super Admin's (O6): the count is shown to the verified Super Admin only.
@@ -240,6 +241,8 @@ public sealed class ClinicOverviewPage
     public required bool CanSeeAccessLog { get; init; }
     public required bool RealDataApproved { get; init; }
     public bool RecordsLocked { get; init; }
+    /// <summary>Real data is approved, but this server has no production key: records are locked for that reason.</summary>
+    public bool KeysMissing { get; init; }
     public required int BreakGlassMinutes { get; init; }
 
     /// <summary>Today's figures: counts only (S0), never a name (Phase 1e).</summary>

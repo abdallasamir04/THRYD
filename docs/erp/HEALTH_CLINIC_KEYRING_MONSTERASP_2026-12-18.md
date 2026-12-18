@@ -1,5 +1,49 @@
 # Health & Clinic production key ring on MonsterASP — 18 Dec 2026
 
+## 0. Current decision (18 Dec 2026, later the same day): deploy without keys
+
+The owner chose not to configure, generate or upload any key or PFX for now. The build was changed so that this is safe and needs no clinic setting on the host. §3–§7 below remain the procedure for later, when records are to be opened there.
+
+**What changed** (`HealthClinicOptions.ProductionKeysMissing`, `ClinicKeyRingPresence`, `ProductionClinicKeyRing.KeysAbsent`):
+
+The three things are now separate:
+- `Enabled`: the module is on.
+- `RealDataApproved`: real data is approved.
+- Keys: whether keys exist on this server.
+
+| Server state | Before | Now |
+|---|---|---|
+| `RealDataApproved=true`, key ring not configured, or its folder missing or holding no `clinic-key-v*.json` | Startup refused (500.30) | Starts. Records are **locked** (the existing locked mode), with the reason "encryption keys not installed". No certificate, PFX or key is opened. A warning is logged |
+| `RealDataApproved=true`, keys on disk and readable (live) | Records open, keys checked at startup | **Unchanged** |
+| Keys on disk but unreadable (wrong certificate or password, damaged file) | Startup refused | **Unchanged** (refused) |
+| Key ring half-configured, or at a refused location | Startup refused | **Unchanged** (refused) |
+| `RealDataApproved=false` | Locked | **Unchanged** |
+
+**Locked means** what `RealDataApproved=false` has always meant (tested since 15 Dec):
+- **Open:** overview, settings, readiness, permissions and the access log, for the permitted accounts.
+- **Refused for everyone, the Super Admin included, with the message:** board, visits, daily log, students, health profiles, medicines, injuries, sick notes, reports, documents, emergency cards and break-glass. Staff notices and the guardian-notification dispatcher are idle.
+- **No plaintext fallback:** the key ring is `UnavailableClinicKeyRing`, so every encryption or decryption throws. Nothing clinical can be stored.
+
+The flag cannot be set from configuration: its setter is internal, so the binder ignores it. It is computed from the disk only.
+
+**On MonsterASP:** deploy the new build. The packaged `appsettings.json` already points at a key folder that does not exist on the host, so no clinic setting is needed. Still set `ConnectionStrings__SchoolDb` and `Database__MigrateOnStartup=false`, and the database must be at the Baseline (§5.4). Do **not** set `HealthClinic__Enabled=false`.
+
+**Trade-off:**
+- A server whose key folder is lost or emptied now starts with records locked instead of refusing to start.
+- Encrypted data stays encrypted and unreadable, and nothing new is written.
+- The startup log and Readiness say why.
+- The fix is to restore the same key files from custody, **never** `clinic-keyring init` while encrypted values exist (`docs/erp/sql/HealthClinic_encrypted_values_scan.sql`).
+
+**Package (verified, not deployed):** `E:\noo\_thryd_deploy_artifacts\THRYD_publish_20261218_084045\THRYD_publish_20261218_084045.zip`, SHA-256 `7A202C7AF6282A26E6D1EB4B9B8ACAFB6D84829672C7515B646A950E962012C5`. It has no `App_Data`, `.pfx` or key file. It supersedes `…_080726` and `…_065419`.
+
+**Full suite:** 1,234 passed, 0 failed (18 Dec 08:40).
+
+**Tests:** 4 new tests in `HealthClinicProductionTests`:
+- startup wiring as in `Program.cs`, with no key in 5 forms;
+- a valid ring is unchanged, and a broken ring is still refused;
+- a real web host without keys: THRYD and the module's setup pages work, and clinical pages return 403 with the message;
+- a real web host with a valid test ring: records open.
+
 ## 1. The failure
 
 `https://thryd.runasp.net` answers **HTTP 500.30**. The startup exception, obtained by the owner from the hosting logs:

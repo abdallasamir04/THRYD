@@ -553,6 +553,8 @@ public sealed class ClinicReadinessPage
 {
     public required bool RecordsLocked { get; init; }
     public required bool RealDataApproved { get; init; }
+    /// <summary>Real data is approved, but this server has no production key: records are locked for that reason.</summary>
+    public bool KeysMissing { get; init; }
     public required bool Synthetic { get; init; }
     public required IReadOnlyList<ReadinessItem> Technical { get; init; }
     public required IReadOnlyList<ReadinessItem> Legal { get; init; }
@@ -591,6 +593,7 @@ public sealed class ClinicReadinessService(SchoolDbContext db, IClinicAccess cli
         var area = await settings.GetAsync(ct);
         var keyState = keys switch
         {
+            _ when o.RealDataApproved && o.ProductionKeysMissing => (ReadinessState.Open, "Real data is approved, but no production key is installed on this server (HealthClinic:KeyRing is not configured or its folder holds no key): records stay locked and nothing is encrypted or stored. Install the key ring and restart. Never run clinic-keyring init where encrypted values exist (docs/erp/sql/HealthClinic_encrypted_values_scan.sql)."),
             ProductionClinicKeyRing => (ReadinessState.Done, "The certificate-wrapped production key ring is configured and was read at startup."),
             UnavailableClinicKeyRing => (ReadinessState.Open, "No clinic key is loaded (records locked). Configure HealthClinic:KeyRing and run clinic-keyring init (checklist §3.2)."),
             _ when keys.IsDevelopmentKey => (ReadinessState.Open, "The development key is in use (synthetic databases only). Real data needs the production key ring."),
@@ -628,7 +631,7 @@ public sealed class ClinicReadinessService(SchoolDbContext db, IClinicAccess cli
         };
         return new ClinicReadinessPage
         {
-            RecordsLocked = o.RecordsLocked, RealDataApproved = o.RealDataApproved, Synthetic = o.SyntheticDataOnly, Technical = technical, Legal = legal,
+            RecordsLocked = o.RecordsLocked, RealDataApproved = o.RealDataApproved, KeysMissing = o.RealDataApproved && o.ProductionKeysMissing, Synthetic = o.SyntheticDataOnly, Technical = technical, Legal = legal,
             Operational = await OperationalAsync(ct),
         };
     }

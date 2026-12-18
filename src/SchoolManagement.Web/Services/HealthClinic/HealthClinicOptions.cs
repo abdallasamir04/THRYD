@@ -34,7 +34,30 @@ public sealed class HealthClinicOptions
     /// G1–G15 are open). The module is switched on and usable for its setup (overview counts, settings, permissions, the access log),
     /// but nothing that records or shows a student's clinic data opens, and no encryption key is loaded or created.
     /// </summary>
-    public bool RecordsLocked => !RealDataApproved && !SyntheticDataOnly;
+    public bool RecordsLocked => !SyntheticDataOnly && (!RealDataApproved || ProductionKeysMissing);
+
+    /// <summary>
+    /// Real medical data is approved, but this server has no production key: <c>HealthClinic:KeyRing</c> is not configured, or its
+    /// folder holds no <c>clinic-key-v*.json</c> (a new host, 18 Dec 2026). Records then stay locked exactly as when real data is not
+    /// approved (<see cref="RecordsLocked"/>): the module and its setup pages work, nothing is encrypted, decrypted or stored, and no
+    /// certificate or key is loaded. Set by the application at startup from what is on disk (<see cref="ClinicKeyRingPresence"/>),
+    /// never from configuration (the setter is not public, so the configuration binder ignores it). A key folder that holds keys is
+    /// still read and checked at startup, and the application still refuses to start when those keys cannot be read.
+    /// </summary>
+    public bool ProductionKeysMissing { get; internal set; }
+
+    /// <summary>Why records are locked, for the person who meets the lock.</summary>
+    public string LockedMessage => RealDataApproved && ProductionKeysMissing ? KeysMissingMessage : RecordsLockedMessage;
+
+    public string LockedBanner => RealDataApproved && ProductionKeysMissing ? KeysMissingBanner : RecordsLockedBanner;
+
+    public const string KeysMissingMessage =
+        "Clinical records are locked on this server: the Health & Clinic encryption keys are not installed here yet. Overview, settings, " +
+        "permissions and the access log are available; visits, health profiles, medicines, injuries, sick notes and documents open once " +
+        "the keys are installed and the application is restarted.";
+
+    public const string KeysMissingBanner =
+        "Clinical records are locked on this server until the Health & Clinic encryption keys are installed. Setup only: no clinic record is stored or shown.";
 
     public const string RecordsLockedMessage =
         "Clinical records are locked: real medical data is not yet approved for this school. Overview, settings, permissions and the " +
@@ -156,8 +179,9 @@ public static class HealthClinicStartup
 {
     /// <summary>
     /// Refuses to start when: synthetic and real data are both claimed; records are allowed under the development key on a database
-    /// that is not synthetic; real medical data is approved without the production key ring; or a configured production key ring
-    /// cannot be read. Never creates key material (the development key is created only at first use, on a synthetic database).
+    /// that is not synthetic; or a production key ring that holds keys cannot be read. Real medical data approved on a server with no
+    /// production key (<see cref="HealthClinicOptions.ProductionKeysMissing"/>) starts with records locked and a warning in the log.
+    /// Never creates key material (the development key is created only at first use, on a synthetic database).
     /// </summary>
     public static void Validate(IServiceProvider services)
     {
@@ -181,6 +205,16 @@ public static class HealthClinicStartup
                 throw new InvalidOperationException(
                     "HealthClinic:SyntheticDataOnly is true, but Storage:ClinicFiles is not set: synthetic clinic files would be written to the " +
                     "production folder App_Data/clinic-files. Set Storage:ClinicFiles to a separate folder (the clinic-dev profile uses App_Data/clinic-dev/clinic-files).");
+        }
+        // Real data approved, but no production key on this server: records stay locked (RecordsLocked), the module's setup pages
+        // work and nothing is loaded; the rest of THRYD starts. Keys that exist are still checked below.
+        if (options.RealDataApproved && options.ProductionKeysMissing && !options.SyntheticDataOnly)
+        {
+            services.GetService<ILoggerFactory>()?.CreateLogger("SchoolManagement.Web.Services.HealthClinic.HealthClinicStartup").LogWarning(
+                "Health & Clinic: real medical data is approved, but no production key ring is installed on this server " +
+                "(HealthClinic:KeyRing is not configured or its folder holds no key). Clinical records stay locked; the module's setup " +
+                "pages are available. Install the key ring and restart to open records. Never run 'clinic-keyring init' where encrypted values exist.");
+            return;
         }
         var keys = services.GetRequiredService<IClinicKeyRing>();
         if (options.RealDataApproved && (keys.IsDevelopmentKey || keys is UnavailableClinicKeyRing))

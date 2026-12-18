@@ -246,7 +246,7 @@ public sealed class BreakGlassService(SchoolDbContext db, IClinicAccess clinic, 
     // starting a session would record a real student's name with a reason. Ending a session stays possible.
     private void EnsureRecordsOpen()
     {
-        if (clinic.RecordsLocked) throw new Erp.ModuleAccessDeniedException(HealthClinicOptions.RecordsLockedMessage);
+        if (clinic.RecordsLocked) throw new Erp.ModuleAccessDeniedException(options.CurrentValue.LockedMessage);
     }
 
     private Task<HealthBreakGlassSession?> OwnSessionAsync(int sessionId, CancellationToken ct)
