@@ -1,0 +1,28 @@
+@model SchoolManagement.Web.Services.HealthClinic.QueuePage
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → Reception & queue (BoardView; changes need QueueManage). Emergencies first, then urgency, then arrival.
+    Refreshes in place unless someone is using a form in it.
+*@
+@{
+    ViewData["Title"] = "Queue · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("queue")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li>Queue</li></ol>
+            <h1 class="page-title">Reception &amp; queue</h1>
+            <p class="page-sub">Emergencies first, then by urgency and arrival time.</p>
+        </div>
+        <div class="page-head__actions"><a class="btn btn--primary" href="/clinic/visits/new">@Ui.Icon("plus")Receive a student</a></div>
+    </div>
+    <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
+    <div data-hc-live="/clinic/queue" data-hc-refresh="20" aria-live="polite">
+        <partial name="~/Views/HealthClinic/Day/_Queue.cshtml" model="Model" />
+    </div>
+</div>
+@section Scripts { <script src="~/js/clinic-day.js" asp-append-version="true"></script> }

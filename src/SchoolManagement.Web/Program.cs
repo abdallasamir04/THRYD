@@ -36,7 +36,21 @@ var staffQualificationsCommand = args.Length > 0 && args[0] == SchoolManagement.
 var staffRecordsCommand = args.Length > 0 && args[0] == SchoolManagement.Web.Services.StaffRecords.StaffRecordsReconcileCommand.Name;
 // "auto-resolve-staff-sources [--apply]": settles every open staff source value automatically (see StaffSourceAutoResolveCommand).
 var staffAutoResolveCommand = args.Length > 0 && args[0] == SchoolManagement.Web.Services.StaffRecords.StaffSourceAutoResolveCommand.Name;
-var builder = WebApplication.CreateBuilder(testDataCommand is null && !orgSeedCommand && !rosterCommand && !floorCommand && !officialStaffCommand && !accountsCommand && !officialTimetableCommand && !studentAccountsCommand && !staffSourcesCommand && !staffQualificationsCommand && !staffRecordsCommand && !staffAutoResolveCommand ? args : []);
+// "clinic-keyring status|init|rotate": the production Health & Clinic key ring (HealthClinic:KeyRing); never touches the database.
+var clinicKeyRingCommand = args.Length > 0 && args[0] == SchoolManagement.Web.Services.HealthClinic.ClinicKeyRingCommand.Name;
+// "clinic-setup [--apply]": the clinic's starting configuration from facts already in THRYD (timetable, Nurse room); preview without --apply.
+var clinicSetupCommand = args.Length > 0 && args[0] == SchoolManagement.Web.Services.HealthClinic.ClinicSetupCommand.Name;
+var builder = WebApplication.CreateBuilder(testDataCommand is null && !orgSeedCommand && !rosterCommand && !floorCommand && !officialStaffCommand && !accountsCommand && !officialTimetableCommand && !studentAccountsCommand && !staffSourcesCommand && !staffQualificationsCommand && !staffRecordsCommand && !staffAutoResolveCommand && !clinicKeyRingCommand && !clinicSetupCommand ? args : []);
+
+if (clinicKeyRingCommand)
+{
+    Environment.ExitCode = SchoolManagement.Web.Services.HealthClinic.ClinicKeyRingCommand.Run(builder.Configuration, builder.Environment.ContentRootPath, args, Console.Out);
+    return;
+}
+
+// The ASP.NET Core Data Protection key ring (sign-in cookies, anti-forgery tokens, PTC links; blueprint D14 Part 1). Off unless
+// DataProtection:KeyDirectory is set: until the hosting checks H-1 to H-5 are answered the default key store stays in use.
+SchoolManagement.Web.Services.DataProtectionSetup.Configure(builder.Services, builder.Configuration, builder.Environment.ContentRootPath);
 
 var connectionString = builder.Configuration.GetConnectionString("SchoolDb")
     ?? throw new InvalidOperationException("Connection string 'SchoolDb' is not configured.");
@@ -61,6 +75,7 @@ builder.Services.AddSingleton<ISchoolTimeService>(sp => SchoolTimeService.FromCo
     sp.GetRequiredService<IConfiguration>(), sp.GetRequiredService<TimeProvider>(),
     message => sp.GetRequiredService<ILogger<SchoolTimeService>>().LogError("{Message}", message)));
 builder.Services.AddScoped<IClassService, ClassService>();
+builder.Services.AddScoped<IGradeService, GradeService>();
 builder.Services.AddScoped<IStudentService, StudentService>();
 // Who may add / edit / transfer / delete students ("StudentRecords" section; unrestricted until configured).
 builder.Services.Configure<StudentRecordsOptions>(builder.Configuration.GetSection(StudentRecordsOptions.Section));
@@ -195,6 +210,110 @@ builder.Services.AddScoped<SchoolManagement.Web.Services.Hr.IStaffDocumentServic
 builder.Services.AddScoped<SchoolManagement.Web.Services.Hr.IHrRequestService, SchoolManagement.Web.Services.Hr.HrRequestService>();
 builder.Services.AddScoped<SchoolManagement.Web.Services.Hr.IWorkPlanService, SchoolManagement.Web.Services.Hr.WorkPlanService>();
 builder.Services.AddScoped<SchoolManagement.Web.Services.Hr.IHrReportService, SchoolManagement.Web.Services.Hr.HrReportService>();
+// ERP foundation (shared by the School Administration modules) and Student Affairs.
+builder.Services.AddScoped<SchoolManagement.Web.Services.Erp.IModuleAccess, SchoolManagement.Web.Services.Erp.ModuleAccess>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.Erp.ISerialNumberService, SchoolManagement.Web.Services.Erp.SerialNumberService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.Erp.IModuleActivityLog, SchoolManagement.Web.Services.Erp.ModuleActivityLog>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.Erp.ISensitiveAccessLogger, SchoolManagement.Web.Services.Erp.SensitiveAccessLogger>();
+// The same scoped logger for batch recording (Health & Clinic staff notices).
+builder.Services.AddScoped<SchoolManagement.Web.Services.Erp.ISensitiveAccessBatchLogger>(sp =>
+    (SchoolManagement.Web.Services.Erp.ISensitiveAccessBatchLogger)sp.GetRequiredService<SchoolManagement.Web.Services.Erp.ISensitiveAccessLogger>());
+builder.Services.AddScoped<SchoolManagement.Web.Services.Erp.IModuleGrantService, SchoolManagement.Web.Services.Erp.ModuleGrantService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.StudentAffairs.IStudentAffairsAccess, SchoolManagement.Web.Services.StudentAffairs.StudentAffairsAccess>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.StudentAffairs.IAdmissionService, SchoolManagement.Web.Services.StudentAffairs.AdmissionService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.StudentAffairs.IStudentRecordService, SchoolManagement.Web.Services.StudentAffairs.StudentRecordService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.StudentAffairs.IGuardianService, SchoolManagement.Web.Services.StudentAffairs.GuardianService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.StudentAffairs.IWithdrawalService, SchoolManagement.Web.Services.StudentAffairs.WithdrawalService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.StudentAffairs.IDismissalService, SchoolManagement.Web.Services.StudentAffairs.DismissalService>();
+builder.Services.AddSingleton<SchoolManagement.Web.Services.StudentAffairs.StudentDocumentFiles>();
+// School Policies (School Administration): reading published policies is open to every staff account; managing them uses the module grants.
+builder.Services.AddScoped<SchoolManagement.Web.Services.SchoolPolicies.ISchoolPolicyAccess, SchoolManagement.Web.Services.SchoolPolicies.SchoolPolicyAccess>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.SchoolPolicies.ISchoolPolicyService, SchoolManagement.Web.Services.SchoolPolicies.SchoolPolicyService>();
+builder.Services.AddSingleton<SchoolManagement.Web.Services.SchoolPolicies.SchoolPolicyFiles>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.StudentAffairs.IStudentDocumentService, SchoolManagement.Web.Services.StudentAffairs.StudentDocumentService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.StudentAffairs.ICertificateService, SchoolManagement.Web.Services.StudentAffairs.CertificateService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.StudentAffairs.IStudentAffairsSettingsService, SchoolManagement.Web.Services.StudentAffairs.StudentAffairsSettingsService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.StudentAffairs.IStudentAffairsOverviewService, SchoolManagement.Web.Services.StudentAffairs.StudentAffairsOverviewService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.StudentAffairs.IStudentAffairsReportService, SchoolManagement.Web.Services.StudentAffairs.StudentAffairsReportService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.StudentAffairs.ILegalEvidenceService, SchoolManagement.Web.Services.StudentAffairs.LegalEvidenceService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.StudentAffairs.IConsentService, SchoolManagement.Web.Services.StudentAffairs.ConsentService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.StudentAffairs.IEnrollmentRegisterService, SchoolManagement.Web.Services.StudentAffairs.EnrollmentRegisterService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.StudentAffairs.IGuardianDuplicateService, SchoolManagement.Web.Services.StudentAffairs.GuardianDuplicateService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.StudentAffairs.IStudentAffairsIndicatorService, SchoolManagement.Web.Services.StudentAffairs.StudentAffairsIndicatorService>();
+// Finance is not built: Student Affairs shows "Not configured" until a Finance module registers its own source.
+builder.Services.AddScoped<SchoolManagement.Web.Services.StudentAffairs.IStudentFinanceStatusSource, SchoolManagement.Web.Services.StudentAffairs.NotConfiguredFinanceStatusSource>();
+// Health & Clinic, Phase 1a (security foundation). Switched off unless HealthClinic:Enabled is true; real medical data is not
+// approved unless HealthClinic:RealDataApproved is true (both default to false in HealthClinicOptions, not in appsettings).
+builder.Services.Configure<SchoolManagement.Web.Services.HealthClinic.HealthClinicOptions>(builder.Configuration.GetSection(SchoolManagement.Web.Services.HealthClinic.HealthClinicOptions.Section));
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicAccess, SchoolManagement.Web.Services.HealthClinic.ClinicAccess>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicPermissionsWorkspaceService, SchoolManagement.Web.Services.HealthClinic.ClinicPermissionsWorkspaceService>();
+// An individual Super Admin account (O15, gate G15) is a Super Admin account linked to one active staff record; the shared
+// Super Admin account never is.
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IIndividualAccountPolicy, SchoolManagement.Web.Services.HealthClinic.LinkedPersonSuperAdminPolicy>();
+// The clinic key ring: production (HealthClinic:KeyRing, certificate-wrapped) when configured; the development key only on a
+// synthetic database (HealthClinic:SyntheticDataOnly); otherwise none at all (clinical records locked). See ClinicKeyRings.
+builder.Services.AddSingleton<SchoolManagement.Web.Services.HealthClinic.IClinicKeyRing>(SchoolManagement.Web.Services.HealthClinic.ClinicKeyRings.Create);
+builder.Services.AddSingleton<SchoolManagement.Web.Services.HealthClinic.ClinicFieldCipher>();
+builder.Services.AddSingleton<SchoolManagement.Web.Services.HealthClinic.IClinicFileStore, SchoolManagement.Web.Services.HealthClinic.EncryptedClinicFileStore>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.ClinicAccessRecorder>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IBreakGlassService, SchoolManagement.Web.Services.HealthClinic.BreakGlassService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicAccessLogService, SchoolManagement.Web.Services.HealthClinic.ClinicAccessLogService>();
+// Health & Clinic, Phase 1b: health profiles and conditions, clinic consents (purposes 6–7), staff notices (logged; refresh
+// interactions kept in memory per account), health document classification, the admission health upload (permission 56),
+// the enrolment transfer of clinic files and the clinic's document opening (permission 55).
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IHealthProfileService, SchoolManagement.Web.Services.HealthClinic.HealthProfileService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicConsentService, SchoolManagement.Web.Services.HealthClinic.ClinicConsentService>();
+builder.Services.AddSingleton<SchoolManagement.Web.Services.HealthClinic.HealthNoticeInteractions>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IHealthNoticeService, SchoolManagement.Web.Services.HealthClinic.HealthNoticeService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IDocumentClassificationService, SchoolManagement.Web.Services.HealthClinic.DocumentClassificationService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IAdmissionHealthUploadService, SchoolManagement.Web.Services.HealthClinic.AdmissionHealthUploadService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicFileTransfer, SchoolManagement.Web.Services.HealthClinic.ClinicFileTransfer>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicDocumentService, SchoolManagement.Web.Services.HealthClinic.ClinicDocumentService>();
+// Health & Clinic, Phase 1c: clinic settings (one configured clinic area, complaint list), visits, vital signs, the board, the
+// Floor Management link (D5, D6), send home through a Student Affairs early-dismissal request (D4, O8) and the presence line.
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicSettingsService, SchoolManagement.Web.Services.HealthClinic.ClinicSettingsService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicVisitService, SchoolManagement.Web.Services.HealthClinic.ClinicVisitService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicPresenceService, SchoolManagement.Web.Services.HealthClinic.ClinicPresenceService>();
+// Health & Clinic, Phase 1d: medication orders, standing orders, the administration record and error reports (no stock, D10/O14),
+// injury reports with the incident link (D7), sick-leave certificates, and Attendance's own excuses (D3; approval restricted, O6).
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.ClinicHistory>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicMedicationService, SchoolManagement.Web.Services.HealthClinic.ClinicMedicationService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicInjuryService, SchoolManagement.Web.Services.HealthClinic.ClinicInjuryService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IInjuryIncidentLinks, SchoolManagement.Web.Services.HealthClinic.InjuryIncidentLinks>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicSickLeaveService, SchoolManagement.Web.Services.HealthClinic.ClinicSickLeaveService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.IAttendanceExcuseService, SchoolManagement.Web.Services.AttendanceExcuseService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.IAttendanceExcuseLabels, SchoolManagement.Web.Services.AttendanceExcuseDays>();
+// Health & Clinic, Phase 1e: the emergency card PDF, the daily clinic log and operational reports (built in memory, logged, never stored).
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicPrintService, SchoolManagement.Web.Services.HealthClinic.ClinicPrintService>();
+// Health & Clinic, Phase 1f (owner directive, 15 Dec 2026): workflow settings and feature switches, the Super Admin's own explicit
+// clinical permissions (password re-entered, audited), the medicine catalogue and the real-data readiness page.
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.ClinicWorkflowStore>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicWorkflowStore>(sp => sp.GetRequiredService<SchoolManagement.Web.Services.HealthClinic.ClinicWorkflowStore>());
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicOwnerAccessService, SchoolManagement.Web.Services.HealthClinic.ClinicOwnerAccessService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicWorkflowSettingsService, SchoolManagement.Web.Services.HealthClinic.ClinicWorkflowSettingsService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicMedicineCatalog, SchoolManagement.Web.Services.HealthClinic.ClinicMedicineCatalog>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicReadinessService, SchoolManagement.Web.Services.HealthClinic.ClinicReadinessService>();
+// Health & Clinic Phase 2: the working clinic day (setup, duty, queue, care, medication & stock, beds, discharge, notifications, photos, history, reports).
+builder.Services.Configure<SchoolManagement.Web.Services.HealthClinic.ClinicNotificationOptions>(builder.Configuration.GetSection(SchoolManagement.Web.Services.HealthClinic.ClinicNotificationOptions.Section));
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.ClinicDayKit>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicSetupService, SchoolManagement.Web.Services.HealthClinic.ClinicSetupService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicStaffService, SchoolManagement.Web.Services.HealthClinic.ClinicStaffService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicQueueService, SchoolManagement.Web.Services.HealthClinic.ClinicQueueService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicCareService, SchoolManagement.Web.Services.HealthClinic.ClinicCareService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicVisitMedicationService, SchoolManagement.Web.Services.HealthClinic.ClinicVisitMedicationService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicStockService, SchoolManagement.Web.Services.HealthClinic.ClinicStockService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicObservationService, SchoolManagement.Web.Services.HealthClinic.ClinicObservationService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicDischargeService, SchoolManagement.Web.Services.HealthClinic.ClinicDischargeService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicFollowUpService, SchoolManagement.Web.Services.HealthClinic.ClinicFollowUpService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicNotificationService, SchoolManagement.Web.Services.HealthClinic.ClinicNotificationService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicPhotoService, SchoolManagement.Web.Services.HealthClinic.ClinicPhotoService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicHistoryService, SchoolManagement.Web.Services.HealthClinic.ClinicHistoryService>();
+builder.Services.AddScoped<SchoolManagement.Web.Services.HealthClinic.IClinicRegisterService, SchoolManagement.Web.Services.HealthClinic.ClinicRegisterService>();
+// Message providers: only e-mail can be configured today (SMTP settings). SMS, WhatsApp and the guardian portal have no integration and never pretend to send.
+builder.Services.AddSingleton<SchoolManagement.Web.Services.HealthClinic.IGuardianMessageProvider, SchoolManagement.Web.Services.HealthClinic.SmtpGuardianProvider>();
+builder.Services.AddSingleton<SchoolManagement.Web.Services.HealthClinic.IGuardianMessageProvider>(new SchoolManagement.Web.Services.HealthClinic.UnconfiguredProvider(SchoolManagement.Web.Entities.NotificationChannel.Sms, "SMS gateway"));
+builder.Services.AddSingleton<SchoolManagement.Web.Services.HealthClinic.IGuardianMessageProvider>(new SchoolManagement.Web.Services.HealthClinic.UnconfiguredProvider(SchoolManagement.Web.Entities.NotificationChannel.WhatsApp, "WhatsApp Business"));
+builder.Services.AddSingleton<SchoolManagement.Web.Services.HealthClinic.IGuardianMessageProvider>(new SchoolManagement.Web.Services.HealthClinic.UnconfiguredProvider(SchoolManagement.Web.Entities.NotificationChannel.Portal, "Guardian portal"));
 builder.Services.AddScoped<IStaffEmploymentService, StaffEmploymentService>();
 builder.Services.AddScoped<IClassRosterService, ClassRosterService>();
 builder.Services.AddScoped<IAttendanceReportService, AttendanceReportService>();
@@ -262,6 +381,7 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy(SchoolManagement.Web.Controllers.PtcPortalController.SubmitPolicy, http => Window(http, "submit", p => p.SubmitPermitLimit));
 });
 if (testDataCommand is null) builder.Services.AddHostedService<AttendanceAlertSweep>();
+if (testDataCommand is null) builder.Services.AddHostedService<SchoolManagement.Web.Services.HealthClinic.ClinicNotificationDispatcher>();
 // After the 09:30 cutoff students with no arrival are Absent; ArrivalFinalizer stores those records (off in tests).
 var automaticAbsences = builder.Configuration.GetValue("Attendance:AutoFinalize", true);
 builder.Services.AddSingleton(new AttendanceOptions(automaticAbsences));
@@ -301,13 +421,25 @@ var app = builder.Build();
 // Static helpers (SchoolWeek.Today, Ui.DateTime, views) use the same school clock as the injected services.
 SchoolTime.Current = app.Services.GetRequiredService<ISchoolTimeService>();
 
-// Applies pending migrations (the first one creates the tables and the 25 default classes).
-if (app.Configuration.GetValue("Database:MigrateOnStartup", true))
+// Health & Clinic: refuses to start with real medical data approved while the only clinic key is a development key.
+SchoolManagement.Web.Services.HealthClinic.HealthClinicStartup.Validate(app.Services);
+
+// Applies pending migrations (the first one creates the tables and the 25 default classes) only when
+// Database:MigrateOnStartup is explicitly true; a missing setting never migrates (see StartupMigrations).
+if (StartupMigrations.Enabled(app.Configuration))
 {
+    app.Logger.LogWarning("{Setting} is true: applying pending database migrations.", StartupMigrations.SettingKey);
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<SchoolDbContext>();
     await db.Database.MigrateAsync();
 }
+else
+{
+    app.Logger.LogInformation("Automatic database migrations are off ({Setting} is not true).", StartupMigrations.SettingKey);
+}
+
+// Health & Clinic switched on needs a fully migrated database: refuses to start otherwise (reads the migration history only).
+await SchoolManagement.Web.Services.HealthClinic.HealthClinicStartup.EnsureSchemaAsync(app.Services);
 
 // Sub-Duty definitions (names, slugs, order) come from the database; the built-in list is the fallback until then.
 {
@@ -359,6 +491,12 @@ if (staffSourcesCommand)
 if (staffQualificationsCommand)
 {
     Environment.ExitCode = await SchoolManagement.Web.Services.StaffRecords.StaffQualificationCorrectionCommand.RunAsync(app, args);
+    return;
+}
+
+if (clinicSetupCommand)
+{
+    Environment.ExitCode = await SchoolManagement.Web.Services.HealthClinic.ClinicSetupCommand.RunAsync(app, args);
     return;
 }
 

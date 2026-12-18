@@ -1,0 +1,23 @@
+@model string
+@inject IStudentAffairsAccess Access
+@*
+    Second-level tabs of the Guardians area: the guardian list, legal evidence and duplicate review. Each tab follows its
+    permission; each page still checks its own permission on the server.
+*@
+@{
+    var tabs = new List<(string Key, string Href, string Label, bool Show)>
+    {
+        ("list", "/student-affairs/guardians", "All guardians", await Access.HasAsync(StudentAffairsPermission.GuardiansView)),
+        ("evidence", "/student-affairs/evidence", "Legal evidence", await Access.HasAsync(StudentAffairsPermission.EvidenceView)),
+        ("duplicates", "/student-affairs/guardians/duplicates", "Duplicate review", await Access.HasAsync(StudentAffairsPermission.DuplicatesReview)),
+    };
+}
+@if (tabs.Count(t => t.Show) > 1)
+{
+    <nav class="segmented saf-subnav" aria-label="Guardians">
+        @foreach (var t in tabs.Where(t => t.Show))
+        {
+            <a href="@t.Href" aria-current="@(t.Key == Model ? "page" : null)">@t.Label</a>
+        }
+    </nav>
+}

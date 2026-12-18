@@ -189,7 +189,7 @@ public sealed class SettingsService(SchoolDbContext db, IMemoryCache cache) : IS
         if (deadline is null) return ServiceResult.Fail("ArrivalDeadline", "Enter the school start time.");
         var cutoff = await GetLateCutoffAsync(ct);
         if (deadline.Value >= cutoff)
-            return ServiceResult.Fail("ArrivalDeadline", $"The school start time must be earlier than the late cutoff ({cutoff.ToString("HH:mm", Inv)}).");
+            return ServiceResult.Fail("ArrivalDeadline", $"The school start time must be earlier than the late cutoff ({TimeText.Of(cutoff)}).");
         await UpsertAsync(ArrivalDeadlineKey, deadline.Value.ToString("HH:mm", Inv), ct);
         await db.SaveChangesAsync(ct);
         return ServiceResult.Ok();
@@ -201,7 +201,7 @@ public sealed class SettingsService(SchoolDbContext db, IMemoryCache cache) : IS
     {
         if (cutoff is null) return ServiceResult.Fail("LateCutoff", "Enter the time arrival registration closes.");
         if (await GetArrivalDeadlineAsync(ct) is { } start && cutoff.Value <= start)
-            return ServiceResult.Fail("LateCutoff", $"Registration must close after the school start time ({start.ToString("HH:mm", Inv)}).");
+            return ServiceResult.Fail("LateCutoff", $"Registration must close after the school start time ({TimeText.Of(start)}).");
         await UpsertAsync(LateCutoffKey, cutoff.Value.ToString("HH:mm", Inv), ct);
         await db.SaveChangesAsync(ct);
         return ServiceResult.Ok();

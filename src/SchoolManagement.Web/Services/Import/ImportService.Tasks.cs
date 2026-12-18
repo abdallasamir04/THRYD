@@ -122,7 +122,7 @@ public sealed partial class ImportService
             if (timeText.Length > 0)
             {
                 if (ParseTime(timeText) is { } t) time = t;
-                else row.Errors.Add($"Due time \"{timeText}\" is not a time. Use 14:30 or 2:30 PM.");
+                else row.Errors.Add($"Due time \"{timeText}\" is not a time. Use 2:30 PM (or 14:30).");
             }
 
             if (row.Errors.Count > 0) { row.Status = RowStatus.Invalid; continue; }

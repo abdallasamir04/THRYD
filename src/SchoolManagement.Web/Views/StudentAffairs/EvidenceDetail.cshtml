@@ -1,0 +1,110 @@
+@model EvidenceDetail
+@using Microsoft.AspNetCore.Html
+@*
+    One piece of legal evidence: its details, the students it covers, the copy (with its SHA-256), the review and the history.
+    Opening this page and the copy is recorded in the sensitive-access log.
+*@
+@{
+    var e = Model.Evidence;
+    ViewData["Title"] = SaLabels.EvidenceKind(e.Kind);
+    ViewData["Nav"] = "StudentAffairs";
+    var nr = SaLabels.NotRecorded;
+    IHtmlContent Val(string? v) => v is null ? new HtmlString($"<span class=\"saf-missing\">{nr}</span>") : new HtmlString(System.Net.WebUtility.HtmlEncode(v));
+    IHtmlContent Day(DateOnly? d) => d is null ? Val(null) : new HtmlString(SaUi.Day(d));
+    var open = e.IsOpen;
+}
+@section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+
+<div class="saf-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/student-affairs">Student Affairs</a></li><li><a href="/student-affairs/evidence">Legal evidence</a></li><li>#@e.Id</li></ol>
+        </div>
+    </div>
+
+    <section class="saf-hero">
+        <span class="saf-hero__avatar" aria-hidden="true">@Ui.Icon("scale")</span>
+        <div class="saf-hero__text">
+            <h1 class="saf-hero__name">@SaLabels.EvidenceKind(e.Kind)</h1>
+            <div class="saf-hero__meta"><a href="/student-affairs/guardians/@e.GuardianId" dir="auto">@e.Guardian.FullName</a><span class="@SaUi.Badge(SaLabels.EvidenceTone(Model.State))">@SaLabels.Evidence(Model.State)</span></div>
+        </div>
+        <div class="saf-hero__actions">
+            @if (Model.CanManage && open) { <a class="btn btn--secondary" href="/student-affairs/evidence/@e.Id/edit?guardianId=@e.GuardianId" data-modal>@Ui.Icon("pencil")Edit</a> }
+            @if (Model.CanManage && e.Status == LegalEvidenceStatus.Uploaded && e.HasCopy)
+            {
+                <form method="post" action="/student-affairs/evidence/@e.Id/send">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="version" value="@Model.Version" />
+                    <button class="btn btn--primary" type="submit">@Ui.Icon("send")Send for review</button>
+                </form>
+            }
+            @if (Model.CanReview && e.Status is LegalEvidenceStatus.Uploaded or LegalEvidenceStatus.PendingReview && e.HasCopy)
+            {
+                <a class="btn btn--primary" href="/student-affairs/evidence/@e.Id/review/true" data-modal>@Ui.Icon("check")Mark reviewed</a>
+                <a class="btn btn--ghost" href="/student-affairs/evidence/@e.Id/review/false" data-modal>Reject</a>
+            }
+            @if (Model.CanManage && open) { <a class="btn btn--ghost" href="/student-affairs/evidence/@e.Id/withdraw" data-modal>Withdraw</a> }
+        </div>
+    </section>
+    <partial name="~/Views/StudentAffairs/_Nav.cshtml" model="@("guardians")" />
+
+    @if (Model.State == EvidenceState.Expired)
+    {
+        <p class="notice notice--error" role="status">@Ui.Icon("alert-circle")<span>This evidence expired on @SaUi.Day(e.ExpiresOn). Ask the family for a current document and record it as new evidence.</span></p>
+    }
+    @if (!e.HasCopy && open)
+    {
+        <p class="notice notice--warning" role="status">@Ui.Icon("alert-triangle")<span>Missing document: no copy has been attached yet. It cannot be reviewed without one.</span></p>
+    }
+
+    <div class="saf-grid">
+        <div class="saf-stack">
+            <section class="card" aria-labelledby="ev-details">
+                <div class="card__head"><div><h2 class="card__title" id="ev-details">@Ui.Icon("file-text")Details</h2></div></div>
+                <div class="card__body">
+                    <dl class="saf-dl">
+                        <div><dt>Description</dt><dd dir="auto">@Val(e.Description)</dd></div>
+                        <div><dt>Issuing authority</dt><dd dir="auto">@Val(e.IssuingAuthority)</dd></div>
+                        <div><dt>Court</dt><dd dir="auto">@Val(e.CourtName)</dd></div>
+                        <div><dt>Case number</dt><dd dir="auto">@Val(e.CaseNumber)</dd></div>
+                        <div><dt>Issue date</dt><dd>@Day(e.IssuedOn)</dd></div>
+                        <div><dt>Effective from</dt><dd>@Day(e.EffectiveFrom)</dd></div>
+                        <div><dt>Expires on</dt><dd>@(e.ExpiresOn is null ? new HtmlString("No expiry recorded") : Day(e.ExpiresOn))</dd></div>
+                        <div><dt>Notes</dt><dd dir="auto">@Val(e.Notes)</dd></div>
+                    </dl>
+                </div>
+            </section>
+            <section class="card" aria-labelledby="ev-review">
+                <div class="card__head"><div><h2 class="card__title" id="ev-review">@Ui.Icon("check-circle")Copy and review</h2><p class="card__sub">A review records that a person compared the copy with the original. It does not decide legal sufficiency.</p></div></div>
+                <div class="card__body">
+                    <dl class="saf-dl">
+                        <div><dt>Copy</dt><dd>@if (e.HasCopy) { <a href="/student-affairs/evidence/@e.Id/file" target="_blank" rel="noopener" dir="auto">@e.FileName</a> } else { @Val(null) }</dd></div>
+                        <div><dt>Uploaded</dt><dd>@(e.UploadedAt is { } u ? new HtmlString($"{Ui.DateTime(u)}{(e.UploadedBy is null ? "" : $" · {System.Net.WebUtility.HtmlEncode(e.UploadedBy)}")}") : Val(null))</dd></div>
+                        <div class="saf-dl__wide"><dt>SHA-256</dt><dd class="mono saf-hash">@Val(e.Sha256)</dd></div>
+                        <div><dt>Reviewed by</dt><dd>@Val(e.ReviewedBy)</dd></div>
+                        <div><dt>Review date</dt><dd>@(e.ReviewedAt is { } r ? new HtmlString(Ui.DateTime(r)) : Val(null))</dd></div>
+                        <div><dt>Review note</dt><dd dir="auto">@Val(e.ReviewNote)</dd></div>
+                    </dl>
+                </div>
+            </section>
+        </div>
+        <div class="saf-stack">
+            <section class="card" aria-labelledby="ev-students">
+                <div class="card__head"><div><h2 class="card__title" id="ev-students">@Ui.Icon("users")Students covered</h2></div></div>
+                <div class="card__body">
+                    @if (Model.Students.Count == 0) { <p class="saf-empty">@Ui.Icon("users")<span>This evidence covers no student you can see.</span></p> }
+                    else
+                    {
+                        <ul class="saf-rows">
+                            @foreach (var s in Model.Students)
+                            {
+                                <li class="saf-row"><div class="saf-row__main"><span class="saf-row__title"><a href="/student-affairs/records/@s.StudentId" dir="auto">@s.Name</a></span><span class="saf-row__meta">@s.ClassName</span></div></li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </section>
+            <partial name="~/Views/StudentAffairs/_Timeline.cshtml" model="Model.Timeline" />
+        </div>
+    </div>
+</div>

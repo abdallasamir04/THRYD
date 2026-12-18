@@ -86,7 +86,7 @@ public sealed partial class ExcelExportService
             $"Capacity: optional; 1–1,000 students. Empty: {Entities.SchoolClass.DefaultCapacity}.",
             "Active Status: optional; Active or Inactive. Empty: Active.",
             "A class that already exists is skipped and never changed (capacity, status and students stay as they are).",
-            "High School adds one new grade at a time: Grade 11 classes before Grade 12.",
+            "Grade 11 and Grade 12 classes can be imported once the school has activated the grade (Classes → High School → the grade's page).",
         ];
         for (var i = 0; i < lines.Length; i++) help.Cell(i + 3, 1).SetValue(lines[i]);
         help.Column(1).Width = 110;

@@ -30,7 +30,7 @@ public sealed record IncidentStudentView(int Id, int StudentId, string Name, int
 public sealed record TimelineView(int Id, int SortOrder, string TimePeriod, TimeOnly? Time, string Location,
     IReadOnlyList<(int IncidentStudentId, string Name)> Present, string? OthersPresent, string Account)
 {
-    public string Period => Time is { } t ? $"{TimePeriod} · {t.ToString("HH:mm", CultureInfo.InvariantCulture)}" : TimePeriod;
+    public string Period => Time is { } t ? $"{TimePeriod} · {TimeText.Of(t)}" : TimePeriod;
 
     public string PresentText
     {
@@ -845,7 +845,7 @@ public sealed class IncidentService(SchoolDbContext db, ICurrentUser currentUser
         // Times are kept chronological: an event cannot be moved past one with a later / earlier time.
         // Moving up past an earlier-timed event (or down past a later one) would break the order.
         if (entries[index].Time is { } a && other.Time is { } b && (direction < 0 ? a > b : a < b))
-            return ServiceResult.Fail("", $"The events are in time order ({b.ToString("HH:mm", CultureInfo.InvariantCulture)} and {a.ToString("HH:mm", CultureInfo.InvariantCulture)}). Change the time to move it.");
+            return ServiceResult.Fail("", $"The events are in time order ({TimeText.Of(b)} and {TimeText.Of(a)}). Change the time to move it.");
         (entries[index], entries[target]) = (other, entries[index]);
         Renumber(entries);
         return await SaveAsync(incident, "Timeline reordered", $"{entries[target].TimePeriod} moved {(direction < 0 ? "up" : "down")}", ct);

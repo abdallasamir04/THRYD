@@ -9,7 +9,7 @@ namespace SchoolManagement.Web.Services.Import;
 /// <summary>
 /// Import / Export → Classes. A class has no separate grade or section columns: its name is the grade and section
 /// (G3B, KG1A; Pre-K classes PreK, PreKB), as on the Classes pages. Each row's Grade Level and Section are checked against
-/// its Class Name, against the stages (KG1–KG2, Grade 1 onward; High School adds one new grade at a time) and against the
+/// its Class Name, against the stages (KG1–KG2, Grades 1–12; a grade must be activated before it takes classes) and against the
 /// classes that exist. A class that already exists is reported as a duplicate and never changed (its capacity, status and
 /// students stay as they are). New classes are created one at a time by the Classes module's own Add Class save
 /// (<see cref="IClassService.CreateInGradeAsync"/>): the same name rule, numbering lock, sort order and duplicate check.
@@ -61,8 +61,7 @@ public sealed partial class ImportService
             if (ClassIdentity(c.Name) is { } id) byIdentity.TryAdd(id, (c.Name, c.Capacity, c.IsActive, c.Students));
         var existingKeys = existing.Select(c => TextNormalizer.ClassKey(c.Name)).ToHashSet();
         var seen = new Dictionary<(string, int, string), int>();
-        // Names the import will have created by each row (High School may start the next grade once the one before exists).
-        var names = existing.Select(c => c.Name).ToList();
+        var locked = await GradeService.LockedKeysAsync(db, ct);
 
         foreach (var row in rows)
         {
@@ -141,11 +140,12 @@ public sealed partial class ImportService
                 continue;
             }
 
-            // High School grows one grade at a time (the same rule as Add Class): Grade 12 needs Grade 11 first.
-            if (group.IsOpenEnded && !ClassStages.AddableGrades(group, names).Contains(key.Grade))
+            // A grade that is not activated takes no classes (the same rule as Add Class): G11 and G12 until the school activates them.
+            var gradeOfRow = new ClassGrade(key.Stage, key.Grade);
+            if (locked.Contains(gradeOfRow.Key))
             {
                 row.Status = RowStatus.Invalid;
-                row.Errors.Add($"Grade {key.Grade} cannot be added yet: High School adds one new grade at a time (add Grade {key.Grade - 1} classes first).");
+                row.Errors.Add($"{gradeOfRow.Title} is not activated, so its classes cannot be imported yet. Activate it under Classes → {group.Title} first.");
                 continue;
             }
 
@@ -153,7 +153,6 @@ public sealed partial class ImportService
                 row.Warnings.Add($"Saved as {name} (the THRYD spelling of “{nameText}”).");
             if (defaultCapacity) row.Warnings.Add($"No capacity given: the standard capacity of {SchoolClass.DefaultCapacity} is used.");
             seen[key] = row.RowNumber;
-            names.Add(name);
             row.NewClass = new ClassImportInput(key.Stage, key.Grade, key.Section, name, capacity, isActive, defaultCapacity);
         }
     }

@@ -11,14 +11,14 @@ public enum WorkItemKind { Lesson = 1, Duty = 2, Floor = 3, Task = 4 }
 /// <summary>One planned responsibility, read from the module that owns it (and changed only there: <see cref="Href"/>).</summary>
 public sealed record WorkItem(WorkItemKind Kind, string Title, string? Detail, TimeOnly? Start, TimeOnly? End, string? Status, string Tone, string? Href)
 {
-    public string Time => Start is { } s ? End is { } e ? $"{s:HH\\:mm}–{e:HH\\:mm}" : $"{s:HH\\:mm}" : "";
+    public string Time => Start is { } s ? End is { } e ? Common.TimeText.Range(s, e) : Common.TimeText.Of(s) : "";
 }
 
 /// <summary>Working hours and days from the staff record (Employment details). Null values were never entered.</summary>
 public sealed record WorkHours(TimeOnly? Start, TimeOnly? End, WorkingHoursType? Type, EmploymentType? Employment, IReadOnlyList<DayOfWeek> Days)
 {
     public bool HasHours => Start is not null && End is not null;
-    public string Label => HasHours ? $"{Start:HH\\:mm}–{End:HH\\:mm}{(Type == WorkingHoursType.Flexible ? " (flexible)" : "")}" : "Hours not set";
+    public string Label => HasHours ? $"{Common.TimeText.Range(Start, End, "")}{(Type == WorkingHoursType.Flexible ? " (flexible)" : "")}" : "Hours not set";
 
     /// <summary>Expected to work on the date: full-time on every school day; part-time on their working days. Null when not known.</summary>
     public bool? WorksOn(DateOnly date, bool schoolDay) => !schoolDay ? false
@@ -37,7 +37,7 @@ public sealed record WorkPlanRow(int StaffId, string Name, string? JobTitle, str
 
     /// <summary>The planned span of the day's timed items.</summary>
     public string? Span => Items.Where(i => i.Start is not null).Select(i => i.Start!.Value).DefaultIfEmpty().Min() is var s && s != default
-        ? $"{s:HH\\:mm}–{Items.Where(i => i.End is not null).Select(i => i.End!.Value).DefaultIfEmpty(s).Max():HH\\:mm}" : null;
+        ? Common.TimeText.Range(s, Items.Where(i => i.End is not null).Select(i => i.End!.Value).DefaultIfEmpty(s).Max()) : null;
 }
 
 public sealed class WorkPlanQuery

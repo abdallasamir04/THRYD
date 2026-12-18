@@ -1,0 +1,20 @@
+@model TimetableCenterViewModel
+@using SchoolManagement.Web.Services.Timetables
+@* The Download selected form of a timetable category: the current selection (category, year, dates, day and the
+   category's filters) as hidden fields; the ticked data-tt-item checkboxes join it through form="tt-download". *@
+@{
+    var m = Model;
+    var r = m.Request;
+    var s = m.Source;
+}
+<form id="tt-download" method="get" action="/timetables/download" data-no-unsaved>
+    <input type="hidden" name="category" value="@s.Key" />
+    @if (r.YearId is { } yid) { <input type="hidden" name="yearId" value="@yid" /> }
+    <input type="hidden" name="from" value="@m.From" />
+    <input type="hidden" name="to" value="@m.To" />
+    @if (r.Day is { } day) { <input type="hidden" name="day" value="@day.ToString().ToLowerInvariant()" /> }
+    @if (m.Has(TimetableFilters.Department) && r.DepartmentId is { } did) { <input type="hidden" name="departmentId" value="@did" /> }
+    @if (m.Has(TimetableFilters.Subject) && r.Subject is { } subj) { <input type="hidden" name="subject" value="@subj" /> }
+    @if (m.Has(TimetableFilters.Teacher) && r.TeacherId is { } tid) { <input type="hidden" name="teacherId" value="@tid" /> }
+    @if (m.Has(TimetableFilters.Class) && r.ClassId is { } cid) { <input type="hidden" name="classId" value="@cid" /> }
+</form>

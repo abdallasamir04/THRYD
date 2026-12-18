@@ -38,14 +38,13 @@ public static partial class StaffCredentialsWorkbook
         var wb = new XLWorkbook();
         var expected = new List<WorkbookExpectation>();
         var local = SchoolTime.Current.ToLocal(generatedUtc);
-        var stamp = $"THRYD · Royal Kings International School · {Banner} · generated {local:yyyy-MM-dd HH:mm} (school time)";
+        var stamp = $"THRYD · Royal Kings International School · {Banner} · generated {local.ToString("yyyy-MM-dd ", System.Globalization.CultureInfo.InvariantCulture)}{Common.TimeText.Of(local)} (school time)";
         var accounts = dir.Accounts.ToDictionary(a => a.UserId);
         string? LoginOf(int? staffId) => dir.AccountOf(staffId)?.Email;
         var created = report.Credentials.Where(c => c.StaffId is not null).ToDictionary(c => c.StaffId!.Value);
         var outcomes = report.Outcomes.Where(o => o.StaffId is not null).GroupBy(o => o.StaffId!.Value).ToDictionary(g => g.Key, g => g.First());
         var people = dir.People;
         string PersonName(int staffId) => people.FirstOrDefault(p => p.StaffId == staffId)?.FullName ?? $"#{staffId}";
-        string? JobOf(int staffId) => people.FirstOrDefault(p => p.StaffId == staffId)?.JobTitle;
         string? DeptOf(int staffId) => people.FirstOrDefault(p => p.StaffId == staffId)?.Department;
 
         string AccountStatus(DirectoryPerson p)
@@ -278,8 +277,8 @@ public static partial class StaffCredentialsWorkbook
                     case string s: cell.Value = s; break;
                     case int i: cell.Value = i; break;
                     case DateOnly d: cell.Value = d.ToDateTime(TimeOnly.MinValue); cell.Style.DateFormat.Format = "yyyy-mm-dd"; break;
-                    case DateTime dt: cell.Value = dt; cell.Style.DateFormat.Format = "yyyy-mm-dd hh:mm"; break;
-                    case TimeSpan ts: cell.Value = ts; cell.Style.NumberFormat.Format = "hh:mm"; break;
+                    case DateTime dt: cell.Value = dt; cell.Style.DateFormat.Format = "yyyy-mm-dd h:mm AM/PM"; break;
+                    case TimeSpan ts: cell.Value = ts; cell.Style.NumberFormat.Format = "h:mm AM/PM"; break;
                     default: cell.Value = Convert.ToString(v, C); break;
                 }
             }

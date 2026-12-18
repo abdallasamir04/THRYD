@@ -1,0 +1,81 @@
+@model StudentConsentsPage
+@*
+    One student's consents: the five purposes, each with its current answer and the full history (replaced answers and
+    revocations stay). Opening this page is logged.
+*@
+@{
+    var s = Model.Student;
+    ViewData["Title"] = $"Consents · {s.FullName}";
+    ViewData["Nav"] = "StudentAffairs";
+}
+@section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+
+<div class="saf-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/student-affairs">Student Affairs</a></li><li><a href="/student-affairs/consents">Consents</a></li><li dir="auto">@s.FullName</li></ol>
+            <h1 class="page-title" dir="auto">@s.FullName</h1>
+            <p class="page-sub">@s.ClassName · <a href="/student-affairs/records/@s.Id">Student record</a></p>
+        </div>
+    </div>
+
+    <partial name="~/Views/StudentAffairs/_Nav.cshtml" model="@("consents")" />
+
+    @if (!Model.HasGuardian)
+    {
+        <div class="saf-alert" role="alert">@Ui.Icon("shield-check")<div>No current guardian is linked to this student. A consent can be recorded only for a current guardian: <a href="/student-affairs/guardians/link/@s.Id" data-modal>link a guardian</a> first.</div></div>
+    }
+
+    <ul class="saf-checklist">
+        @foreach (var line in Model.Lines)
+        {
+            var c = line.Current;
+            <li class="@(line.State == ConsentState.Granted ? "saf-check saf-check--ok" : line.State is ConsentState.Declined or ConsentState.Revoked ? "saf-check saf-check--bad" : "saf-check saf-check--wait")">
+                <span class="saf-check__icon">@Ui.Icon("file-check", "icon--sm")</span>
+                <div>
+                    <div class="saf-check__title">@ConsentLabels.Purpose(line.Purpose)</div>
+                    <div class="saf-check__meta">@ConsentLabels.Description(line.Purpose)</div>
+                    <div class="saf-check__meta">
+                        <span class="@SaUi.Badge(ConsentLabels.Tone(line.State))">@ConsentLabels.State(line.State)</span>
+                        @if (c is not null)
+                        {
+                            <text> · </text><span dir="auto">@c.GuardianName</span>
+                            <text> · wording </text><span dir="auto">@c.WordingVersion</span>
+                            @if (c.AnsweredOn is { } on) { <text> · answered @SaUi.Day(on)</text> }
+                            <text> · @ConsentLabels.Method(c.Method)</text>
+                            @if (c.RevokedOn is { } rv) { <text> · revoked @SaUi.Day(rv): </text><span dir="auto">@c.RevocationReason</span> }
+                        }
+                    </div>
+                    @if (line.History.Count > 1 || (c is not null && (c.WordingText is not null || c.Notes is not null)))
+                    {
+                        <details class="saf-check__meta">
+                            <summary>History and wording (@line.History.Count)</summary>
+                            <ul>
+                                @foreach (var h in line.History)
+                                {
+                                    <li>
+                                        <strong>@ConsentLabels.State(ConsentLabels.StateOf(h.Status))</strong> by <span dir="auto">@h.GuardianName</span> · wording <span dir="auto">@h.WordingVersion</span>
+                                        · recorded @Ui.Date(h.CreatedAt)@(h.RecordedBy is null ? "" : $" by {h.RecordedBy}")
+                                        @if (h.SupersededAt is { } sup) { <text> · replaced @Ui.Date(sup)</text> }
+                                        @if (h.RevokedOn is { } rv2) { <text> · revoked @SaUi.Day(rv2)@(h.RevokedBy is null ? "" : $" ({h.RevokedBy})"): </text><span dir="auto">@h.RevocationReason</span> }
+                                        @if (h.WordingText is not null) { <div class="faint" dir="auto">@h.WordingText</div> }
+                                        @if (h.Notes is not null) { <div class="faint" dir="auto">@h.Notes</div> }
+                                        @if (h.HasCopy) { <a href="/student-affairs/consents/@h.Id/file" target="_blank" rel="noopener">Signed copy</a> }
+                                    </li>
+                                }
+                            </ul>
+                        </details>
+                    }
+                </div>
+                <div class="saf-check__actions">
+                    @if (c is { HasCopy: true }) { <a class="btn btn--ghost btn--sm" href="/student-affairs/consents/@c.Id/file" target="_blank" rel="noopener">@Ui.Icon("eye", "icon--sm")Copy</a> }
+                    @if (Model.CanManage && Model.HasGuardian)
+                    {
+                        <a class="btn btn--secondary btn--sm" href="/student-affairs/consents/student/@s.Id/record/@line.Purpose" data-modal>@(c is null ? "Record answer" : "New answer")</a>
+                        @if (c is { Status: ConsentStatus.Granted }) { <a class="btn btn--ghost btn--sm" href="/student-affairs/consents/@c.Id/revoke?studentId=@s.Id" data-modal>Revoke</a> }
+                    }
+                </div>
+            </li>
+        }
+    </ul>
+</div>

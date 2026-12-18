@@ -1,0 +1,72 @@
+@model GuardianListPage
+@*
+    Student Affairs → Guardians: the family contacts, each with the students they are linked to. Guardians are added from
+    a student's record (or at enrolment), so every guardian belongs to at least one student when created.
+*@
+@{
+    ViewData["Title"] = "Guardians";
+    ViewData["Nav"] = "StudentAffairs";
+}
+@section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+
+<div class="saf-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/student-affairs">Student Affairs</a></li><li>Guardians</li></ol>
+            <h1 class="page-title">Guardians</h1>
+            <p class="page-sub">Parents and other guardians, their contact details and pickup rights.</p>
+        </div>
+    </div>
+
+    <partial name="~/Views/StudentAffairs/_Nav.cshtml" model="@("guardians")" />
+    <partial name="~/Views/StudentAffairs/_GuardianTabs.cshtml" model="@("list")" />
+
+    @if (Model.StudentsWithoutGuardian > 0)
+    {
+        <div class="notice" role="status">
+            @Ui.Icon("info")
+            <div class="notice__body"><strong>@Ui.Plural(Model.StudentsWithoutGuardian, "active student has", "active students have") no guardian recorded yet</strong>
+                Guardians are added from the student's record, with their real names. Parent contact numbers already in Students are kept as they are.
+                <a href="/student-affairs/records?show=noguardian">See the students</a></div>
+        </div>
+    }
+
+    <section class="card table-card">
+        <form class="saf-toolbar" method="get" action="/student-affairs/guardians">
+            <div class="field field--grow">
+                <label class="label" for="g-search">Search</label>
+                <input class="input" type="search" id="g-search" name="search" value="@Model.Search" placeholder="Guardian name, phone or a student's name…" dir="auto" />
+            </div>
+            <div class="saf-toolbar__end"><button class="btn btn--secondary" type="submit">@Ui.Icon("search")Search</button></div>
+        </form>
+        @if (Model.Rows.Items.Count == 0)
+        {
+            <div class="empty"><span class="empty__icon">@Ui.Icon("shield-check")</span><p class="empty__title">@(string.IsNullOrWhiteSpace(Model.Search) ? "No guardians yet" : $"No guardian matches “{Model.Search}”")</p><p class="empty__text">@(string.IsNullOrWhiteSpace(Model.Search) ? "Add a guardian from a student's record, or enrol an applicant." : "Search by the guardian's name or phone, or by a student's name.")</p></div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table table--stack saf-fixed">
+                    <colgroup><col class="saf-w-name" /><col class="saf-w-lg" /><col /><col /><col class="saf-w-xs" /></colgroup>
+                    <thead><tr><th>Guardian</th><th>Phone</th><th>E-mail</th><th>Students</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var g in Model.Rows.Items)
+                        {
+                            <tr>
+                                <td data-label="Guardian"><a href="/student-affairs/guardians/@g.Id" dir="auto"><strong>@g.FullName</strong></a>@if (g.FullNameAr is not null) { <div class="faint" dir="rtl">@g.FullNameAr</div> }</td>
+                                <td data-label="Phone">@Ui.Phone(g.Phone, icon: false)</td>
+                                <td data-label="E-mail">@(g.Email ?? "")</td>
+                                <td data-label="Students" class="num">@g.Students</td>
+                                <td data-label="">
+                                    @if (g.Restricted) { <span class="badge badge--error">Pickup restricted</span> }
+                                    @if (g.Archived) { <span class="badge badge--neutral">Archived</span> }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <partial name="~/Views/StudentAffairs/_Pager.cshtml" model='PagerModel.From(Model.Rows, Model.Rows.TotalCount == 1 ? "guardian" : "guardians")' />
+        }
+    </section>
+</div>

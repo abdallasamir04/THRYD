@@ -78,6 +78,17 @@ public sealed class PdfFields : PdfSection
 /// <summary>One field. <paramref name="Wide"/> spans the whole row (long text).</summary>
 public sealed record PdfField(string Label, PdfCell Value, bool Wide = false);
 
+/// <summary>
+/// A picture (JPEG or PNG bytes), for example the student's photo on the Health &amp; Clinic emergency card. Printed at
+/// <see cref="Width"/> points wide with its aspect ratio kept. Added for the emergency card (Phase 1f); no other report uses it.
+/// </summary>
+public sealed class PdfImage : PdfSection
+{
+    public required byte[] Content { get; init; }
+    public float Width { get; init; } = 90;
+    public string? Caption { get; init; }
+}
+
 /// <summary>A short highlighted note, e.g. "Past week — shown as history".</summary>
 public sealed class PdfNotice : PdfSection
 {
@@ -97,6 +108,12 @@ public sealed class PdfGrid : PdfSection
     public required IReadOnlyList<IReadOnlyList<IReadOnlyList<PdfGridEntry>>> Cells { get; init; }
     public float RowHeaderWidth { get; init; } = 74;
     public IReadOnlyList<(string Label, PdfTone Tone)> Legend { get; init; } = [];
+
+    /// <summary>
+    /// Optional column spans (Spans[row][column]): 1 or more for a cell drawn over that many columns, 0 for a column covered by
+    /// the cell before it. Null (every report but the revision timetables) draws one cell per column, as always.
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<int>>? Spans { get; init; }
 }
 
 /// <summary>A row or column header of a grid (a day with its date, a period with its times).</summary>
@@ -141,6 +158,12 @@ public sealed class PdfReport
 
     /// <summary>The academic year in the footer of every page, next to the export date.</summary>
     public bool FooterShowsYear { get; init; }
+
+    /// <summary>
+    /// A diagonal, semi-transparent line printed over every page (e.g. "CONFIDENTIAL · {user} · {time} · {ref}" on clinic
+    /// printouts). Null (the default) prints none, so every existing document is unchanged.
+    /// </summary>
+    public string? Watermark { get; init; }
 
     public string FileName => PdfFileName.From(FileNameParts);
 }

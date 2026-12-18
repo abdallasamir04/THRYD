@@ -1,0 +1,197 @@
+@model SchoolManagement.Web.Services.HealthClinic.VisitMedicationPage
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → a visit's medication. Orders keep their basis apart: a doctor's prescription (verified doctor), a standing
+    order (with the standing-medication consent) or the guardian's authorization. THRYD never proposes a medicine or a dose.
+    Each dose re-checks the basis, the five rights, identity, interval, daily maximum and stock (atomic, never negative).
+*@
+@{
+    ViewData["Title"] = $"Medication · {Model.Visit.Number}";
+    ViewData["Nav"] = "HealthClinic";
+    var f = Model.OrderForm;
+    var rights = new[] { (MedicationRights.Student, "Right student"), (MedicationRights.Drug, "Right medicine"), (MedicationRights.Dose, "Right dose"), (MedicationRights.Route, "Right route"), (MedicationRights.Time, "Right time") };
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("care")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/queue">Queue</a></li><li>Medication</li></ol>
+            <h1 class="page-title">Medication</h1>
+        </div>
+        <div class="page-head__actions"><a class="btn btn--secondary" href="/clinic/medications/errors/new">@Ui.Icon("flag")Report a medication error</a></div>
+    </div>
+    <partial name="~/Views/HealthClinic/Day/_Care.cshtml" model="@((Model.Visit, "medication"))" />
+    <partial name="~/Views/HealthClinic/Day/_Alerts.cshtml" model="Model.Allergies" />
+    <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
+    @if (Model.OrderWarnings.Count > 0)
+    {
+        <section class="hc-banner hc-banner--danger" role="alert">@Ui.Icon("alert-triangle")<ul>@foreach (var w in Model.OrderWarnings) { <li>@w</li> }</ul></section>
+    }
+    @if (!Model.StandingConsent)
+    {
+        <p class="hc-banner hc-banner--warn" role="status">@Ui.Icon("lock")<span>No valid guardian consent for medicines at school: standing orders and prescriptions cannot be given (in a declared emergency, record the emergency basis). Guardian authorizations remain usable.</span></p>
+    }
+
+    <section class="card" aria-labelledby="md-orders">
+        <div class="card__head"><h2 class="card__title" id="md-orders">@Ui.Icon("list-checks")Orders on this visit</h2></div>
+        <div class="card__body">
+            @if (Model.Orders.Count == 0) { <p class="hc-muted">No medicine is ordered on this visit.</p> }
+            @foreach (var o in Model.Orders)
+            {
+                <article class="hc-order @(o.Status != ClinicOrderStatus.Active ? "hc-order--ended" : "")">
+                    <header class="hc-order__head">
+                        <h3 dir="auto">@o.Medicine</h3>
+                        <span class="hc-pill">@ClinicDayLabels.Basis(o.Basis)</span>
+                        @if (o.Controlled) { <span class="hc-pill hc-pill--bad">Controlled</span> }
+                        @if (o.Antibiotic) { <span class="hc-pill hc-pill--warn">Antibiotic</span> }
+                        @if (o.AllergyOverridden) { <span class="hc-pill hc-pill--bad">Allergy override</span> }
+                        @if (o.Status != ClinicOrderStatus.Active) { <span class="hc-pill">@o.Status</span> }
+                    </header>
+                    <p><strong>@ClinicVisitMedicationService.Amount(o.DoseAmount) @o.DoseUnit</strong> · @o.Route@(o.Frequency is { } fr ? $" · {fr}" : "")@(o.Duration is { } du ? $" · {du}" : "") · by @o.Prescriber at @ClinicDayKit.Time(o.OrderedAt)</p>
+                    @if (o.Instructions is { } ins) { <p dir="auto">@ins</p> }
+                    @if (o.OverrideReason is { } why) { <p class="hc-muted" dir="auto">Override reason: @why</p> }
+                    @if (o.StockTracked) { <p class="hc-muted">In stock: @ClinicVisitMedicationService.Amount(o.Available) @o.StockUnit (unexpired)</p> }
+                    @if (o.Doses.Count > 0)
+                    {
+                        <ul class="hc-list">
+                            @foreach (var d in o.Doses)
+                            {
+                                <li>@ClinicDayKit.Time(d.At) · <strong>@MedicationLabels.Outcome(d.Outcome)</strong>@(d.DoseGiven is { } dg ? $" · {dg}" : "") · @d.By@(d.IdentityCheck is { } ic ? $" · identity: {ic}" : "")@(d.Issued is { } q ? $" · {ClinicVisitMedicationService.Amount(q)} from batch {d.BatchNumber}" : "")
+                                    @if (d.Overrides != MedicationOverride.None) { <span class="hc-pill hc-pill--warn">Override</span> }
+                                    @if (d.Reversed) { <span class="hc-pill">Stock reversed</span> }
+                                    @if (d.Note is { } n) { <span class="hc-muted" dir="auto"> · @n</span> }
+                                </li>
+                            }
+                        </ul>
+                    }
+                    @if (o.Status == ClinicOrderStatus.Active && Model.CanAdminister)
+                    {
+                        <details class="hc-more" open="@(o.Doses.Count == 0)">
+                            <summary class="btn btn--primary btn--sm">Record a dose</summary>
+                            <form method="post" action="/clinic/visits/@Model.Visit.VisitId/medication/doses" class="hc-form hc-more__body" data-loading>
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="SubmissionKey" value="@Guid.NewGuid()" />
+                                <input type="hidden" name="OrderId" value="@o.Id" />
+                                <div class="form-grid form-grid--2">
+                                    <div class="field"><label class="label" for="ds-o-@o.Id">Outcome</label>
+                                        <select class="select" id="ds-o-@o.Id" name="Outcome" required>@foreach (var oc in Enum.GetValues<MedicationOutcome>()) { <option value="@oc">@MedicationLabels.Outcome(oc)</option> }</select></div>
+                                    <div class="field"><label class="label" for="ds-id-@o.Id">Identity confirmed by</label><input class="input" id="ds-id-@o.Id" name="IdentityCheck" maxlength="100" placeholder="e.g. photo and name checked" /></div>
+                                    @if (o.StockTracked)
+                                    {
+                                        <div class="field"><label class="label" for="ds-q-@o.Id">Leaves the stock (@o.StockUnit)</label><input class="input" id="ds-q-@o.Id" name="StockQuantity" type="number" step="0.001" min="0.001" /></div>
+                                    }
+                                    <div class="field"><label class="label" for="ds-n-@o.Id">Note</label><input class="input" id="ds-n-@o.Id" name="Note" maxlength="1000" dir="auto" /></div>
+                                    @if (Model.CanOverride)
+                                    {
+                                        <div class="field"><label class="label" for="ds-or-@o.Id">Override reason (only if THRYD warns about the interval)</label><input class="input" id="ds-or-@o.Id" name="OverrideReason" maxlength="500" dir="auto" /></div>
+                                    }
+                                    @if (o.Controlled)
+                                    {
+                                        <div class="field"><label class="hc-check"><input type="checkbox" name="ControlledStoreChecked" value="true" /> Taken from the locked controlled-medicine store</label></div>
+                                        @if (Model.WitnessRequired)
+                                        {
+                                            <div class="field"><label class="label" for="ds-w-@o.Id">Witness</label><select class="select" id="ds-w-@o.Id" name="WitnessStaffId"><option value="">Choose</option>@foreach (var (wid, wn) in Model.WitnessOptions) { <option value="@wid">@wn</option> }</select></div>
+                                        }
+                                    }
+                                </div>
+                                <fieldset class="hc-checks"><legend class="label">Before giving: confirm the five rights</legend>
+                                    @foreach (var (r, label) in rights) { <label class="hc-check"><input type="checkbox" name="Rights" value="@r" /> @label</label> }
+                                </fieldset>
+                                <button class="btn btn--primary" type="submit">@Ui.Icon("check")Record</button>
+                            </form>
+                        </details>
+                        <details class="hc-more">
+                            <summary class="btn btn--ghost btn--sm">End the order</summary>
+                            <form method="post" action="/clinic/visits/@Model.Visit.VisitId/medication/orders/@o.Id/end" class="hc-inline hc-more__body">
+                                @Html.AntiForgeryToken()<input type="hidden" name="version" value="@o.Version" />
+                                <select class="select" name="status" aria-label="How the order ends"><option value="@ClinicOrderStatus.Completed">Completed</option><option value="@ClinicOrderStatus.Cancelled">Cancelled</option></select>
+                                <input class="input" name="reason" maxlength="300" placeholder="Reason (needed to cancel)" aria-label="Reason" dir="auto" />
+                                <button class="btn btn--secondary btn--sm" type="submit">End</button>
+                            </form>
+                        </details>
+                    }
+                </article>
+            }
+        </div>
+    </section>
+
+    <div class="hc-grid">
+        @if (Model.CanAdminister || Model.CanPrescribe)
+        {
+            <section class="card hc-form-card" aria-labelledby="md-new">
+                <div class="card__head"><h2 class="card__title" id="md-new">@Ui.Icon("plus")New order</h2></div>
+                @if (Model.PrescribeProblem is { } pp) { <p class="hc-banner hc-banner--warn">@Ui.Icon("lock")<span>Prescribing: @pp</span></p> }
+                <form method="post" action="/clinic/visits/@Model.Visit.VisitId/medication/orders" class="hc-form" data-loading>
+                    @Html.AntiForgeryToken()
+                    <div class="form-grid form-grid--2">
+                        <div class="field"><label class="label" for="or-basis">What authorizes it</label>
+                            <select class="select" id="or-basis" name="Basis">
+                                @if (Model.CanPrescribe) { <option value="@ClinicOrderBasis.DoctorPrescription" selected="@(f.Basis == ClinicOrderBasis.DoctorPrescription)">Doctor's prescription (me)</option> }
+                                <option value="@ClinicOrderBasis.StandingOrder" selected="@(f.Basis == ClinicOrderBasis.StandingOrder)">School doctor's standing order</option>
+                                <option value="@ClinicOrderBasis.GuardianAuthorization" selected="@(f.Basis == ClinicOrderBasis.GuardianAuthorization)">Guardian's medication authorization</option>
+                            </select>@Html.ValidationMessage("Basis", null, new { @class = "field-validation-error" })</div>
+                        <div class="field"><label class="label" for="or-med">Medicine (catalogue)</label>
+                            <select class="select" id="or-med" name="MedicineId" required><option value="">Choose</option>
+                                @foreach (var m in Model.Medicines)
+                                {
+                                    <option value="@m.Id" selected="@(f.MedicineId == m.Id)" disabled="@(m.StockTracked && m.Available <= 0)">@m.Label@(m.StockTracked ? $" · {ClinicVisitMedicationService.Amount(m.Available)} {m.StockUnit}" : "")@(m.StockTracked && m.Available <= 0 ? " · out of stock" : "")</option>
+                                }
+                            </select>@Html.ValidationMessage("MedicineId", null, new { @class = "field-validation-error" })</div>
+                        <div class="field"><label class="label" for="or-so">Standing order</label>
+                            <select class="select" id="or-so" name="StandingOrderId"><option value="">Not a standing order</option>@foreach (var s in Model.StandingOrders) { <option value="@s.Id" selected="@(f.StandingOrderId == s.Id)">@s.Label</option> }</select>@Html.ValidationMessage("StandingOrderId", null, new { @class = "field-validation-error" })</div>
+                        <div class="field"><label class="label" for="or-au">Guardian authorization</label>
+                            <select class="select" id="or-au" name="AuthorizationId"><option value="">Not an authorization</option>@foreach (var a in Model.Authorizations) { <option value="@a.Id" selected="@(f.AuthorizationId == a.Id)">@a.Label</option> }</select>@Html.ValidationMessage("AuthorizationId", null, new { @class = "field-validation-error" })</div>
+                        <div class="field"><label class="label" for="or-dose">Dose (as prescribed)</label><input class="input" id="or-dose" name="DoseAmount" value="@f.DoseAmount" type="number" step="0.001" min="0.001" required />@Html.ValidationMessage("DoseAmount", null, new { @class = "field-validation-error" })</div>
+                        <div class="field"><label class="label" for="or-unit">Unit</label><input class="input" id="or-unit" name="DoseUnit" value="@f.DoseUnit" maxlength="20" required placeholder="mg, ml, tablet" />@Html.ValidationMessage("DoseUnit", null, new { @class = "field-validation-error" })</div>
+                        <div class="field"><label class="label" for="or-route">Route</label><input class="input" id="or-route" name="Route" value="@f.Route" maxlength="100" placeholder="From the catalogue if empty" />@Html.ValidationMessage("Route", null, new { @class = "field-validation-error" })</div>
+                        <div class="field"><label class="label" for="or-freq">Frequency</label><input class="input" id="or-freq" name="Frequency" value="@f.Frequency" maxlength="100" /></div>
+                        <div class="field"><label class="label" for="or-dur">Duration</label><input class="input" id="or-dur" name="Duration" value="@f.Duration" maxlength="100" /></div>
+                        <div class="field hc-span"><label class="label" for="or-ins">Instructions</label><textarea class="input" id="or-ins" name="Instructions" rows="2" maxlength="1000" dir="auto">@f.Instructions</textarea></div>
+                        <div class="field"><label class="hc-check"><input type="checkbox" name="AcknowledgeDuplicate" value="true" checked="@f.AcknowledgeDuplicate" /> I know another order today has the same active ingredient</label>@Html.ValidationMessage("AcknowledgeDuplicate", null, new { @class = "field-validation-error" })</div>
+                        <div class="field"><label class="hc-check"><input type="checkbox" name="AcknowledgeInteraction" value="true" checked="@f.AcknowledgeInteraction" /> I know the school's interaction list warns about this combination</label>@Html.ValidationMessage("AcknowledgeInteraction", null, new { @class = "field-validation-error" })</div>
+                        @if (Model.CanPrescribe && Model.CanOverride)
+                        {
+                            <div class="field"><label class="hc-check"><input type="checkbox" name="OverrideAllergy" value="true" checked="@f.OverrideAllergy" /> Order despite a recorded allergy (doctor)</label>@Html.ValidationMessage("OverrideAllergy", null, new { @class = "field-validation-error" })</div>
+                            <div class="field"><label class="label" for="or-why">Clinical reason for the override</label><input class="input" id="or-why" name="OverrideReason" value="@f.OverrideReason" maxlength="500" dir="auto" />@Html.ValidationMessage("OverrideReason", null, new { @class = "field-validation-error" })</div>
+                        }
+                    </div>
+                    <p class="hint">Dose limits, intervals and interactions come only from what the school doctor recorded in the catalogue and the interaction list.</p>
+                    <div class="hc-form__foot"><button class="btn btn--primary" type="submit">@Ui.Icon("check")Save order</button></div>
+                </form>
+            </section>
+        }
+        <section class="card" aria-labelledby="md-react">
+            <div class="card__head"><h2 class="card__title" id="md-react">@Ui.Icon("alert-triangle")Adverse reactions</h2></div>
+            <div class="card__body">
+                @if (Model.Reactions.Count == 0) { <p class="hc-muted">None recorded.</p> }
+                else
+                {
+                    <ul class="hc-list">@foreach (var r in Model.Reactions) { <li>@ClinicDayKit.Time(r.At) · <strong>@r.Severity</strong> · <span dir="auto">@r.Description</span>@(r.Action is { } a ? $" · action: {a}" : "") · @r.By</li> }</ul>
+                }
+                @if (Model.CanAdminister)
+                {
+                    <form method="post" action="/clinic/visits/@Model.Visit.VisitId/medication/reactions" class="hc-form">
+                        @Html.AntiForgeryToken()
+                        <div class="form-grid form-grid--2">
+                            <div class="field"><label class="label" for="rx-sev">Severity</label><select class="select" id="rx-sev" name="Severity">@foreach (var s in Enum.GetValues<AdverseReactionSeverity>()) { <option value="@s">@s</option> }</select></div>
+                            <div class="field"><label class="label" for="rx-dose">After which dose</label>
+                                <select class="select" id="rx-dose" name="AdministrationId"><option value="">Not linked</option>
+                                    @foreach (var o in Model.Orders)
+                                    {
+                                        foreach (var d in o.Doses) { <option value="@d.Id">@o.Medicine · @ClinicDayKit.Time(d.At)</option> }
+                                    }
+                                </select></div>
+                            <div class="field hc-span"><label class="label" for="rx-desc">What happened</label><textarea class="input" id="rx-desc" name="Description" rows="2" maxlength="2000" required dir="auto"></textarea></div>
+                            <div class="field hc-span"><label class="label" for="rx-act">Action taken</label><input class="input" id="rx-act" name="ActionTaken" maxlength="2000" dir="auto" /></div>
+                            <div class="field"><label class="hc-check"><input type="checkbox" name="DoctorInformed" value="true" /> The doctor was informed</label></div>
+                        </div>
+                        <p class="hint">A moderate reaction raises the visit to Urgent, a severe one to Emergency; the guardian is notified and a follow-up is created.</p>
+                        <button class="btn btn--danger" type="submit">Record reaction</button>
+                    </form>
+                }
+            </div>
+        </section>
+    </div>
+</div>

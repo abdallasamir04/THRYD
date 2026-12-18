@@ -13,6 +13,7 @@ public partial class SchoolDbContext(DbContextOptions<SchoolDbContext> options) 
     public DbSet<AccountAuditEvent> AccountAuditEvents => Set<AccountAuditEvent>();
 
     public DbSet<SchoolClass> Classes => Set<SchoolClass>();
+    public DbSet<SchoolGrade> SchoolGrades => Set<SchoolGrade>();
     public DbSet<Student> Students => Set<Student>();
     public DbSet<StudentStatusChange> StudentStatusChanges => Set<StudentStatusChange>();
     public DbSet<StudentProfileChange> StudentProfileChanges => Set<StudentProfileChange>();
@@ -87,6 +88,7 @@ public partial class SchoolDbContext(DbContextOptions<SchoolDbContext> options) 
     public const string TimetableLimitTrigger = "TR_TimetableAssignments_MaxWeeklyPeriods";
 
     private static readonly DateTime SeedTime = new(2026, 11, 10, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime GradesSeedTime = new(2026, 12, 17, 0, 0, 0, DateTimeKind.Utc);
 
     /// <summary>Discriminator values of the StaffMembers table.</summary>
     public const string TeacherType = "Teacher";
@@ -109,6 +111,27 @@ public partial class SchoolDbContext(DbContextOptions<SchoolDbContext> options) 
         ConfigurePtcFeedback(b);
         ConfigureHr(b);
         ConfigureStaffRecords(b);
+        ConfigureErpFoundation(b);
+        ConfigureStudentAffairs(b);
+        ConfigureHealthClinic(b);
+        ConfigureAttendanceExcuses(b);
+        ConfigureSchoolPolicies(b);
+
+        // The school's grades and whether each is open for classes (Classes → High School → Grade 11 → Activate).
+        b.Entity<SchoolGrade>(e =>
+        {
+            e.ToTable("SchoolGrades");
+            e.Property(x => x.Code).HasMaxLength(SchoolGrade.CodeMaxLength).IsRequired();
+            e.Property(x => x.ActivatedBy).HasMaxLength(SchoolGrade.ActorMaxLength);
+            e.HasIndex(x => x.Code).IsUnique();
+            e.HasData(Common.ClassStages.Grades.Select((x, i) => new SchoolGrade
+            {
+                Id = i + 1, Code = x.Grade.Key,
+                // Pre-K to G10 are the grades the school runs today; G11 and G12 wait for the school to activate them.
+                IsActive = !(x.Grade.Code == "G" && x.Grade.Number >= 11),
+                CreatedAt = GradesSeedTime, UpdatedAt = GradesSeedTime,
+            }));
+        });
 
         b.Entity<SchoolClass>(e =>
         {

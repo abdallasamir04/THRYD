@@ -1,0 +1,392 @@
+@model SchoolManagement.Web.Services.HealthClinic.ClinicVisitPage
+@using SchoolManagement.Web.Services.HealthClinic
+@using SchoolManagement.Web.Services.StudentAffairs
+@*
+    Health & Clinic → a visit. Operational facts (arrival, place, guardian contact, pickup, return, outcome) for VisitsView;
+    the clinical part (complaint, assessment, care, notes, vital signs) only while the clinic-records consent is valid. Changes
+    need VisitsLog; a closed visit is locked and can only be corrected (VisitsCorrect) with a reason.
+*@
+@{
+    ViewData["Title"] = $"{Model.Number} · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    var posted = ViewData["ClinicalForm"] as ClinicalForm;
+    var vitalsPosted = ViewData["VitalsForm"] as VitalsForm ?? new VitalsForm();
+    var open = Model.IsOpen;
+    var voided = Model.Status == ClinicVisitStatus.Voided;
+    var canEditClinical = Model.ClinicRecords.IsValid && Model.CanLog && (open || Model.CanCorrect) && !voided;
+    var inClinic = Model.Status is ClinicVisitStatus.InClinic or ClinicVisitStatus.Observation;
+    var pickupGuardians = Model.Guardians.Where(g => g.CanPickUp && !g.PickupRestricted).ToList();
+    var movementOpen = Model.Movement is { ReturnAt: null, Voided: false };
+    string Val(string? s) => s ?? HealthLabels.NotRecorded;
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("visits")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/visits">Visits</a></li><li>@Model.Number</li></ol>
+            <h1 class="page-title">Visit @Model.Number <span class="hc-pill @ClinicVisitLabels.StatusTone(Model.Status)">@ClinicVisitLabels.Status(Model.Status)</span></h1>
+            <p class="page-sub">Arrived @ClinicVisitLabels.DateTime(Model.ArrivedAt)@(Model.LeftAt is { } left ? $" · left {ClinicVisitLabels.Time(left)}" : "")</p>
+        </div>
+    </div>
+    @if (!voided)
+    {
+        <nav class="hc-subtabs" aria-label="Visit pages">
+            <a class="hc-subtab" href="/clinic/visits/@Model.Id" aria-current="page">Visit</a>
+            <a class="hc-subtab" href="/clinic/visits/@Model.Id/assessment">Nurse assessment</a>
+            <a class="hc-subtab" href="/clinic/visits/@Model.Id/consultation">Doctor</a>
+            <a class="hc-subtab" href="/clinic/visits/@Model.Id/medication">Medication</a>
+            <a class="hc-subtab" href="/clinic/visits/@Model.Id/photos">Photos</a>
+            <a class="hc-subtab" href="/clinic/visits/@Model.Id/discharge">Discharge</a>
+            <a class="hc-subtab" href="/clinic/visits/@Model.Id/emergency">Emergency</a>
+        </nav>
+    }
+
+    <section class="hc-student" aria-label="Student">
+        <span class="hc-student__avatar avatar--@Ui.Tone(Model.Student.FullName)" aria-hidden="true">@Ui.Initials(Model.Student.FullName)</span>
+        <div class="hc-student__text"><h2 class="hc-student__name" dir="auto">@Model.Student.FullName</h2><p class="hc-muted">@(Model.Student.ClassName ?? HealthLabels.NotRecorded)</p></div>
+    </section>
+
+    <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
+    @if (voided)
+    {
+        <p class="hc-banner hc-banner--danger" role="status">@Ui.Icon("x-circle")<span>This visit was voided: @Model.VoidReason</span></p>
+    }
+    @if (Model.PickupIssue is { } issue)
+    {
+        <p class="hc-banner hc-banner--warn" role="status">@Ui.Icon("alert-triangle")<span>@issue</span></p>
+    }
+    @if (Model.RecordedWithoutConsent)
+    {
+        <p class="hc-banner hc-banner--warn" role="status">@Ui.Icon("lock")<span>Minimal operational record: there was no valid clinic-records consent when this visit was recorded, so no clinical details are kept.@(Model.ClinicRecords.IsValid && open ? " A consent is now valid: clinical details can be recorded from now on." : "")</span></p>
+    }
+    else if (!Model.ClinicalShown)
+    {
+        <p class="hc-banner hc-banner--warn" role="status">@Ui.Icon("lock")<span>Clinical details withheld: @HealthConsentGate.Describe(Model.ClinicRecords.State, ConsentScopes.ClinicRecords)</span></p>
+    }
+
+    <div class="hc-grid hc-grid--visit">
+        <div class="hc-stack">
+            <section class="card" aria-labelledby="facts-title">
+                <div class="card__head"><h2 class="card__title" id="facts-title">@Ui.Icon("clipboard-check")Visit</h2></div>
+                <div class="card__body">
+                    <dl class="hc-facts">
+                        <div><dt>How the student came</dt><dd>@ClinicVisitLabels.Source(Model.Source)</dd></div>
+                        <div><dt>Place</dt><dd>@ClinicVisitLabels.Location(Model.Location)</dd></div>
+                        <div><dt>Attended by</dt><dd dir="auto">@Val(Model.AttendedBy)</dd></div>
+                        <div><dt>Outcome</dt><dd>@ClinicVisitLabels.Disposition(Model.Disposition)@(Model.ReferralTarget is { } rt ? $" · {ClinicVisitLabels.Referral(rt)}" : "")</dd></div>
+                        @if (Model.ExitLabel is { } ex) { <div><dt>Lesson exit</dt><dd>@ex</dd></div> }
+                        @if (Model.Movement is { } mv)
+                        {
+                            <div><dt>Floor Management</dt><dd>Left class @ClinicVisitLabels.Time(mv.ExitAt) · @(mv.Voided ? "movement voided" : mv.ReturnAt is { } r ? $"returned to class {ClinicVisitLabels.Time(r)}" : "not returned to class yet")</dd></div>
+                        }
+                        @if (Model.ReturnConfirmedAt is { } rc) { <div><dt>Return confirmed</dt><dd>@ClinicVisitLabels.Time(rc) by <span dir="auto">@Val(Model.ReturnConfirmedBy)</span></dd></div> }
+                    </dl>
+                    @if (Model.CanLog && movementOpen && !voided && Model.Status != ClinicVisitStatus.AwaitingPickup && Model.Disposition != ClinicDisposition.SentHome)
+                    {
+                        <form method="post" action="/clinic/visits/@Model.Id/return" data-confirm="Confirm that @Model.Student.FullName is back in class now? The return time is the server's time when you confirm." data-confirm-title="Return to class" data-confirm-button="Confirm return" data-confirm-tone="primary">
+                            @Html.AntiForgeryToken()
+                            <button class="btn btn--primary btn--sm" type="submit">@Ui.Icon("check", "icon--sm")Confirm return to class</button>
+                        </form>
+                    }
+                </div>
+            </section>
+
+            <section class="card" aria-labelledby="clinical-title">
+                <div class="card__head"><h2 class="card__title" id="clinical-title">@Ui.Icon("activity")Clinical details</h2></div>
+                <div class="card__body">
+                    @if (!Model.ClinicRecords.IsValid)
+                    {
+                        <p class="hc-muted">Clinical details cannot be recorded or shown: @HealthConsentGate.Describe(Model.ClinicRecords.State, ConsentScopes.ClinicRecords)</p>
+                    }
+                    else if (canEditClinical)
+                    {
+                        var c = posted ?? new ClinicalForm
+                        {
+                            ComplaintCategory = Model.ComplaintCategory, ComplaintText = Model.ComplaintText, Assessment = Model.Assessment, Treatment = Model.Treatment,
+                            ConfidentialNote = Model.ConfidentialNote, HeadInjury = Model.HeadInjury, ReferralTarget = Model.ReferralTarget, ReferralNote = Model.ReferralNote,
+                        };
+                        <form method="post" action="/clinic/visits/@Model.Id/clinical" class="hc-form" data-loading>
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="Version" value="@Model.Version" />
+                            @if (!open) { <p class="hint">This visit is closed. Saving records a correction: give the reason; the earlier text is kept in the history.</p> }
+                            <div class="form-grid form-grid--2">
+                                <div class="field">
+                                    <label class="label" for="cl-cat">Complaint category</label>
+                                    <select class="select" id="cl-cat" name="ComplaintCategory">
+                                        <option value="">Not recorded</option>
+                                        @foreach (var cat in Model.ComplaintCategories) { <option value="@cat" selected="@(c.ComplaintCategory == cat)">@cat</option> }
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label class="label" for="cl-ref">Referred to</label>
+                                    <select class="select" id="cl-ref" name="ReferralTarget">
+                                        <option value="">Not referred</option>
+                                        @foreach (var t in Enum.GetValues<ClinicReferralTarget>()) { <option value="@t" selected="@(c.ReferralTarget == t)">@ClinicVisitLabels.Referral(t)</option> }
+                                    </select>
+                                </div>
+                                <div class="field hc-span"><label class="label" for="cl-text">What the student says</label><textarea class="input" id="cl-text" name="ComplaintText" rows="2" maxlength="@ClinicVisit.ComplaintTextMaxLength" dir="auto">@c.ComplaintText</textarea></div>
+                                <div class="field hc-span"><label class="label" for="cl-ass">Assessment</label><textarea class="input" id="cl-ass" name="Assessment" rows="3" maxlength="@ClinicVisit.ClinicalMaxLength" dir="auto">@c.Assessment</textarea></div>
+                                <div class="field hc-span"><label class="label" for="cl-tr">Care given</label><textarea class="input" id="cl-tr" name="Treatment" rows="3" maxlength="@ClinicVisit.ClinicalMaxLength" dir="auto">@c.Treatment</textarea></div>
+                                <div class="field hc-span"><label class="label" for="cl-refn">Referral note</label><textarea class="input" id="cl-refn" name="ReferralNote" rows="2" maxlength="@ClinicVisit.ClinicalMaxLength" dir="auto">@c.ReferralNote</textarea></div>
+                                <div class="field hc-span"><label class="label" for="cl-conf">Confidential note (clinic only)</label><textarea class="input" id="cl-conf" name="ConfidentialNote" rows="2" maxlength="@ClinicVisit.ClinicalMaxLength" dir="auto">@c.ConfidentialNote</textarea></div>
+                                <label class="hc-check hc-span"><input type="checkbox" name="HeadInjury" value="true" checked="@c.HeadInjury" /><span>Head injury (the guardian must be contacted before the visit is closed)</span></label>
+                                @if (!open)
+                                {
+                                    <div class="field hc-span"><label class="label" for="cl-reason">Reason for the correction <span class="req" aria-hidden="true">*</span></label><input class="input" id="cl-reason" name="CorrectionReason" maxlength="@ClinicVisit.NoteMaxLength" value="@c.CorrectionReason" dir="auto" required /></div>
+                                }
+                            </div>
+                            <div class="hc-form__foot"><button class="btn btn--primary" type="submit">@Ui.Icon("check")@(open ? "Save details" : "Save correction")</button></div>
+                        </form>
+                    }
+                    else if (Model.ClinicalShown)
+                    {
+                        <dl class="hc-facts">
+                            <div><dt>Complaint category</dt><dd dir="auto">@Val(Model.ComplaintCategory)</dd></div>
+                            <div><dt>What the student says</dt><dd class="hc-pre" dir="auto">@Val(Model.ComplaintText)</dd></div>
+                            <div><dt>Assessment</dt><dd class="hc-pre" dir="auto">@Val(Model.Assessment)</dd></div>
+                            <div><dt>Care given</dt><dd class="hc-pre" dir="auto">@Val(Model.Treatment)</dd></div>
+                            <div><dt>Referral note</dt><dd class="hc-pre" dir="auto">@Val(Model.ReferralNote)</dd></div>
+                            <div><dt>Confidential note</dt><dd class="hc-pre" dir="auto">@Val(Model.ConfidentialNote)</dd></div>
+                            <div><dt>Head injury</dt><dd>@(Model.HeadInjury ? "Yes" : "No")</dd></div>
+                        </dl>
+                    }
+                    else
+                    {
+                        <p class="hc-muted">No clinical details are kept for this visit.</p>
+                    }
+                </div>
+            </section>
+
+            <section class="card" aria-labelledby="vitals-title">
+                <div class="card__head"><h2 class="card__title" id="vitals-title">@Ui.Icon("activity")Vital signs</h2></div>
+                <div class="card__body">
+                    @if (!Model.ClinicRecords.IsValid)
+                    {
+                        <p class="hc-muted">Vital signs need a valid clinic-records consent.</p>
+                    }
+                    else
+                    {
+                        <p class="hint">Values are recorded as measured. THRYD does not interpret them; only impossible values (typing errors) are refused.</p>
+                        @if (Model.Vitals.Count == 0) { <p class="hc-muted">No vital signs recorded.</p> }
+                        else
+                        {
+                            <div class="table-wrap">
+                                <table class="table table--stack hc-table">
+                                    <thead><tr><th scope="col">Time</th><th scope="col">Temp °C</th><th scope="col">BP</th><th scope="col">Pulse</th><th scope="col">Breathing</th><th scope="col">SpO2 %</th><th scope="col">Glucose</th><th scope="col">Pain</th><th scope="col">By</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
+                                    <tbody>
+                                        @foreach (var vs in Model.Vitals)
+                                        {
+                                            <tr class="@(vs.StruckAt is not null ? "is-struck" : "")">
+                                                <td data-label="Time">@ClinicVisitLabels.Time(vs.RecordedAt)@if (vs.StruckAt is not null) { <div class="person__meta">Struck out: @vs.StruckReason</div> }</td>
+                                                <td data-label="Temp °C">@(vs.TemperatureC?.ToString("0.0") ?? "—")</td>
+                                                <td data-label="BP">@(vs.Systolic is null && vs.Diastolic is null ? "—" : $"{vs.Systolic?.ToString() ?? "—"}/{vs.Diastolic?.ToString() ?? "—"}")</td>
+                                                <td data-label="Pulse">@(vs.Pulse?.ToString() ?? "—")</td>
+                                                <td data-label="Breathing">@(vs.RespiratoryRate?.ToString() ?? "—")</td>
+                                                <td data-label="SpO2 %">@(vs.SpO2?.ToString() ?? "—")</td>
+                                                <td data-label="Glucose">@(vs.GlucoseMgDl?.ToString() ?? "—")</td>
+                                                <td data-label="Pain">@(vs.PainScore?.ToString() ?? "—")</td>
+                                                <td data-label="By" dir="auto">@(vs.By ?? "—")</td>
+                                                <td data-label="Action">
+                                                    @if (vs.StruckAt is null && Model.CanLog && (open || Model.CanCorrect) && !voided)
+                                                    {
+                                                        <details class="hc-details"><summary class="btn btn--ghost btn--sm">Strike out</summary>
+                                                            <form method="post" action="/clinic/vitals/@vs.Id/strike" class="hc-form hc-form--inline">
+                                                                @Html.AntiForgeryToken()<input type="hidden" name="visitId" value="@Model.Id" />
+                                                                <label class="label" for="strike-@vs.Id">Reason</label>
+                                                                <input class="input" id="strike-@vs.Id" name="reason" maxlength="@ClinicVitalSign.ReasonMaxLength" required dir="auto" />
+                                                                <button class="btn btn--danger btn--sm" type="submit">Strike out</button>
+                                                            </form>
+                                                        </details>
+                                                    }
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                        @if (open && Model.CanLog)
+                        {
+                            <details class="hc-details" open="@(ViewData["VitalsForm"] is not null)">
+                                <summary class="btn btn--secondary btn--sm">@Ui.Icon("plus", "icon--sm")Record vital signs</summary>
+                                <form method="post" action="/clinic/visits/@Model.Id/vitals" class="hc-form" data-loading>
+                                    @Html.AntiForgeryToken()
+                                    <div class="hc-vitals">
+                                        @foreach (var (name, range) in ClinicVisitService.VitalRanges)
+                                        {
+                                            var value = typeof(VitalsForm).GetProperty(name)!.GetValue(vitalsPosted);
+                                            <div class="field">
+                                                <label class="label" for="vs-@name">@range.Label</label>
+                                                <input class="input" type="number" id="vs-@name" name="@name" value="@value" min="@range.Min" max="@range.Max" step="@(name == nameof(VitalsForm.TemperatureC) ? "0.1" : "1")" inputmode="decimal" />
+                                            </div>
+                                        }
+                                    </div>
+                                    <div class="hc-form__foot"><button class="btn btn--primary" type="submit">@Ui.Icon("check")Save</button></div>
+                                </form>
+                            </details>
+                        }
+                    }
+                </div>
+            </section>
+        </div>
+
+        <div class="hc-stack">
+            <section class="card" aria-labelledby="guardian-title">
+                <div class="card__head"><h2 class="card__title" id="guardian-title">@Ui.Icon("phone")Guardian contact</h2></div>
+                <div class="card__body">
+                    <p class="hint">@ClinicVisitLabels.NoGuardianMessageSent</p>
+                    @if (Model.GuardianContacted)
+                    {
+                        <dl class="hc-facts hc-facts--compact">
+                            <div><dt>Guardian</dt><dd dir="auto">@Val(Model.ContactedGuardianName)</dd></div>
+                            <div><dt>How</dt><dd>@ClinicVisitLabels.Channel(Model.ContactChannel)</dd></div>
+                            <div><dt>Result</dt><dd>@ClinicVisitLabels.Outcome(Model.ContactOutcome)</dd></div>
+                            <div><dt>When</dt><dd>@(Model.ContactedAt is { } ca ? ClinicVisitLabels.Time(ca) : HealthLabels.NotRecorded) · <span dir="auto">@Val(Model.ContactedBy)</span></dd></div>
+                        </dl>
+                    }
+                    else { <p class="hc-muted">No guardian contact recorded.</p> }
+                    @if (Model.Guardians.Count == 0)
+                    {
+                        <p class="hc-muted">No guardian is registered for this student in Student Affairs.</p>
+                    }
+                    else
+                    {
+                        <ul class="hc-guardians">
+                            @foreach (var g in Model.Guardians)
+                            {
+                                <li><strong dir="auto">@g.Name</strong> <span class="hc-muted">@g.Relation</span> · @Ui.Phone(g.Phone, empty: "No phone")
+                                    @if (g.PickupRestricted) { <span class="hc-pill hc-pill--bad">Pickup restricted</span> }
+                                    else if (!g.CanPickUp) { <span class="hc-pill">Not registered to pick up</span> }
+                                </li>
+                            }
+                        </ul>
+                        @if (open && Model.CanLog)
+                        {
+                            <details class="hc-details">
+                                <summary class="btn btn--secondary btn--sm">@Ui.Icon("pencil", "icon--sm")Record a contact</summary>
+                                <form method="post" action="/clinic/visits/@Model.Id/guardian-contact" class="hc-form hc-form--inline">
+                                    @Html.AntiForgeryToken()<input type="hidden" name="Version" value="@Model.Version" />
+                                    <label class="label" for="gc-g">Guardian</label>
+                                    <select class="select" id="gc-g" name="GuardianId" required>
+                                        <option value="">Choose…</option>
+                                        @foreach (var g in Model.Guardians) { <option value="@g.Id">@g.Name (@g.Relation)</option> }
+                                    </select>
+                                    <label class="label" for="gc-c">How</label>
+                                    <select class="select" id="gc-c" name="Channel" required>
+                                        <option value="">Choose…</option>
+                                        @foreach (var ch in Enum.GetValues<GuardianContactChannel>()) { <option value="@ch">@ClinicVisitLabels.Channel(ch)</option> }
+                                    </select>
+                                    <label class="label" for="gc-o">Result</label>
+                                    <select class="select" id="gc-o" name="Outcome" required>
+                                        <option value="">Choose…</option>
+                                        @foreach (var o in Enum.GetValues<GuardianContactOutcome>()) { <option value="@o">@ClinicVisitLabels.Outcome(o)</option> }
+                                    </select>
+                                    <button class="btn btn--primary btn--sm" type="submit">Save</button>
+                                </form>
+                            </details>
+                        }
+                    }
+                </div>
+            </section>
+
+            @if (Model.Pickup is { } p)
+            {
+                <section class="card" aria-labelledby="pickup-title">
+                    <div class="card__head"><h2 class="card__title" id="pickup-title">@Ui.Icon("door")Sent home</h2></div>
+                    <div class="card__body">
+                        <dl class="hc-facts hc-facts--compact">
+                            <div><dt>Request</dt><dd>@p.Number (Student Affairs)</dd></div>
+                            <div><dt>State</dt><dd>@ClinicVisitLabels.Pickup(p.Status)</dd></div>
+                            @if (p.ReleasedAt is { } ra) { <div><dt>Released</dt><dd>@ClinicVisitLabels.Time(ra) to <span dir="auto">@Val(p.ReleasedToName)</span></dd></div> }
+                        </dl>
+                        <p class="hint">The student leaves only when Student Affairs records the release to the guardian at the gate.</p>
+                    </div>
+                </section>
+            }
+
+            @if (Model.CanLog && inClinic)
+            {
+                <section class="card" aria-labelledby="actions-title">
+                    <div class="card__head"><h2 class="card__title" id="actions-title">@Ui.Icon("list-checks")Next step</h2></div>
+                    <div class="card__body hc-stack">
+                        <form method="post" action="/clinic/visits/@Model.Id/move" class="hc-form hc-form--inline">
+                            @Html.AntiForgeryToken()<input type="hidden" name="version" value="@Model.Version" />
+                            <label class="label" for="mv-s">Status</label>
+                            <select class="select" id="mv-s" name="status">
+                                @foreach (var s in new[] { ClinicVisitStatus.InClinic, ClinicVisitStatus.Observation }) { <option value="@s" selected="@(Model.Status == s)">@ClinicVisitLabels.Status(s)</option> }
+                            </select>
+                            <label class="label" for="mv-l">Place</label>
+                            <select class="select" id="mv-l" name="location">
+                                @foreach (var l in Enum.GetValues<ClinicVisitLocation>()) { <option value="@l" selected="@(Model.Location == l)">@ClinicVisitLabels.Location(l)</option> }
+                            </select>
+                            <button class="btn btn--secondary btn--sm" type="submit">Update</button>
+                        </form>
+
+                        <form method="post" action="/clinic/visits/@Model.Id/close" class="hc-form hc-form--inline">
+                            @Html.AntiForgeryToken()<input type="hidden" name="Version" value="@Model.Version" />
+                            <label class="label" for="cl-d">Close the visit</label>
+                            <select class="select" id="cl-d" name="Disposition" required>
+                                <option value="">Choose how it ended…</option>
+                                @foreach (var d in new[] { ClinicDisposition.ReturnedToClass, ClinicDisposition.Rested, ClinicDisposition.Referred, ClinicDisposition.Ambulance }) { <option value="@d">@ClinicVisitLabels.Disposition(d)</option> }
+                            </select>
+                            <label class="label" for="cl-rt">Referred to (when referred)</label>
+                            <select class="select" id="cl-rt" name="ReferralTarget">
+                                <option value="">Not referred</option>
+                                @foreach (var t in Enum.GetValues<ClinicReferralTarget>()) { <option value="@t">@ClinicVisitLabels.Referral(t)</option> }
+                            </select>
+                            <button class="btn btn--primary btn--sm" type="submit">Close visit</button>
+                            @if (movementOpen) { <p class="hint">Closing does not return the student on Floor Management: confirm the return to class separately.</p> }
+                        </form>
+
+                        <form method="post" action="/clinic/visits/@Model.Id/send-home" class="hc-form hc-form--inline">
+                            @Html.AntiForgeryToken()<input type="hidden" name="version" value="@Model.Version" />
+                            <label class="label" for="sh-g">Send home: guardian who will collect the student</label>
+                            @if (pickupGuardians.Count == 0)
+                            {
+                                <p class="hc-muted">No registered guardian may pick this student up. Student Affairs must register one first.</p>
+                            }
+                            else
+                            {
+                                <select class="select" id="sh-g" name="pickupGuardianId" required>
+                                    <option value="">Choose…</option>
+                                    @foreach (var g in pickupGuardians) { <option value="@g.Id">@g.Name (@g.Relation)</option> }
+                                </select>
+                                <p class="hint">Needs a recorded contact in which you spoke with the guardian. Creates an early-dismissal request for Student Affairs to approve; the student stays here until released at the gate.</p>
+                                <button class="btn btn--secondary btn--sm" type="submit">Send home</button>
+                            }
+                        </form>
+
+                        <details class="hc-details">
+                            <summary class="btn btn--ghost btn--sm">@Ui.Icon("x-circle", "icon--sm")Void (recorded by mistake)</summary>
+                            <form method="post" action="/clinic/visits/@Model.Id/void" class="hc-form hc-form--inline">
+                                @Html.AntiForgeryToken()<input type="hidden" name="version" value="@Model.Version" />
+                                <label class="label" for="vd-r">Reason</label>
+                                <input class="input" id="vd-r" name="reason" maxlength="@ClinicVisit.NoteMaxLength" required dir="auto" />
+                                <button class="btn btn--danger btn--sm" type="submit">Void visit</button>
+                            </form>
+                        </details>
+                    </div>
+                </section>
+            }
+
+            @if (Model.Linked.Count > 0)
+            {
+                <section class="card" aria-labelledby="linked-title">
+                    <div class="card__head"><h2 class="card__title" id="linked-title">@Ui.Icon("paperclip")Linked records</h2></div>
+                    <div class="card__body"><ul class="hc-list">@foreach (var (label, href) in Model.Linked) { <li><a href="@href">@label</a></li> }</ul></div>
+                </section>
+            }
+
+            <section class="card" aria-labelledby="history-title">
+                <div class="card__head"><h2 class="card__title" id="history-title">@Ui.Icon("clock")History</h2></div>
+                <div class="card__body">
+                    <ul class="hc-list">
+                        @foreach (var e in Model.Events) { <li>@ClinicVisitLabels.Time(e.At)@(e.By is null ? "" : " · " + e.By) · <span dir="auto">@e.Summary</span></li> }
+                    </ul>
+                </div>
+            </section>
+        </div>
+    </div>
+</div>

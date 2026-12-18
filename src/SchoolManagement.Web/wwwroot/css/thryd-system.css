@@ -323,3 +323,39 @@ a.summary-tile:hover { border-color: var(--color-border-strong); transform: tran
     .hub > .hub-card, .hub > .hub-card .hub-card__go, .hub > .hub-card .hub-card__go .icon, .hr-card, a.summary-tile { transition: none; }
     .hub > .hub-card:hover, .hr-card:hover, a.summary-tile:hover { transform: none; }
 }
+
+/* ======================================================================== readability (2026-12-13)
+   Line spacing, wrapping instead of cutting text off, and bidirectional values. Rules only add room or wrapping: no
+   value is hidden to make it fit. */
+
+/* Headings: 1.2 made two-line titles touch, and Arabic diacritics collided with the line above. */
+h1, h2, h3, h4 { line-height: 1.3; }
+.page-title { line-height: 1.25; text-wrap: balance; }
+.card__title { line-height: 1.35; }
+.account__text, .brand__text, .hero-stat__body { line-height: 1.35; }
+
+/* Arabic text: its own face first and taller lines. Values whose direction is unknown (names typed in either script)
+   carry dir="auto"; they keep the column's alignment instead of jumping to the far edge of a left-aligned column. */
+:lang(ar), [dir="rtl"]:not(html) { font-family: "Noto Sans Arabic", var(--font-sans); }
+[dir="auto"], [dir="rtl"]:not(html), :lang(ar) { line-height: 1.6; }
+html:not([dir="rtl"]) :is(dd, td, th, p, li, span, div, strong, a)[dir="auto"] { text-align: left; }
+html:not([dir="rtl"]) :is(dd, td, p, li, div)[dir="rtl"] { text-align: left; }
+input[dir="auto"], textarea[dir="auto"] { line-height: 1.5; }
+
+/* Long names and labels wrap onto a second line; nothing is cut off with an ellipsis inside content. */
+.card__title, .card__sub, .kpi__label, .kpi__note, .badge, .chip { overflow-wrap: anywhere; }
+.table td { overflow-wrap: anywhere; }
+.table td.num, .table td .num, .table td time { overflow-wrap: normal; }
+
+/* Tiles: one quiet surface, no coloured strip; the figure carries the emphasis. */
+.kpi::after { content: none; }
+.kpi__value { line-height: 1.15; }
+
+/* Wide screens: the workspace sits in the middle of the space beside the sidebar instead of hugging its left edge. */
+@media (min-width: 1700px) { .workspace { margin-inline: auto; } }
+
+/* Top bar: a long page title shrinks (its ellipsis) before the clock and account menu are pushed off a tablet screen
+   (Health & Clinic pages such as "Medications / Paracetamol …" overflowed by up to 23 px at 768 px). */
+.topbar__start { flex: 1 1 auto; }
+.topbar__actions { flex: none; }
+.trail__page { min-width: 0; }

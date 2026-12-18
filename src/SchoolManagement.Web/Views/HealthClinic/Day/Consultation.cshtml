@@ -1,0 +1,103 @@
+@model SchoolManagement.Web.Services.HealthClinic.ConsultationPage
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → doctor consultation (ConsultationRecord and an active doctor profile). A draft can be changed; a finalized
+    consultation changes only by an amendment with a reason (ConsultationAmend), saved as a new revision. THRYD suggests nothing.
+*@
+@{
+    ViewData["Title"] = $"Doctor · {Model.Visit.Number}";
+    ViewData["Nav"] = "HealthClinic";
+    var f = Model.Form;
+    var finalized = Model.Status == ConsultationStatus.Finalized;
+    var editable = finalized ? Model.CanAmend : Model.CanWrite;
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("care")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/queue">Queue</a></li><li>Doctor consultation</li></ol>
+            <h1 class="page-title">Doctor consultation
+                @if (Model.Status is { } st) { <span class="hc-pill @(finalized ? "hc-pill--ok" : "")">@(finalized ? $"Finalized · revision {Model.Revision}" : "Draft")</span> }</h1>
+            @if (Model.Doctor is { } doc) { <p class="page-sub">@doc@(Model.FinalizedAt is { } fa ? $" · finalized {ClinicDayKit.DateTimeText(fa)}" : "")</p> }
+        </div>
+    </div>
+    <partial name="~/Views/HealthClinic/Day/_Care.cshtml" model="@((Model.Visit, "consultation"))" />
+    <partial name="~/Views/HealthClinic/Day/_Alerts.cshtml" model="Model.HealthAlerts" />
+    <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
+    @if (Model.DoctorProblem is { } problem) { <p class="hc-banner hc-banner--warn" role="status">@Ui.Icon("lock")<span>@problem</span></p> }
+
+    <div class="hc-grid hc-grid--visit">
+        <section class="card hc-form-card" aria-labelledby="cn-form">
+            <div class="card__head"><h2 class="card__title" id="cn-form">@Ui.Icon("file-text")@(finalized ? (Model.CanAmend ? "Amend (creates a new revision)" : "Consultation") : "Consultation")</h2></div>
+            <form method="post" action="/clinic/visits/@Model.Visit.VisitId/consultation" class="hc-form" data-loading>
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="Version" value="@f.Version" />
+                <fieldset class="hc-fieldset" disabled="@(!editable)">
+                    <div class="form-grid form-grid--2">
+                        <div class="field hc-span"><label class="label" for="cn-obs">Observations</label><textarea class="input" id="cn-obs" name="Observations" rows="2" maxlength="2000" dir="auto">@f.Observations</textarea></div>
+                        <div class="field hc-span"><label class="label" for="cn-find">Examination findings</label><textarea class="input" id="cn-find" name="Findings" rows="3" maxlength="2000" dir="auto">@f.Findings</textarea>@Html.ValidationMessage("Findings", null, new { @class = "field-validation-error" })</div>
+                        <div class="field"><label class="label" for="cn-pre">Preliminary assessment</label><textarea class="input" id="cn-pre" name="PreliminaryAssessment" rows="2" maxlength="2000" dir="auto">@f.PreliminaryAssessment</textarea></div>
+                        <div class="field"><label class="label" for="cn-dx">Diagnosis (by the doctor)</label><textarea class="input" id="cn-dx" name="Diagnosis" rows="2" maxlength="2000" dir="auto">@f.Diagnosis</textarea></div>
+                        <div class="field hc-span"><label class="label" for="cn-plan">Treatment plan</label><textarea class="input" id="cn-plan" name="Plan" rows="3" maxlength="2000" dir="auto">@f.Plan</textarea>@Html.ValidationMessage("Plan", null, new { @class = "field-validation-error" })</div>
+                        <div class="field"><label class="label" for="cn-rec">Recommendations</label><textarea class="input" id="cn-rec" name="Recommendations" rows="2" maxlength="2000" dir="auto">@f.Recommendations</textarea></div>
+                        <div class="field"><label class="label" for="cn-fu">Follow-up</label><input class="input" id="cn-fu" name="FollowUp" value="@f.FollowUp" maxlength="500" dir="auto" /></div>
+                        <div class="field"><label class="label" for="cn-fud">Follow-up date</label><input class="input picker" id="cn-fud" name="FollowUpOn" type="date" value="@f.FollowUpOn?.ToString("yyyy-MM-dd")" /></div>
+                        <div class="field"><label class="label" for="cn-ref">Referral</label>
+                            <select class="select" id="cn-ref" name="Referral"><option value="">Not decided</option>@foreach (var r in Enum.GetValues<ReferralDecision>()) { <option value="@r" selected="@(f.Referral == r)">@ClinicDayLabels.Referral(r)</option> }</select>@Html.ValidationMessage("Referral", null, new { @class = "field-validation-error" })</div>
+                        <div class="field"><span class="label" id="cn-ret">Can return to class</span>
+                            <div class="segmented" role="radiogroup" aria-labelledby="cn-ret">
+                                <label><input type="radio" name="CanReturnToClass" value="" checked="@(f.CanReturnToClass is null)" /> Not decided</label>
+                                <label><input type="radio" name="CanReturnToClass" value="true" checked="@(f.CanReturnToClass == true)" /> Yes</label>
+                                <label><input type="radio" name="CanReturnToClass" value="false" checked="@(f.CanReturnToClass == false)" /> No</label>
+                            </div>@Html.ValidationMessage("CanReturnToClass", null, new { @class = "field-validation-error" })</div>
+                        <div class="field"><span class="label">Guardian collection</span><label class="hc-check"><input type="checkbox" name="GuardianCollectionRequired" value="true" checked="@(f.GuardianCollectionRequired == true)" /> The guardian must collect the student</label></div>
+                        @if (finalized)
+                        {
+                            <div class="field hc-span"><label class="label" for="cn-why">Reason for the amendment</label><input class="input" id="cn-why" name="Reason" value="@f.Reason" maxlength="500" required dir="auto" />@Html.ValidationMessage("Reason", null, new { @class = "field-validation-error" })</div>
+                        }
+                    </div>
+                </fieldset>
+                @if (editable)
+                {
+                    <div class="hc-form__foot">
+                        @if (finalized) { <button class="btn btn--primary" type="submit" name="intent" value="amend">Save amendment</button> }
+                        else
+                        {
+                            <button class="btn btn--secondary" type="submit" name="intent" value="draft">Save draft</button>
+                            <button class="btn btn--primary" type="submit" name="intent" value="finalize">@Ui.Icon("check")Finalize</button>
+                        }
+                    </div>
+                }
+            </form>
+        </section>
+        <aside class="hc-stack">
+            <section class="card" aria-labelledby="cn-nurse">
+                <div class="card__head"><h2 class="card__title" id="cn-nurse">Nurse assessments</h2></div>
+                <div class="card__body">
+                    @if (Model.Assessments.Count == 0) { <p class="hc-muted">No nurse assessment yet.</p> }
+                    else { <ol class="hc-timeline">@foreach (var a in Model.Assessments) { <li><strong>@ClinicDayKit.Time(a.At)</strong> @(a.Complaint ?? "") <br /><partial name="~/Views/HealthClinic/Day/_Vitals.cshtml" model="a.Vitals" /> · @ClinicDayLabels.Decision(a.Decision)</li> }</ol> }
+                </div>
+            </section>
+            <section class="card" aria-labelledby="cn-rev">
+                <div class="card__head"><h2 class="card__title" id="cn-rev">Revisions</h2></div>
+                <div class="card__body">
+                    @if (Model.Revisions.Count == 0) { <p class="hc-muted">Not finalized yet.</p> }
+                    else
+                    {
+                        <ol class="hc-timeline">
+                            @foreach (var r in Model.Revisions)
+                            {
+                                <li><strong>Revision @r.Revision</strong> · @ClinicDayKit.DateTimeText(r.At) · @r.By
+                                    @if (r.ChangedFields is { } cf) { <p>Changed: @cf</p> }
+                                    @if (r.Reason is { } why) { <p dir="auto">Reason: @why</p> }
+                                </li>
+                            }
+                        </ol>
+                    }
+                </div>
+            </section>
+        </aside>
+    </div>
+</div>

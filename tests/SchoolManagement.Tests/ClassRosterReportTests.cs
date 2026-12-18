@@ -113,7 +113,7 @@ public sealed partial class ClassRosterReportTests(DbFixture fx)
 
             using var doc = UglyToad.PdfPig.PdfDocument.Open(bytes);
             var texts = doc.GetPages().Select(p => RegisterPdf.Squash(p.Text)).ToList();
-            var freshRegister = StudentRegisters.From(await Service(db).LoadAsync(), await students.ListAllAsync(StudentRegisters.Query()), new SchoolProfile(null, null));
+            var freshRegister = StudentRegisters.From(await Service(db).LoadAsync(), await students.ListAllAsync(StudentRegisters.Query()), new SchoolProfile(SettingsService.DefaultSchoolName, null));
             var fresh = freshRegister.Classes;
             Assert.Equal(fresh.Count, texts.Count);
             for (var i = 0; i < fresh.Count; i++) RegisterPdf.AssertClassPage(fresh[i], texts[i], freshRegister.AcademicYear?.Trim().Replace('-', '–'));

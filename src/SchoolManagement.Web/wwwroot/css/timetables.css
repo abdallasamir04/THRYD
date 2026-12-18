@@ -1,0 +1,289 @@
+/*
+ * Timetables (/timetables landing, Class Timetables, Revision Timetables). Loaded by those views only (@section Head),
+ * after classes.css: the landing cards reuse the Classes stage cards (.cls-stages, hub-card + cls-card__*), the stage
+ * sections reuse the Classes tones (cls-tone--{tone} → --cls / --cls-soft) and the bulk toolbar reuses .cls-toolbar.
+ * Tokens only (app.css), so the light and dark themes both apply. The Timetable Categories grid (.hub.tt-cats) and the
+ * other categories' list (.tt-list) stay in operations.css. A revision timetable has its own design (rv-*, below): a grid
+ * of days × periods built for a revision schedule (exams, sessions over several periods, highlighted sessions, breaks) on
+ * THRYD tokens and the timetables' subject colours (tt-subj--{tone} in staff.css), an agenda on narrow screens, and print.
+ */
+
+/* ---------- Landing: Class Timetables + Revision Timetables (two equal cards) ---------- */
+.tt-home { grid-auto-rows: 1fr; }   /* equal heights side by side and when stacked on phones */
+.tt-home .hub-card { padding: 20px; }
+
+/* ---------- Class Timetables: bulk toolbar ---------- */
+/* The Download selected form only holds hidden fields: no box, so it adds no gap between the filters and the toolbar. */
+form#tt-download { display: none; }
+.ttc-bulk__select { gap: 6px 14px; padding-inline: 8px 4px; }
+.ttc-bulk__all { font-size: 0.86rem; }
+.ttc-bulk__count { color: var(--color-text-muted); font-size: 0.82rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ttc-bulk__actions .btn { min-height: 34px; border-radius: 10px; }
+.ttc-bulk__actions .btn--secondary { border-color: var(--color-border); }
+.ttc-bulk__actions .btn .icon { width: 16px; height: 16px; }
+.ttc-bulk .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- Stage sections ---------- */
+.ttc-stages { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ttc-stage {
+    container: ttc-stage / inline-size;
+    min-width: 0; padding: 14px 16px 16px;
+    border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-card);
+}
+.ttc-stage__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.ttc-stage__icon { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; background: var(--cls-soft); color: var(--cls); }
+.ttc-stage__icon .icon { width: 18px; height: 18px; }
+.ttc-stage__heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; flex: 1; min-width: 0; }
+.ttc-stage__title { margin: 0; color: var(--color-text-strong); font-size: 1.05rem; font-weight: 800; letter-spacing: -0.01em; }
+.ttc-stage__range { color: var(--color-text-faint); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+.ttc-stage__count {
+    flex: none; padding: 3px 10px; border-radius: var(--radius-pill); background: var(--cls-soft); color: var(--cls);
+    font-size: 0.75rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.ttc-stage__pick {
+    display: inline-flex; align-items: center; gap: 7px; flex: none; padding: 5px 10px; border: 1px solid var(--color-border); border-radius: 9px;
+    color: var(--color-text-muted); font-size: 0.78rem; font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.ttc-stage__pick:hover { border-color: var(--color-border-strong); color: var(--color-text); }
+.ttc-stage__pick:has(input:focus-visible) { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.ttc-stage__pick input { width: 16px; height: 16px; margin: 0; accent-color: var(--color-primary); cursor: pointer; }
+
+/* The classes of a stage: up to four cards a row, two on tablets, one on phones (by the section's own width). */
+.ttc-grid {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
+    margin: 12px 0 0; padding: 12px 0 0; list-style: none; border-top: 1px solid var(--color-border-subtle);
+}
+@container ttc-stage (max-width: 820px) { .ttc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container ttc-stage (max-width: 440px) { .ttc-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- Class timetable card: the card opens the timetable; the checkbox and PDF sit above that link ---------- */
+.ttc-card {
+    position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "pick open pdf" "meta meta meta"; align-items: center; gap: 10px;
+    min-width: 0; padding: 11px 12px 9px;
+    border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-surface-raised);
+    transition: border-color 0.2s, box-shadow 0.2s var(--ease), transform 0.2s var(--ease);
+}
+.ttc-card:hover { border-color: color-mix(in srgb, var(--cls) 45%, var(--color-border)); box-shadow: var(--shadow-hover); transform: translateY(-1px); }
+
+.ttc-card__pick {
+    grid-area: pick; position: relative; z-index: 2; display: grid; place-items: center;
+    width: 30px; height: 30px; margin: -4px -2px -4px -4px; border-radius: 8px; cursor: pointer;
+}
+.ttc-card__pick:hover { background: var(--tint-hover); }
+.ttc-card__pick input { width: 18px; height: 18px; margin: 0; accent-color: var(--color-primary); cursor: pointer; }
+.ttc-card__pick:has(input:focus-visible) { outline: 3px solid var(--color-focus); outline-offset: 1px; }
+
+.ttc-card__open { grid-area: open; display: flex; align-items: center; gap: 10px; min-width: 0; color: inherit; text-decoration: none; }
+.ttc-card__open:hover { text-decoration: none; }
+/* Stretched over the whole card: a click anywhere except the checkbox and PDF opens the class timetable. */
+a.ttc-card__open::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+a.ttc-card__open:focus-visible { outline: none; }
+a.ttc-card__open:focus-visible::after { border-radius: 14px; outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.ttc-card__icon { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 9px; background: var(--cls-soft); color: var(--cls); }
+.ttc-card__icon .icon { width: 17px; height: 17px; }
+.ttc-card__code {
+    min-width: 0; color: var(--color-text-strong); font-size: 1.05rem; font-weight: 800; letter-spacing: 0.01em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color 0.15s;
+}
+.ttc-card:hover .ttc-card__code, .ttc-card:has(a.ttc-card__open:focus-visible) .ttc-card__code { color: var(--cls); }
+
+.ttc-card__pdf {
+    grid-area: pdf; position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 9px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface);
+    color: var(--color-text-muted); font-size: 0.74rem; font-weight: 800; letter-spacing: 0.02em; white-space: nowrap;
+    transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+}
+.ttc-card__pdf .icon { width: 15px; height: 15px; color: var(--color-error-ink); }
+.ttc-card__pdf:hover { border-color: var(--color-border-strong); background: var(--tint-hover); color: var(--color-text-strong); text-decoration: none; }
+.ttc-card__pdf:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+
+.ttc-card__meta {
+    grid-area: meta; display: flex; align-items: center; gap: 4px 12px; min-width: 0; padding-top: 8px;
+    border-top: 1px solid var(--color-border-subtle); color: var(--color-text-faint); font-size: 0.75rem; font-weight: 600; white-space: nowrap;
+}
+.ttc-card__fig { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ttc-card__fig strong { color: var(--color-text-strong); font-size: 0.88rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ttc-card__badge { padding-block: 1px; font-size: 0.68rem; }
+.ttc-card__go { display: grid; place-items: center; flex: none; margin-inline-start: auto; color: var(--color-text-faint); transition: color 0.15s, transform 0.2s var(--ease); }
+.ttc-card__go .icon { width: 15px; height: 15px; }
+.ttc-card:hover .ttc-card__go { color: var(--cls); transform: translateX(2px); }
+[dir="rtl"] .ttc-card__go .icon { transform: scaleX(-1); }
+[dir="rtl"] .ttc-card:hover .ttc-card__go { transform: translateX(-2px); }
+
+/* Not ticked: the card steps back a little; inactive class: dashed outline, muted name (still fully usable). */
+.ttc-card:has([data-tt-item]:not(:checked)) { background: var(--color-surface); }
+.ttc-card:has([data-tt-item]:not(:checked)) .ttc-card__icon { background: var(--color-surface-soft); color: var(--color-text-faint); }
+.ttc-card.is-inactive { border-style: dashed; background: var(--color-surface); }
+.ttc-card.is-inactive .ttc-card__code { color: var(--color-text-muted); }
+
+/* ---------- Revision Timetables: list ---------- */
+/* Facts (timetables, revision days, exams) on the left of the toolbar, the all-in-one PDF on the right. */
+.rev-bar__facts { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; padding-inline: 8px 4px; }
+.rev-bar__facts div { display: flex; align-items: baseline; gap: 7px; }
+.rev-bar__facts dt { color: var(--color-text-muted); font-size: 0.78rem; font-weight: 700; }
+.rev-bar__facts dd { margin: 0; color: var(--color-text-strong); font-size: 0.95rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+/* No checkbox on a revision card: the name takes the first column. */
+.rev-card { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "open pdf" "meta meta"; }
+.rev-card__dates { color: var(--color-text-muted); font-weight: 700; }
+
+/* ---------- Revision timetable page (Views/Timetables/RevisionTimetable.cshtml + _RevisionGrid.cshtml) ---------- */
+/* The revision days in the week navigator's box (no arrows: the dates come from the school's PDF). */
+.rev-dates .week-nav__label { min-width: 150px; padding: 2px 4px; }
+
+/* Legend: one sample of every mark the timetable uses. */
+.rv-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 0; padding: 0; list-style: none; font-size: 0.78rem; font-weight: 600; color: var(--color-text-muted); }
+.rv-legend li { display: inline-flex; align-items: center; gap: 7px; }
+.rv-key { display: inline-block; flex: none; width: 18px; height: 16px; border-radius: 5px; }
+.rv-key--lesson { background: var(--tint-primary); border: 1px solid color-mix(in srgb, var(--color-primary) 30%, transparent); border-inline-start: 3px solid var(--color-primary); }
+.rv-key--exam { background: color-mix(in srgb, var(--color-primary) 24%, var(--color-surface)); border: 2px solid var(--color-primary); }
+.rv-key--long { display: inline-flex; gap: 2px; width: auto; height: auto; }
+.rv-key--long i { width: 12px; height: 5px; border-radius: 3px; background: var(--color-primary); }
+.rv-key--free { border: 1.5px dashed var(--color-border-strong); }
+
+/* Stripes for Breakfast and Break (the same neutral stripes as the class timetable's breaks). */
+.rv-break, .rv-key--break {
+    background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-text-muted) 12%, var(--color-surface)) 0 7px,
+        color-mix(in srgb, var(--color-text-muted) 4%, var(--color-surface)) 7px 14px);
+    border: 1px solid var(--color-border); color: var(--color-text-muted);
+}
+
+/* Badges: EXAM (the same neutral, high-contrast pill on every subject colour) and the highlight flag (icon; the legend names it). */
+.rv-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 6px; border-radius: var(--radius-pill); font-size: 0.6rem; font-weight: 800;
+    letter-spacing: 0.08em; text-transform: uppercase; line-height: 1.5; white-space: nowrap; }
+.rv-badge .icon { width: 12px; height: 12px; flex: none; }
+.rv-badge--exam { background: var(--color-text-strong); color: var(--color-surface); }
+.rv-badge--flag { padding: 2px 5px; background: var(--color-warning-soft); color: var(--color-warning-ink); border: 1px solid color-mix(in srgb, var(--color-warning) 45%, transparent); }
+.rv-session .rv-badge__text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---- The grid: days × Breakfast / periods / Break; it scrolls sideways (day column fixed) rather than shrink. ---- */
+.rv-card { padding: 14px; container: rv / inline-size; }
+.rv-scroll-hint { display: none; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 0.74rem; font-weight: 700; color: var(--color-text-muted); }
+.rv-scroll-hint .icon { width: 14px; height: 14px; }
+/* Shown only while the card is narrower than the widest revision grid (tablets); hidden on wide screens and with the agenda. */
+@container rv (max-width: 990px) { .rv-scroll-hint { display: flex; } }
+.rv-scroll { position: relative; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; padding-bottom: 2px; border-radius: 12px; }
+.rv-scroll:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.rv-grid { display: grid; grid-template-columns: var(--rv-template); grid-auto-rows: minmax(100px, auto); gap: 6px; min-width: min-content; }
+.rv-grid > * { min-width: 0; }
+
+.rv-corner { position: sticky; inset-inline-start: 0; z-index: 3; display: flex; align-items: flex-end; padding: 8px 12px; background: var(--color-surface);
+    font-size: 0.64rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-text-faint); }
+.rv-head { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 9px 4px 8px; border-radius: 12px;
+    background: var(--color-surface-soft); text-align: center; }
+.rv-head__eyebrow { font-size: 0.58rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-text-faint); }
+.rv-head__num { font-size: 1.3rem; font-weight: 800; line-height: 1.05; color: var(--color-text-strong); font-variant-numeric: tabular-nums; }
+.rv-head__label { font-size: 0.66rem; font-weight: 800; color: var(--color-text-strong); }
+.rv-head__time { margin-top: 2px; font-size: 0.66rem; font-weight: 700; line-height: 1.3; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.rv-head__time > span { white-space: nowrap; }
+.rv-head__mins { margin-top: 3px; padding: 0 7px; border-radius: var(--radius-pill); background: var(--color-surface); font-size: 0.6rem; font-weight: 800; color: var(--color-text-faint); }
+.rv-head--break { padding-inline: 2px; background: color-mix(in srgb, var(--color-text-muted) 10%, var(--color-surface)); }
+.rv-head--break .rv-head__time { font-size: 0.58rem; }
+.rv-head--break .rv-head__mins { padding: 0 4px; font-size: 0.56rem; white-space: nowrap; }
+.rv-head--break .rv-head__time > span { display: block; }
+
+/* Day tile: the date block and the day, then the day's exams underneath (fits the narrowest day column). */
+.rv-day { position: sticky; inset-inline-start: 0; z-index: 2; display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: center;
+    gap: 6px 9px; padding: 8px; border-radius: 12px; background: var(--color-surface-soft); }
+.rv-day .rv-day__exams { grid-column: 1 / -1; justify-self: start; }
+.rv-day.is-today { background: color-mix(in srgb, var(--color-primary) 16%, var(--color-surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 40%, transparent); }
+.rv-date { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; flex: none; width: 46px; height: 50px; border-radius: 11px;
+    background: var(--color-surface); border: 1px solid var(--color-border); line-height: 1; }
+.rv-date__num { font-size: 1.2rem; font-weight: 800; color: var(--color-text-strong); font-variant-numeric: tabular-nums; }
+.rv-date__mon { margin-top: 4px; font-size: 0.58rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-primary-ink); }
+.rv-date--count .rv-date__mon { margin: 0 0 4px; }
+.rv-day__text { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; }
+.rv-day__name { font-size: 0.9rem; font-weight: 800; color: var(--color-text-strong); }
+.rv-day.is-today .rv-day__name { color: var(--color-primary-ink); }
+.rv-day__exams { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 1px 6px; border-radius: var(--radius-pill); background: var(--color-surface);
+    border: 1px solid var(--color-border); font-size: 0.64rem; font-weight: 800; color: var(--color-text-muted); white-space: nowrap; }
+.rv-day__exams .icon { width: 12px; height: 12px; }
+
+/* A session: the subject's colour; one card over every period the PDF merges it across. */
+.rv-cell { display: flex; }
+.rv-session { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 0;
+    padding: 10px 6px; border-radius: 12px; text-align: center; color: var(--color-text);
+    background: var(--subj-soft); border: 1px solid color-mix(in srgb, var(--subj) 26%, transparent); border-inline-start: 4px solid var(--subj); }
+.rv-session__subject { max-width: 100%; font-size: 0.84rem; font-weight: 800; line-height: 1.2; color: var(--color-text-strong); overflow-wrap: normal; word-break: normal; hyphens: manual; }
+.rv-session__tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+/* Exam: a solid card in the subject's colour, outlined all round, with the EXAM badge. */
+.rv-session.is-exam { background: color-mix(in srgb, var(--subj) 24%, var(--color-surface)); border: 2px solid var(--subj);
+    box-shadow: 0 8px 18px -12px color-mix(in srgb, var(--subj) 80%, transparent); }
+.rv-session.is-exam .rv-session__subject { font-size: 0.9rem; }
+/* Over several periods: one segment per period, then which periods and how long. */
+.rv-session__span { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; }
+.rv-session__segments { display: flex; gap: 3px; width: min(100%, 150px); }
+.rv-session__segments i { flex: 1; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--subj) 75%, transparent); }
+.rv-session__when { font-size: 0.66rem; font-weight: 700; color: var(--color-text-muted); white-space: nowrap; }
+
+.rv-free { border: 1.5px dashed color-mix(in srgb, var(--color-border-strong) 75%, transparent); border-radius: 12px; }
+.rv-break { display: flex; align-items: center; justify-content: center; border-radius: 12px; }
+.rv-break__label { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap; }
+.rv-break--one .rv-break__label, .rv-break--row .rv-break__label { writing-mode: horizontal-tb; transform: none; font-size: 0.64rem; letter-spacing: 0.06em; }
+
+/* ---- Narrow cards (phones): one card per day, sessions in time order with their times beside them. ---- */
+.rv-agenda { display: none; gap: 12px; }
+@container rv (max-width: 640px) {
+    .rv-scroll, .rv-scroll-hint { display: none; }
+    .rv-agenda { display: grid; }
+}
+.rv-agenda__day { padding: 12px; border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-surface-raised); }
+.rv-agenda__day.is-today { border-color: color-mix(in srgb, var(--color-primary) 50%, var(--color-border)); }
+.rv-agenda__head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.rv-agenda__list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.rv-agenda__item { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 8px; }
+.rv-agenda__when { display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 6px 10px; border-radius: 10px; background: var(--color-surface-soft);
+    font-size: 0.68rem; font-weight: 700; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.rv-agenda__when strong { font-size: 0.76rem; color: var(--color-text-strong); }
+.rv-agenda .rv-session { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; gap: 6px 10px; min-height: 52px; padding: 8px 12px; text-align: start; }
+.rv-agenda .rv-session__tags { order: 2; }
+.rv-agenda .rv-session__subject { font-size: 0.9rem; }
+.rv-free--row, .rv-break--row { display: flex; align-items: center; justify-content: flex-start; min-height: 38px; padding: 0 12px; font-size: 0.72rem; font-weight: 700; color: var(--color-text-faint); }
+.rv-agenda__item--free .rv-agenda__when, .rv-agenda__item--break .rv-agenda__when { padding-block: 4px; }
+
+/* Print (A4 landscape, one page): the grid in full, white paper, subject colours kept. */
+@page revision { size: A4 landscape; margin: 10mm; }
+@media print {
+    body:has(.rv-card) .main, body:has(.rv-card) .workspace { page: revision; padding: 0 !important; margin: 0 !important; }
+    body:has(.rv-card) .workspace { gap: 8px; }
+    .rv-head { min-height: 0; }
+    .rv-head__eyebrow, .rv-head__mins { display: none; }
+    body:has(.rv-card) .crumbs, body:has(.rv-card) .back-button, body:has(.rv-card) .skip-link, body:has(.rv-card) .footer { display: none !important; }
+    :root:has(.rv-card) { color-scheme: light; }
+    :root:has(.rv-card), body:has(.rv-card), body:has(.rv-card) .shell, body:has(.rv-card) .main, body:has(.rv-card) .workspace { background: #FFFFFF !important; }
+    body:has(.rv-card) .page-title, body:has(.rv-card) .tt-subjects li { color: #131829 !important; }
+    body:has(.rv-card) .page-sub, body:has(.rv-card) .rv-legend { color: #4B5563 !important; }
+    body:has(.rv-card) .page-head { margin-bottom: 6px; }
+    body:has(.rv-card) .tt-bar { margin-bottom: 0; padding-inline-end: 10px; flex-wrap: nowrap; gap: 14px; }
+    body:has(.rv-card) .rv-legend { gap: 4px 12px; font-size: 0.68rem; }
+    body:has(.rv-card) .profile .class-card__code { display: none; }
+    body:has(.rv-card) .rev-dates { padding: 4px 10px; box-shadow: none; }
+    body:has(.rv-card) .tt-subjects { display: none; }   /* on paper every card already names its subject */
+    .rv-card { padding: 0; border: 0; box-shadow: none; container-type: normal; }
+    .rv-scroll { display: block !important; overflow: visible; }
+    .rv-agenda, .rv-scroll-hint { display: none !important; }
+    .rv-grid { min-width: 0; grid-template-columns: var(--rv-template); grid-auto-rows: minmax(54px, auto); gap: 4px; break-inside: avoid; }
+    .rv-corner, .rv-day { position: static; }
+    .rv-head { padding-block: 5px; }
+    .rv-session { padding: 4px 6px; gap: 3px; }
+    .rv-day { padding: 6px; }
+    .rv-date { width: 40px; height: 42px; }
+    body:has(.rv-card) .rv-grid, body:has(.rv-card) .rv-grid *, body:has(.rv-card) .rv-legend *, body:has(.rv-card) .tt-subjects li, body:has(.rv-card) .class-card__code {
+        -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* ---------- Small screens ---------- */
+@media (max-width: 720px) {
+    .ttc-bulk__select { justify-content: flex-start; padding-inline: 6px; }
+    .ttc-bulk__actions { flex-direction: row !important; flex-wrap: wrap; }
+    .ttc-bulk__actions .cls-toolbar__label { display: none; }
+    .ttc-bulk__actions .btn { flex: 1 1 auto; justify-content: center; }
+    .ttc-stage { padding: 12px; }
+    .ttc-stage__heading { flex-basis: calc(100% - 46px); }
+    .tt-home .hub-card { padding: 18px 16px; }
+    .rev-bar__facts { padding-inline: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .ttc-card, .ttc-card__go, .ttc-card__code, .ttc-card__pdf { transition: none; }
+    .ttc-card:hover, .ttc-card:hover .ttc-card__go { transform: none; }
+}

@@ -36,7 +36,7 @@ else
                 @foreach (var d in r.Items)
                 {
                     <tr>
-                        <td data-label="Date & time" class="nowrap"><strong>@d.DutyDate.ToString("ddd d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</strong><div class="person__meta num">@d.StartTime.ToString("HH:mm")–@d.EndTime.ToString("HH:mm")</div></td>
+                        <td data-label="Date & time" class="nowrap"><strong>@d.DutyDate.ToString("ddd d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</strong><div class="person__meta num">@TimeText.Range(d.StartTime, d.EndTime)</div></td>
                         <td data-label="Duty"><div dir="auto">@d.Description</div><div class="person__meta">@DutyComponents.TypeName(d.DutyType) · @DutyComponents.Name(d.Component)</div></td>
                         <td data-label="Location" dir="auto">@(d.Location ?? "—")</td>
                         <td data-label="Assigned staff"><a href="/staff/@d.PrimaryStaffId" dir="auto">@d.PrimaryName</a><div class="person__meta">@Att(d.PrimaryAttendance)</div></td>

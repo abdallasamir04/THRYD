@@ -1,0 +1,15 @@
+@model SchoolManagement.Web.Services.HealthClinic.HealthNoticeBatch
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Placed once before a list that can show staff-notice icons. Carries the server-issued interaction id (sent back only by the
+    automatic refresh of the same view, so icons already logged in this interaction are not logged again) and the antiforgery
+    token for the reveal. When logging failed, says so: the notices that could not be logged are not shown.
+*@
+@if (Model.InteractionId is not null || Model.Unavailable)
+{
+    <span class="hn-host" data-hn-interaction="@Model.InteractionId" data-hn-location="@((int)Model.Location)" hidden>@Html.AntiForgeryToken()</span>
+}
+@if (Model.Unavailable)
+{
+    <p class="hn-unavailable" role="status">@Ui.Icon("alert-triangle", "icon--sm")<span>@HealthNoticeLabels.Unavailable. Ask the school clinic about this class.</span></p>
+}

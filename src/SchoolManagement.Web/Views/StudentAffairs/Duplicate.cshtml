@@ -1,0 +1,121 @@
+@model DuplicateDetail
+@*
+    One duplicate proposal: the reasons, the conflicts, both records side by side (differences marked), their students and
+    references. A reviewer keeps them separate or, with the merge permission, merges them: every reference moves to the
+    record kept, the other record is archived and points to it, and the whole merge is one transaction.
+*@
+@{
+    var p = Model.Proposal;
+    ViewData["Title"] = $"Duplicate review #{p.Id}";
+    ViewData["Nav"] = "StudentAffairs";
+    var canAct = Model.CanReview && Model.Blockers.Count == 0;
+}
+@section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+
+<div class="saf-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/student-affairs">Student Affairs</a></li><li><a href="/student-affairs/guardians/duplicates">Duplicate review</a></li><li>#@p.Id</li></ol>
+            <h1 class="page-title">Are these the same person?</h1>
+            <p class="page-sub">Found @Ui.DateTime(p.DetectedAt)@(p.DetectedBy is null ? "" : $" by {p.DetectedBy}") · score @p.Score · <span class="@SaUi.Badge(SaLabels.ProposalTone(p.Status))">@SaLabels.Proposal(p.Status)</span></p>
+        </div>
+        @if (Model.CanReview)
+        {
+            <div class="page-head__actions"><a class="btn btn--secondary" href="/student-affairs/guardians/duplicates/@p.Id/reject" data-modal>@Ui.Icon("x-circle")Not the same person</a></div>
+        }
+    </div>
+
+    <partial name="~/Views/StudentAffairs/_Nav.cshtml" model="@("guardians")" />
+
+    @if (p.Status != DuplicateProposalStatus.Pending)
+    {
+        <p class="notice" role="status">@Ui.Icon("info")<span>@SaLabels.Proposal(p.Status)@(p.ReviewedAt is { } at ? $" on {Ui.DateTime(at)}" : "")@(p.ReviewedBy is null ? "" : $" by {p.ReviewedBy}")@(p.ReviewNote is null ? "" : $": {p.ReviewNote}")@if (p.SurvivorGuardianId is { } sid) { <text> · </text><a href="/student-affairs/guardians/@sid">Open the record kept</a> }</span></p>
+    }
+    @foreach (var b in Model.Blockers.Where(_ => p.Status == DuplicateProposalStatus.Pending))
+    {
+        <p class="notice notice--warning" role="status">@Ui.Icon("alert-triangle")<span>@b</span></p>
+    }
+
+    <section class="card" aria-labelledby="why-title">
+        <div class="card__head"><div><h2 class="card__title" id="why-title">@Ui.Icon("search")Why they were matched</h2><p class="card__sub">Matching rules only suggest; they never decide.</p></div></div>
+        <div class="card__body saf-reasons">
+            <ul class="saf-gaps saf-gaps--neutral">@foreach (var r in Model.Reasons) { <li>@r.Text</li> }</ul>
+            @if (Model.Conflicts.Count > 0) { <ul class="saf-gaps">@foreach (var c in Model.Conflicts) { <li>@c.Text</li> }</ul> }
+        </div>
+    </section>
+
+    <form method="post" action="/student-affairs/guardians/duplicates/merge" class="saf-stack"
+          data-confirm="Every link, document and request of the other record moves to the record you keep. The other record is archived and points to it. This is recorded in the history." data-confirm-title="Merge these records?" data-confirm-button="Merge">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="ProposalId" value="@p.Id" />
+        <input type="hidden" name="ProposalVersion" value="@Model.ProposalVersion" />
+        <input type="hidden" name="AVersion" value="@Model.AVersion" />
+        <input type="hidden" name="BVersion" value="@Model.BVersion" />
+        <section class="card table-card" aria-labelledby="cmp-title">
+            <div class="card__head"><div><h2 class="card__title" id="cmp-title">@Ui.Icon("layers")Both records</h2><p class="card__sub">Differences are marked. Where values differ you choose which to keep; empty values are filled from the other record.</p></div></div>
+            <div class="table-wrap">
+                <table class="table saf-compare">
+                    <thead><tr><th scope="col">Field</th><th scope="col"><a href="/student-affairs/guardians/@Model.A.Id">Record #@Model.A.Id</a></th><th scope="col"><a href="/student-affairs/guardians/@Model.B.Id">Record #@Model.B.Id</a></th></tr></thead>
+                    <tbody>
+                        @foreach (var f in Model.Fields)
+                        {
+                            <tr class="@(f.Differs ? "saf-compare__diff" : "")">
+                                <th scope="row">@f.Label@if (f.Differs) { <span class="visually-hidden"> (different)</span> }</th>
+                                @foreach (var (side, value) in new[] { ("A", f.A), ("B", f.B) })
+                                {
+                                    <td>
+                                        @if (f.CanChoose && Model.CanMerge && canAct)
+                                        {
+                                            <label class="saf-radio"><input type="radio" name="Choices[@f.Key]" value="@side" checked="@(side == "A")" /><span dir="auto">@(value ?? SaLabels.NotRecorded)</span></label>
+                                        }
+                                        else if (value is null) { <span class="saf-missing">@SaLabels.NotRecorded</span> }
+                                        else { <span dir="auto">@value</span> }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                        <tr>
+                            <th scope="row">Students</th>
+                            @foreach (var list in new[] { Model.AStudents, Model.BStudents })
+                            {
+                                <td>
+                                    @if (list.Count == 0) { <span class="saf-missing">None</span> }
+                                    @foreach (var s in list) { <div><a href="/student-affairs/records/@s.StudentId" dir="auto">@s.StudentName</a> <span class="faint">· @s.ClassName@(s.Ended ? " · ended" : "")</span></div> }
+                                </td>
+                            }
+                        </tr>
+                        @foreach (var (table, counts) in Model.References.Where(r => r.Value.A + r.Value.B > 0))
+                        {
+                            <tr><th scope="row">@table</th><td class="num">@counts.A</td><td class="num">@counts.B</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        @if (Model.CanMerge && canAct)
+        {
+            <section class="card" aria-labelledby="merge-title">
+                <div class="card__head"><div><h2 class="card__title" id="merge-title">@Ui.Icon("check-circle")Merge</h2><p class="card__sub">Only when you are sure it is one person. Nothing is deleted.</p></div></div>
+                <div class="card__body form-grid">
+                    <fieldset class="saf-fieldset">
+                        <legend>Record to keep</legend>
+                        <div class="saf-radios">
+                            <label class="saf-radio"><input type="radio" name="SurvivorId" value="@Model.A.Id" checked /><span>#@Model.A.Id <span dir="auto">@Model.A.FullName</span></span></label>
+                            <label class="saf-radio"><input type="radio" name="SurvivorId" value="@Model.B.Id" /><span>#@Model.B.Id <span dir="auto">@Model.B.FullName</span></span></label>
+                        </div>
+                    </fieldset>
+                    <div class="field">
+                        <label class="label" for="merge-note">Note (optional)</label>
+                        <input class="input" id="merge-note" name="Note" maxlength="500" dir="auto" />
+                    </div>
+                    <div><button class="btn btn--primary" type="submit">@Ui.Icon("check")Merge records</button></div>
+                </div>
+            </section>
+        }
+        else if (Model.CanReview && !Model.CanMerge)
+        {
+            <p class="faint" style="margin:0">Merging needs the "Merge guardians" permission. You can still keep the records separate.</p>
+        }
+    </form>
+</div>

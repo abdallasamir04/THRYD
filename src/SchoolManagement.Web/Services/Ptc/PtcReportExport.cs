@@ -23,7 +23,7 @@ public static class PtcReportExport
     public static string FileName(DateTime generatedLocal) => $"PTC_Reports_{generatedLocal.ToString("yyyyMMdd_HHmm", C)}.xlsx";
 
     private static string Pct(double? v) => v is { } x ? x.ToString("0.0", C) + "%" : "No data";
-    private static string Local(DateTime? utc) => utc is { } u ? SchoolTime.Current.ToLocal(u).ToString("yyyy-MM-dd HH:mm", C) : "";
+    private static string Local(DateTime? utc) => utc is { } u ? SchoolTime.Current.ToLocal(u).ToString("yyyy-MM-dd " + TimeText.Pattern, C) : "";
     private static string Rating(PtcRating? r) => r?.ToString() ?? "";
 
     private static void Sheet(XLWorkbook wb, string name, string[] headers, IEnumerable<object?[]> rows)
@@ -68,7 +68,7 @@ public static class PtcReportExport
         Sheet(wb, SheetNames[0], ["Item", "Value"], new object?[][]
         {
             ["Report", "THRYD PTC reports (Super Admin)"],
-            ["Generated", generated.ToString("yyyy-MM-dd HH:mm", C) + " (school time)"],
+            ["Generated", generated.ToString("yyyy-MM-dd " + TimeText.Pattern, C) + " (school time)"],
             ["Academic year", d.FilterLabel("year", f.YearId, d.Years) ?? "All"],
             ["PTC event", d.FilterLabel("event", f.EventId, d.EventOptions) ?? "All"],
             ["Date range", f.From is null && f.To is null ? "All dates" : $"{f.From?.ToString("yyyy-MM-dd", C) ?? "…"} to {f.To?.ToString("yyyy-MM-dd", C) ?? "…"}"],
@@ -108,8 +108,8 @@ public static class PtcReportExport
             "Actual end", "Actual minutes", "State"],
             d.Interviews.Select(i => new object?[]
             {
-                i.BookingReference, i.EventTitle, i.ClassName, i.Date, i.RoundNumber, i.TeacherName, i.Department, i.Subject, i.PlannedStart.ToString("HH:mm", C),
-                i.PlannedEnd.ToString("HH:mm", C), Local(i.ActualStart), Local(i.ActualEnd),
+                i.BookingReference, i.EventTitle, i.ClassName, i.Date, i.RoundNumber, i.TeacherName, i.Department, i.Subject, TimeText.Of(i.PlannedStart),
+                TimeText.Of(i.PlannedEnd), Local(i.ActualStart), Local(i.ActualEnd),
                 i.ActualStart is { } s && i.ActualEnd is { } e && e >= s ? (e - s).TotalMinutes : null, PtcLiveRules.Label(i.State),
             }));
 
@@ -153,7 +153,7 @@ public static class PtcReportExport
         Sheet(wb, SheetNames[9], ["Event", "Class schedule", "Date", "Cover start", "Cover end", "Original teacher", "Substitute", "Lesson", "Status", "Assigned by", "Assigned at"],
             d.Substitutes.OrderBy(s => s.Date).ThenBy(s => s.Start).Select(s => new object?[]
             {
-                s.EventTitle, s.ClassName, s.Date, s.Start.ToString("HH:mm", C), s.End.ToString("HH:mm", C), s.Original, s.Substitute, s.Lesson, s.Status.ToString(),
+                s.EventTitle, s.ClassName, s.Date, TimeText.Of(s.Start), TimeText.Of(s.End), s.Original, s.Substitute, s.Lesson, s.Status.ToString(),
                 s.AssignedBy, Local(s.AssignedAt),
             }));
         return wb;

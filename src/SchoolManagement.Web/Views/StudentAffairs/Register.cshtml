@@ -1,0 +1,141 @@
+@model RegisterPage
+@*
+    Student Affairs → Register: the general enrolment register (سجل القيد العام). Numbers are permanent: given in order, never
+    changed, reused or renumbered. Students enrolled before the register existed are listed under "Without a number" until an
+    authorised person gives them the next number; historical numbers are never guessed.
+*@
+@{
+    ViewData["Title"] = "Enrolment register";
+    ViewData["Nav"] = "StudentAffairs";
+    var q = Model.Query;
+}
+@section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+
+<div class="saf-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/student-affairs">Student Affairs</a></li><li>Register</li></ol>
+            <h1 class="page-title">General enrolment register</h1>
+            <p class="page-sub">سجل القيد العام · one permanent number per student, in order. Numbers are never changed or reused.</p>
+        </div>
+        @if (Model.CanExport && !q.Missing)
+        {
+            <div class="page-head__actions"><a class="btn btn--secondary" href="/student-affairs/register/register.pdf@(Context.Request.QueryString)" target="_blank" rel="noopener">@Ui.Icon("printer")Print (PDF)</a></div>
+        }
+    </div>
+
+    <partial name="~/Views/StudentAffairs/_Nav.cshtml" model="@("register")" />
+
+    <section class="card table-card" aria-labelledby="reg-list-title">
+        <div class="saf-listhead">
+            <h2 class="card__title" id="reg-list-title">@Ui.Icon("clipboard-check")@(q.Missing ? "Current students without a number" : "Register entries")</h2>
+            <nav class="segmented" aria-label="Show">
+                <a href="/student-affairs/register" aria-current="@(!q.Missing ? "page" : null)">Entries <span class="count">@Ui.Count(Model.EntryCount)</span></a>
+                <a href="/student-affairs/register?missing=true" aria-current="@(q.Missing ? "page" : null)">Without a number <span class="count">@Ui.Count(Model.MissingCount)</span></a>
+            </nav>
+        </div>
+        <form class="saf-toolbar" method="get" action="/student-affairs/register">
+            @if (q.Missing) { <input type="hidden" name="missing" value="true" /> }
+            <div class="field field--grow">
+                <label class="label" for="reg-search">Search</label>
+                <input class="input" type="search" id="reg-search" name="search" value="@q.Search" placeholder="@(q.Missing ? "Student name…" : "Name or register number…")" dir="auto" />
+            </div>
+            @if (!q.Missing)
+            {
+                <div class="field">
+                    <label class="label" for="reg-year">School year</label>
+                    <select class="select" id="reg-year" name="academicYearId">
+                        <option value="">All years</option>
+                        @foreach (var (id, name) in Model.Years) { <option value="@id" selected="@(q.AcademicYearId == id)">@name</option> }
+                    </select>
+                </div>
+                <div class="field">
+                    <label class="label" for="reg-grade">Grade at entry</label>
+                    <select class="select" id="reg-grade" name="grade">
+                        <option value="">All grades</option>
+                        @foreach (var (code, label) in Model.Grades) { <option value="@code" selected="@(q.Grade == code)">@label</option> }
+                    </select>
+                </div>
+                <div class="field">
+                    <label class="label" for="reg-state">Status</label>
+                    <select class="select" id="reg-state" name="state">
+                        <option value="">All</option>
+                        <option value="current" selected="@(q.State == "current")">Enrolled</option>
+                        <option value="left" selected="@(q.State == "left")">Left or transferred</option>
+                    </select>
+                </div>
+            }
+            <div class="field">
+                <label class="label" for="reg-class">Current class</label>
+                <select class="select" id="reg-class" name="classId">
+                    <option value="">All classes</option>
+                    @foreach (var (id, name) in Model.Classes) { <option value="@id" selected="@(q.ClassId == id)">@name</option> }
+                </select>
+            </div>
+            <div class="saf-toolbar__end"><button class="btn btn--secondary" type="submit">@Ui.Icon("filter")Apply</button></div>
+        </form>
+
+        @if (q.Missing)
+        {
+            var rows = Model.MissingStudents!;
+            @if (Model.CanManage && Model.NextNumber is { } next) { <p class="hint" style="margin:0 16px 12px">The next number is <strong class="num">@next</strong>. Give numbers one student at a time, in the order the school's paper register uses; THRYD never numbers students in bulk.</p> }
+            @if (rows.Items.Count == 0)
+            {
+                <div class="empty"><span class="empty__icon">@Ui.Icon("check")</span><p class="empty__title">Every current student in this view has a number</p></div>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="table table--stack">
+                        <thead><tr><th>Student</th><th>Class</th><th>Register number</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var r in rows.Items)
+                            {
+                                <tr>
+                                    <td data-label="Student"><a href="/student-affairs/records/@r.Id" dir="auto"><strong>@r.FullName</strong></a></td>
+                                    <td data-label="Class">@r.ClassName</td>
+                                    <td data-label="Register number"><span class="saf-missing">No number yet</span></td>
+                                    <td>@if (Model.CanManage) { <a class="btn btn--secondary btn--sm" href="/student-affairs/register/assign/@r.Id" data-modal>Give the next number</a> }</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <partial name="~/Views/StudentAffairs/_Pager.cshtml" model='PagerModel.From(rows, rows.TotalCount == 1 ? "student" : "students")' />
+            }
+        }
+        else
+        {
+            var rows = Model.Entries!;
+            @if (rows.Items.Count == 0)
+            {
+                <div class="empty"><span class="empty__icon">@Ui.Icon("clipboard-check")</span><p class="empty__title">No register entry in this view</p><p class="empty__text">Students enrolled from Admissions get their number at enrolment. Existing students are numbered from “Without a number”.</p></div>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="table table--stack">
+                        <thead><tr><th>No.</th><th>Student</th><th>Date of birth</th><th>Guardian</th><th>Enrolled</th><th>Year</th><th>At entry</th><th>Class now</th><th>Left</th></tr></thead>
+                        <tbody>
+                            @foreach (var r in rows.Items)
+                            {
+                                <tr>
+                                    <td data-label="No."><strong class="num">@r.Number</strong></td>
+                                    <td data-label="Student"><a href="/student-affairs/records/@r.StudentId" dir="auto"><strong>@r.FullName</strong></a>@if (r.FullNameAr is not null) { <div class="faint" dir="rtl">@r.FullNameAr</div> } else { <div class="saf-missing">Arabic name not recorded</div> }</td>
+                                    <td data-label="Date of birth">@SaUi.Value(SaUi.Day(r.BirthDate))</td>
+                                    <td data-label="Guardian" dir="auto">@SaUi.Value(r.Guardian)</td>
+                                    <td data-label="Enrolled">@SaUi.Value(SaUi.Day(r.EnrolledOn))</td>
+                                    <td data-label="Year">@SaUi.Value(r.YearName)</td>
+                                    <td data-label="At entry">@SaUi.Value(r.ClassAtEntry ?? r.GradeAtEntry)</td>
+                                    <td data-label="Class now">@r.CurrentClass</td>
+                                    <td data-label="Left">@if (r.LeftOn is { } left) { <text>@SaUi.Day(left)</text><div class="faint" dir="auto">@r.LeavingReason</div> } else if (r.Status != StudentStatus.Active) { <span class="saf-missing">@SchoolManagement.Web.Services.StudentStatusScope.Label(r.Status)</span> } else { <text>—</text> }</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <partial name="~/Views/StudentAffairs/_Pager.cshtml" model='PagerModel.From(rows, rows.TotalCount == 1 ? "entry" : "entries")' />
+            }
+        }
+    </section>
+</div>

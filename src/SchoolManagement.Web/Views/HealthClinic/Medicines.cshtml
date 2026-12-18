@@ -1,0 +1,106 @@
+@model SchoolManagement.Web.Services.HealthClinic.ClinicMedicinesPage
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → Settings → Medicine catalogue. The school's approved medicines: the product only (no dose, protocol or
+    stock). Orders and standing orders can be chosen from it; with "catalogue only" (Workflows) they must be.
+*@
+@{
+    ViewData["Title"] = "Medicine catalogue · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    var f = Model.Form;
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("medicines")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/settings">Settings</a></li><li>Medicine catalogue</li></ol>
+            <h1 class="page-title">Medicine catalogue</h1>
+            <p class="page-sub">The medicines the school approves for the clinic. An entry names the product only: the dose always comes from the prescription or the doctor's signed order.</p>
+        </div>
+    </div>
+
+    <p class="hc-banner" role="status">@Ui.Icon("info")<span>@(Model.CatalogueOnly ? "Every new order must be chosen from this list (Workflows)." : "Orders can be chosen from this list or typed as written on the prescription (Workflows).")</span></p>
+
+    <section class="card table-card" aria-labelledby="med-list-title">
+        <div class="card__head"><div><h2 class="card__title" id="med-list-title">@Ui.Icon("list-checks")Approved medicines</h2></div></div>
+        @if (Model.Medicines.Count == 0)
+        {
+            <div class="card__body"><p class="hc-muted">No medicine is on the list yet.</p></div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table table--stack hc-table">
+                    <thead><tr><th scope="col">Medicine</th><th scope="col">Route</th><th scope="col">Allergy class</th><th scope="col">Used by</th><th scope="col">State</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var m in Model.Medicines)
+                        {
+                            <tr>
+                                <td data-label="Medicine"><strong dir="auto">@m.Name</strong>@(m.Strength is null ? "" : " " + m.Strength) · @m.Form@if (m.IsControlled) { <span class="hc-pill hc-pill--warn">Controlled</span> }@if (m.Note is { } n) { <div class="person__meta" dir="auto">@n</div> }@if (m.Entity?.IsAntibiotic == true) { <span class="hc-pill">Antibiotic</span> }@if (m.Entity?.ActiveIngredient is { } ai) { <span class="hc-muted" dir="auto"> · @ai</span> }</td>
+                                <td data-label="Route">@(m.Route ?? "Not recorded")</td>
+                                <td data-label="Allergy class">@(m.AllergyClass ?? "Not recorded")</td>
+                                <td data-label="Used by">@Ui.Plural(m.Orders, "order", "orders"), @Ui.Plural(m.StandingOrders, "standing order", "standing orders")</td>
+                                <td data-label="State"><span class="hc-pill @(m.IsActive ? "hc-pill--ok" : "")">@(m.IsActive ? "Active" : "Inactive")</span></td>
+                                <td data-label="Actions">
+                                    @if (Model.CanManage)
+                                    {
+                                        <a class="btn btn--secondary btn--sm" href="/clinic/settings/medicines?edit=@m.Id#med-form">@Ui.Icon("pencil", "icon--sm")Edit</a>
+                                        <form method="post" action="/clinic/settings/medicines/@m.Id/active" class="hc-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="active" value="@(m.IsActive ? "false" : "true")" />
+                                            <button class="btn btn--ghost btn--sm" type="submit">@(m.IsActive ? "Deactivate" : "Reactivate")</button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    @if (Model.CanManage)
+    {
+        <section class="card hc-form-card" id="med-form" aria-labelledby="med-form-title">
+            <div class="card__head"><div><h2 class="card__title" id="med-form-title">@(f.Id is null ? "Add a medicine" : "Edit a medicine")</h2></div></div>
+            <form method="post" action="/clinic/settings/medicines" class="hc-form" data-loading>
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="Id" value="@f.Id" />
+                <div asp-validation-summary="ModelOnly" class="validation-summary-errors" role="alert"></div>
+                <div class="hc-grid">
+                    <div class="field"><label class="label" for="m-name">Name</label><input class="input" id="m-name" name="Name" value="@f.Name" maxlength="100" dir="auto" required />@Html.ValidationMessage("Name", null, new { @class = "field-validation-error" })</div>
+                    <div class="field"><label class="label" for="m-strength">Strength (optional)</label><input class="input" id="m-strength" name="Strength" value="@f.Strength" maxlength="50" dir="auto" /></div>
+                    <div class="field"><label class="label" for="m-form">Form</label><input class="input" id="m-form" name="Form" value="@f.Form" maxlength="50" dir="auto" required />@Html.ValidationMessage("Form", null, new { @class = "field-validation-error" })</div>
+                    <div class="field"><label class="label" for="m-route">Usual route (optional)</label><input class="input" id="m-route" name="Route" value="@f.Route" maxlength="50" dir="auto" /></div>
+                    <div class="field"><label class="label" for="m-allergy">Allergy class (optional, used for the allergy check)</label><input class="input" id="m-allergy" name="AllergyClass" value="@f.AllergyClass" maxlength="50" dir="auto" /></div>
+                    <div class="field"><label class="label" for="m-note">Note (optional)</label><input class="input" id="m-note" name="Note" value="@f.Note" maxlength="300" dir="auto" /></div>
+                    <label class="hc-check hc-span"><input type="checkbox" name="IsControlled" value="true" checked="@f.IsControlled" /><span>Controlled medicine (doses follow the controlled-medicine procedure in Workflows)</span></label>
+                    @Html.ValidationMessage("IsControlled", null, new { @class = "field-validation-error" })
+                </div>
+                <fieldset class="hc-fieldset">
+                    <legend>Safety checks (entered by the school doctor; empty means THRYD checks nothing)</legend>
+                    <div class="form-grid form-grid--2">
+                        <div class="field"><label class="label" for="m-brand">Brand name</label><input class="input" id="m-brand" name="BrandName" value="@f.BrandName" maxlength="100" dir="auto" /></div>
+                        <div class="field"><label class="label" for="m-ingredient">Active ingredient (duplicate and interaction checks)</label><input class="input" id="m-ingredient" name="ActiveIngredient" value="@f.ActiveIngredient" maxlength="100" dir="auto" /></div>
+                        <div class="field"><label class="label" for="m-category">Category</label><select class="select" id="m-category" name="Category"><option value="">Not recorded</option>@foreach (var c in Enum.GetValues<MedicineCategory>()) { <option value="@c" selected="@(f.Category == c)">@ClinicDayLabels.Category(c)</option> }</select></div>
+                        <div class="field"><label class="label" for="m-storage">Storage</label><select class="select" id="m-storage" name="Storage"><option value="">Not recorded</option>@foreach (var c in new[] { MedicationStorage.Cabinet, MedicationStorage.Fridge, MedicationStorage.Controlled }) { <option value="@c" selected="@(f.Storage == c)">@(c switch { MedicationStorage.Fridge => "Fridge", MedicationStorage.Controlled => "Locked controlled store", _ => "Cabinet" })</option> }</select></div>
+                        <div class="field"><label class="label" for="m-unit">Dose unit of the limits</label><input class="input" id="m-unit" name="DoseUnit" value="@f.DoseUnit" maxlength="20" placeholder="mg, ml, tablet" />@Html.ValidationMessage("DoseUnit", null, new { @class = "field-validation-error" })</div>
+                        <div class="field"><label class="label" for="m-single">Maximum single dose</label><input class="input" id="m-single" name="MaxSingleDose" value="@f.MaxSingleDose?.ToString(System.Globalization.CultureInfo.InvariantCulture)" inputmode="decimal" />@Html.ValidationMessage("MaxSingleDose", null, new { @class = "field-validation-error" })</div>
+                        <div class="field"><label class="label" for="m-daily">Maximum per day</label><input class="input" id="m-daily" name="MaxDailyDose" value="@f.MaxDailyDose?.ToString(System.Globalization.CultureInfo.InvariantCulture)" inputmode="decimal" />@Html.ValidationMessage("MaxDailyDose", null, new { @class = "field-validation-error" })</div>
+                        <div class="field"><label class="label" for="m-interval">Minimum interval (minutes)</label><input class="input" id="m-interval" name="MinIntervalMinutes" type="number" min="1" max="1440" value="@f.MinIntervalMinutes" /></div>
+                        <div class="field"><label class="label" for="m-min">Low-stock alert at</label><input class="input" id="m-min" name="MinimumStock" value="@f.MinimumStock?.ToString(System.Globalization.CultureInfo.InvariantCulture)" inputmode="decimal" />@Html.ValidationMessage("MinimumStock", null, new { @class = "field-validation-error" })</div>
+                    </div>
+                    <label class="hc-check"><input type="checkbox" name="IsAntibiotic" value="true" checked="@f.IsAntibiotic" /><span>Antibiotic (only a verified doctor's prescription; never a standing order)</span></label>
+                    <p class="hint">THRYD never suggests doses: these values come from the school doctor and are only used to stop doses above them.</p>
+                </fieldset>
+                <div class="hc-form__foot">
+                    @if (f.Id is not null) { <a class="btn btn--secondary" href="/clinic/settings/medicines">Cancel</a> }
+                    <button class="btn btn--primary" type="submit">@Ui.Icon("check")@(f.Id is null ? "Add" : "Save")</button>
+                </div>
+            </form>
+        </section>
+    }
+</div>

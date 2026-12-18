@@ -1,0 +1,51 @@
+@model CertificateForm
+@*
+    Issue an enrolment certificate (إفادة قيد). It is blocked until the official header (directorate, administration,
+    Arabic school name, signatory) is filled in under Settings: THRYD never invents these.
+*@
+@{
+    var modal = Context.Request.IsAjax();
+    if (modal) { Layout = null; }
+    else { ViewData["Title"] = "Enrolment certificate"; ViewData["Nav"] = "StudentAffairs"; }
+    var blocked = Model.MissingHeader.Count > 0;
+}
+<div class="@(modal ? "modal__content saf-form" : "card form-page saf-form")">
+    <form action="/student-affairs/documents/certificate" method="post" asp-antiforgery="true" data-ajax-form="@(modal ? "" : null)" data-loading style="display:contents">
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon("file-text", "icon--lg")</span>
+            <div><h2 class="modal__title">Enrolment certificate</h2><p class="modal__sub" dir="auto">@Model.StudentName</p></div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body">
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px"></div>
+            <input type="hidden" asp-for="StudentId" />
+            <input type="hidden" asp-for="StudentName" />
+            @if (blocked)
+            {
+                <div class="notice notice--warning">
+                    @Ui.Icon("alert-triangle")
+                    <div class="notice__body"><strong>The certificate header is not complete</strong>
+                        Missing: @string.Join(", ", Model.MissingHeader). The school fills these in under <a href="/student-affairs/settings#header">Student Affairs → Settings</a>.</div>
+                </div>
+            }
+            else
+            {
+                <div class="form-grid">
+                    <div class="field">
+                        <label class="label" asp-for="AddressedTo">Addressed to</label>
+                        <input class="input" asp-for="AddressedTo" dir="auto" maxlength="200" placeholder="e.g. To whom it may concern" data-autofocus />
+                    </div>
+                    <div class="field">
+                        <label class="label" asp-for="Purpose">Purpose</label>
+                        <input class="input" asp-for="Purpose" dir="auto" maxlength="200" />
+                    </div>
+                </div>
+                <p class="hint" style="margin-top:12px">The certificate gets a serial number and is recorded. Print it from the student's file.</p>
+            }
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Close</button> }
+            @if (!blocked) { <button class="btn btn--primary" type="submit">@Ui.Icon("check")Issue certificate</button> }
+        </div>
+    </form>
+</div>

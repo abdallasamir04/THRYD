@@ -1,0 +1,158 @@
+@model SchoolManagement.Web.Services.HealthClinic.InjuryPage
+@using SchoolManagement.Web.Entities
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → an injury report. Clinical details only while the clinic-records consent is valid. The incident link is a
+    reference to a submitted incident that lists the student; nothing is copied to or from Behaviour.
+*@
+@{
+    var r = Model.Report;
+    ViewData["Title"] = $"{r.Number} · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    string Val(string? s) => s ?? HealthLabels.NotRecorded;
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("injuries")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/injuries">Injuries</a></li><li>@r.Number</li></ol>
+            <h1 class="page-title">Injury report @r.Number <span class="hc-pill">@InjuryLabels.Status(r.Status)</span></h1>
+            <p class="page-sub">@ClinicVisitLabels.DateTime(r.OccurredAt) · @InjuryLabels.Location(r.LocationKind)</p>
+        </div>
+        @if (Model.CanEdit) { <div class="page-head__actions"><a class="btn btn--secondary" href="/clinic/injuries/@r.Id/edit">@Ui.Icon("pencil")Edit draft</a></div> }
+        else if (r.Status != InjuryReportStatus.Draft) { <div class="page-head__actions"><a class="btn btn--secondary" href="/clinic/injuries/@r.Id/pdf">@Ui.Icon("printer")Print for signing (PDF)</a></div> }
+    </div>
+    <partial name="~/Views/HealthClinic/_StudentBand.cshtml" model="Model.Student" />
+    <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
+    @if (!Model.ClinicalShown)
+    {
+        <p class="hc-banner hc-banner--warn" role="status">@Ui.Icon("lock")<span>Clinical details withheld: @HealthConsentGate.Describe(Model.Consent.State, ConsentScopes.ClinicRecords)</span></p>
+    }
+
+    <div class="hc-grid hc-grid--visit">
+        <div class="hc-stack">
+            <section class="card" aria-labelledby="inj-title">
+                <div class="card__head"><h2 class="card__title" id="inj-title">@Ui.Icon("clipboard-check")What happened</h2></div>
+                <div class="card__body">
+                    <dl class="hc-facts">
+                        <div><dt>Where</dt><dd>@InjuryLabels.Location(r.LocationKind)@(Model.AreaName is { } a ? $" · {a}" : "")@(r.LocationText is { } lt ? $" · {lt}" : "")</dd></div>
+                        <div><dt>Activity</dt><dd dir="auto">@Val(r.Activity)</dd></div>
+                        <div><dt>Supervising staff</dt><dd dir="auto">@Val(Model.SupervisingStaff)</dd></div>
+                        <div><dt>Witnesses</dt><dd dir="auto">@(Model.Witnesses.Count == 0 ? HealthLabels.NotRecorded : string.Join(", ", Model.Witnesses))</dd></div>
+                        @if (Model.VisitNumber is { } vn) { <div><dt>Clinic visit</dt><dd><a href="/clinic/visits/@r.ClinicVisitId">@vn</a></dd></div> }
+                    </dl>
+                </div>
+            </section>
+            @if (Model.ClinicalShown)
+            {
+                <section class="card" aria-labelledby="injc-title">
+                    <div class="card__head"><h2 class="card__title" id="injc-title">@Ui.Icon("activity")Clinical details</h2></div>
+                    <div class="card__body">
+                        <dl class="hc-facts">
+                            <div><dt>Injury type</dt><dd>@InjuryLabels.Type(r.InjuryType)</dd></div>
+                            <div><dt>Severity</dt><dd>@InjuryLabels.Severity(r.Severity)</dd></div>
+                            <div><dt>Body parts</dt><dd dir="auto">@Val(Model.BodyParts)</dd></div>
+                            <div><dt>How it happened</dt><dd class="hc-pre" dir="auto">@Val(Model.HowItHappened)</dd></div>
+                            <div><dt>First aid</dt><dd class="hc-pre" dir="auto">@Val(Model.FirstAid)</dd></div>
+                            <div><dt>Head injury</dt><dd>@(r.HeadInjury ? "Yes" : "No")</dd></div>
+                            <div><dt>Referred to hospital</dt><dd>@(r.HospitalReferral ? "Yes" : "No")</dd></div>
+                            <div><dt>Review</dt><dd class="hc-pre" dir="auto">@Val(Model.ReviewNote)</dd></div>
+                        </dl>
+                    </div>
+                </section>
+            }
+        </div>
+        <div class="hc-stack">
+            @if (Model.CanEdit)
+            {
+                <section class="card">
+                    <div class="card__body">
+                        <form method="post" action="/clinic/injuries/@r.Id/submit" data-confirm="Submit this report? It cannot be changed after it is submitted." data-confirm-title="Submit report" data-confirm-button="Submit" data-confirm-tone="primary">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="version" value="@Model.Version" />
+                            <button class="btn btn--primary" type="submit">@Ui.Icon("send")Submit report</button>
+                        </form>
+                    </div>
+                </section>
+            }
+            @if (Model.CanReview && r.Status is InjuryReportStatus.Submitted or InjuryReportStatus.Reviewed)
+            {
+                <section class="card" aria-labelledby="injr-title">
+                    <div class="card__head"><h2 class="card__title" id="injr-title">@Ui.Icon("check-circle")Review</h2></div>
+                    <div class="card__body">
+                        <form method="post" action="/clinic/injuries/@r.Id/review" class="hc-form">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="version" value="@Model.Version" />
+                            @if (Model.ClinicalShown)
+                            {
+                                <div class="field"><label class="label" for="ir-note">Review note</label><textarea class="input" id="ir-note" name="note" rows="3" maxlength="@InjuryReport.TextMaxLength" dir="auto"></textarea></div>
+                            }
+                            <label class="hc-check"><input type="checkbox" name="close" value="true" /><span>Close the report</span></label>
+                            <div class="hc-form__foot"><button class="btn btn--primary btn--sm" type="submit">Save review</button></div>
+                        </form>
+                    </div>
+                </section>
+            }
+            <section class="card" aria-labelledby="inji-title">
+                <div class="card__head"><h2 class="card__title" id="inji-title">@Ui.Icon("flag")Incident</h2></div>
+                <div class="card__body">
+                    @if (Model.IncidentReference is { } inc)
+                    {
+                        <p>Linked to incident <strong>@inc</strong>@(r.IncidentLinkedAt is { } la ? $" on {ClinicVisitLabels.DateTime(la)} by {r.IncidentLinkedBy}" : "").</p>
+                        @if (Model.CanUnlink)
+                        {
+                            <details class="hc-details">
+                                <summary class="btn btn--ghost btn--sm">Remove a wrong link</summary>
+                                <form method="post" action="/clinic/injuries/@r.Id/incident/unlink" class="hc-form">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="version" value="@Model.Version" />
+                                    <div class="field"><label class="label" for="ii-unlink">Why the link is wrong</label><input class="input" id="ii-unlink" name="reason" maxlength="300" dir="auto" required /></div>
+                                    <div class="hc-form__foot"><button class="btn btn--secondary btn--sm" type="submit">Remove link</button></div>
+                                </form>
+                            </details>
+                        }
+                    }
+                    else if (Model.CanLink)
+                    {
+                        <form method="post" action="/clinic/injuries/@r.Id/incident" class="hc-form">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="version" value="@Model.Version" />
+                            <p class="hint">Link the incident this injury came from. THRYD does not create incidents from injuries, and nothing is copied either way.</p>
+                            <div class="hc-incident-pick">
+                                @if (Model.IncidentChoices.Count > 0)
+                                {
+                                    <div class="field">
+                                        <label class="label" for="ii-pick">Submitted incidents that list this student</label>
+                                        <select class="select" id="ii-pick" name="reference">
+                                            <option value="">Choose…</option>
+                                            @foreach (var i in Model.IncidentChoices) { <option value="@i.Reference">@i.Reference · @i.Date.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</option> }
+                                        </select>
+                                    </div>
+                                    <button class="btn btn--secondary btn--sm" type="submit">Link</button>
+                                }
+                                else
+                                {
+                                    <p class="hc-muted">No submitted incident lists this student yet. Once the discipline team submits it, it appears here; you can also type its reference.</p>
+                                }
+                            </div>
+                        </form>
+                        <form method="post" action="/clinic/injuries/@r.Id/incident" class="hc-form">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="version" value="@Model.Version" />
+                            <div class="hc-incident-pick">
+                                <div class="field"><label class="label" for="ii-ref">Or type the reference</label><input class="input" id="ii-ref" name="reference" maxlength="30" placeholder="INC-2026-0001" /></div>
+                                <button class="btn btn--secondary btn--sm" type="submit">Link</button>
+                            </div>
+                        </form>
+                    }
+                    else
+                    {
+                        <p class="hc-muted">No incident is linked. This report is closed, so its link cannot change.</p>
+                    }
+                </div>
+            </section>
+        </div>
+    </div>
+</div>

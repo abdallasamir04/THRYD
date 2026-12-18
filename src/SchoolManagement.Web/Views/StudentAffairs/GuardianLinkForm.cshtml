@@ -1,0 +1,177 @@
+@model GuardianLinkForm
+@*
+    Link a guardian to a student (an existing guardian, or a new one with a real name and phone), or change the rights of
+    an existing link. A pickup restriction (e.g. a court order) needs its reason and turns pickup off.
+*@
+@{
+    var modal = Context.Request.IsAjax();
+    var editing = Model.LinkId is not null;
+    var heading = editing ? "Guardian rights" : "Add a guardian";
+    if (modal) { Layout = null; }
+    else { ViewData["Title"] = heading; ViewData["Nav"] = "StudentAffairs"; }
+}
+@if (!modal)
+{
+    @section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+}
+<div class="@(modal ? "modal__content saf-form" : "card form-page saf-form")" data-modal-wide>
+    <form action="/student-affairs/guardians/link" method="post" asp-antiforgery="true" data-ajax-form="@(modal ? "" : null)" data-loading autocomplete="off" style="display:contents">
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon(editing ? "shield-check" : "user-plus", "icon--lg")</span>
+            <div><h2 class="modal__title">@heading</h2><p class="modal__sub" dir="auto">@(editing ? $"{Model.GuardianName} for {Model.StudentName}" : Model.StudentName)</p></div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body">
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px"></div>
+            <input type="hidden" asp-for="StudentId" />
+            <input type="hidden" asp-for="StudentName" />
+            <input type="hidden" asp-for="LinkId" />
+            <input type="hidden" asp-for="GuardianName" />
+            <input type="hidden" asp-for="Version" />
+            <div class="form-grid">
+                @if (!editing)
+                {
+                    <fieldset class="saf-fieldset">
+                        <legend>Who</legend>
+                        @if (Model.Suggestions.Count > 0)
+                        {
+                            <p class="hint">Already a guardian of a sibling (same parent contact number) or with the same phone. Choose them if it is the same person.</p>
+                            <div class="saf-choices">
+                                @foreach (var sg in Model.Suggestions)
+                                {
+                                    <label class="saf-choice"><input type="radio" name="GuardianId" value="@sg.Id" checked="@(Model.GuardianId == sg.Id)" />
+                                        <span class="saf-choice__body"><span class="saf-choice__title" dir="auto">@sg.FullName</span><span class="saf-choice__text">@sg.Phone · @Ui.Plural(sg.Students, "student", "students")</span></span></label>
+                                }
+                                <label class="saf-choice"><input type="radio" name="GuardianId" value="" checked="@(Model.GuardianId is null)" />
+                                    <span class="saf-choice__body"><span class="saf-choice__title">Someone else</span><span class="saf-choice__text">Enter the guardian below</span></span></label>
+                            </div>
+                        }
+                        <div class="form-grid form-grid--2">
+                            <div class="field">
+                                <label class="label" asp-for="NewFullName">Full name</label>
+                                <input class="input" asp-for="NewFullName" dir="auto" maxlength="150" data-autofocus />
+                                <span asp-validation-for="NewFullName" class="field-validation-error"></span>
+                            </div>
+                            <div class="field">
+                                <label class="label" asp-for="NewPhone">Phone</label>
+                                <input class="input" asp-for="NewPhone" type="tel" maxlength="30" />
+                                <span asp-validation-for="NewPhone" class="field-validation-error"></span>
+                            </div>
+                            <div class="field">
+                                <label class="label" asp-for="NewEmail">E-mail</label>
+                                <input class="input" asp-for="NewEmail" type="email" maxlength="150" />
+                                <span asp-validation-for="NewEmail" class="field-validation-error"></span>
+                            </div>
+                        </div>
+                        <span asp-validation-for="GuardianId" class="field-validation-error"></span>
+                    </fieldset>
+                }
+                else
+                {
+                    <input type="hidden" asp-for="GuardianId" />
+                }
+
+                <fieldset class="saf-fieldset">
+                    <legend>Relationship and rights</legend>
+                    <div class="form-grid form-grid--2">
+                        <div class="field">
+                            <label class="label" asp-for="Relationship">Relationship</label>
+                            <select class="select" asp-for="Relationship">
+                                @foreach (var r in Enum.GetValues<GuardianRelationship>()) { <option value="@r">@SaLabels.Relationship(r)</option> }
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="RelationshipOther">If other, which</label>
+                            <input class="input" asp-for="RelationshipOther" maxlength="50" />
+                            <span asp-validation-for="RelationshipOther" class="field-validation-error"></span>
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="EmergencyOrder">Emergency call order</label>
+                            <input class="input" asp-for="EmergencyOrder" type="number" min="1" max="9" />
+                            <span asp-validation-for="EmergencyOrder" class="field-validation-error"></span>
+                        </div>
+                    </div>
+                    <div class="saf-switches">
+                        <label class="switch"><input type="checkbox" asp-for="IsPrimary" /><span class="switch__track" aria-hidden="true"></span><span>Primary guardian (first contact)</span></label>
+                        <label class="switch"><input type="checkbox" asp-for="CanPickUp" /><span class="switch__track" aria-hidden="true"></span><span>May pick the student up</span></label>
+                        <label class="switch"><input type="checkbox" asp-for="IsEmergencyContact" /><span class="switch__track" aria-hidden="true"></span><span>Emergency contact</span></label>
+                        <label class="switch"><input type="checkbox" asp-for="LivesWithStudent" /><span class="switch__track" aria-hidden="true"></span><span>Lives with the student</span></label>
+                    </div>
+                    <span asp-validation-for="CanPickUp" class="field-validation-error"></span>
+                </fieldset>
+
+                <fieldset class="saf-fieldset">
+                    <legend>Legal standing</legend>
+                    <p class="hint">Each is recorded separately and never follows from the relationship. Keep the documents behind them under Legal evidence on the guardian's page.</p>
+                    <div class="form-grid form-grid--2">
+                        <div class="field">
+                            <span class="label" id="lg-label">Legal guardian (الولاية)</span>
+                            <div class="saf-radios" role="radiogroup" aria-labelledby="lg-label">
+                                <label class="saf-radio"><input type="radio" name="IsLegalGuardian" value="yes" checked="@(Model.IsLegalGuardian == "yes")" /><span>Yes</span></label>
+                                <label class="saf-radio"><input type="radio" name="IsLegalGuardian" value="no" checked="@(Model.IsLegalGuardian == "no")" /><span>No</span></label>
+                                <label class="saf-radio"><input type="radio" name="IsLegalGuardian" value="" checked="@(string.IsNullOrEmpty(Model.IsLegalGuardian))" /><span>Not recorded</span></label>
+                            </div>
+                            <span asp-validation-for="IsLegalGuardian" class="field-validation-error"></span>
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="EducationalGuardianshipReviewOn">Review educational guardianship on</label>
+                            <input class="input" asp-for="EducationalGuardianshipReviewOn" type="date" />
+                            <span class="hint">Optional. Only kept when educational guardianship is on.</span>
+                        </div>
+                    </div>
+                    <div class="saf-switches">
+                        <label class="switch"><input type="checkbox" asp-for="HasEducationalGuardianship" /><span class="switch__track" aria-hidden="true"></span><span>Holds educational guardianship (الولاية التعليمية)</span></label>
+                        <label class="switch"><input type="checkbox" asp-for="HasLegalCustody" /><span class="switch__track" aria-hidden="true"></span><span>Has legal custody (الحضانة)</span></label>
+                    </div>
+                    <div class="saf-form-grid">
+                        <div class="field">
+                            <label class="label" asp-for="EducationalBasis">Educational guardianship rests on</label>
+                            <select class="select" asp-for="EducationalBasis">
+                                <option value="" selected="@(string.IsNullOrEmpty(Model.EducationalBasis))">Not recorded</option>
+                                <option value="evidence" selected="@(Model.EducationalBasis == "evidence")">Legal evidence on file</option>
+                                @if (Model.CanConfirmByDecision || Model.EducationalBasis == "decision") { <option value="decision" selected="@(Model.EducationalBasis == "decision")">School decision (with a note)</option> }
+                            </select>
+                            <span asp-validation-for="EducationalBasis" class="field-validation-error"></span>
+                            <p class="hint">Needed when educational guardianship is turned on. Custody, primary contact, living with the student or pickup do not grant it.</p>
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="EducationalEvidenceId">Evidence</label>
+                            <select class="select" asp-for="EducationalEvidenceId">
+                                <option value="">None chosen</option>
+                                @foreach (var (id, label) in Model.EvidenceOptions) { <option value="@id" selected="@(Model.EducationalEvidenceId == id)">@label</option> }
+                            </select>
+                            <span asp-validation-for="EducationalEvidenceId" class="field-validation-error"></span>
+                            @if (Model.GuardianId is not null && Model.EvidenceOptions.Count == 0) { <p class="hint">No educational guardianship or court-order evidence about this student is recorded for this guardian.</p> }
+                        </div>
+                        <div class="field" style="grid-column:1/-1">
+                            <label class="label" asp-for="EducationalNote">School decision note</label>
+                            <input class="input" asp-for="EducationalNote" maxlength="500" dir="auto" />
+                            <span asp-validation-for="EducationalNote" class="field-validation-error"></span>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <fieldset class="saf-fieldset">
+                    <legend>Pickup restriction</legend>
+                    <label class="switch"><input type="checkbox" asp-for="PickupRestricted" /><span class="switch__track" aria-hidden="true"></span><span>This person must not pick the student up</span></label>
+                    <div class="field">
+                        <label class="label" asp-for="PickupRestrictionNote">Reason shown at the gate</label>
+                        <textarea class="input" asp-for="PickupRestrictionNote" rows="2" maxlength="300" dir="auto" placeholder="For example: court order of … (copy in the student file)"></textarea>
+                        <span asp-validation-for="PickupRestrictionNote" class="field-validation-error"></span>
+                    </div>
+                    <div class="field field--short">
+                        <label class="label" asp-for="PickupRestrictionValidUntil">Restriction ends on</label>
+                        <input class="input" asp-for="PickupRestrictionValidUntil" type="date" />
+                        <span class="hint">Optional. Empty = until someone lifts it. After this date the restriction is listed for review; it is not lifted automatically.</span>
+                        <span asp-validation-for="PickupRestrictionValidUntil" class="field-validation-error"></span>
+                    </div>
+                </fieldset>
+            </div>
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Cancel</button> }
+            else { <a class="btn btn--secondary" href="/student-affairs/records/@Model.StudentId">Cancel</a> }
+            <button class="btn btn--primary" type="submit">@Ui.Icon("check")@(editing ? "Save rights" : "Link guardian")</button>
+        </div>
+    </form>
+</div>

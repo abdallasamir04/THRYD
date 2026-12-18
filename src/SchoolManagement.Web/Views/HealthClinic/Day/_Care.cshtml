@@ -1,0 +1,49 @@
+@model (SchoolManagement.Web.Services.HealthClinic.CareHeader Visit, string Active)
+@using SchoolManagement.Web.Services.HealthClinic
+@inject IClinicAccess Clinic
+@*
+    Phase 2 visit header: who the student is, the queue step and urgency, and the visit's care pages. Links follow the
+    permissions; each page checks its own permission again on the server.
+*@
+@{
+    var v = Model.Visit;
+    var id = v.VisitId;
+    var pages = new List<(string Key, string Href, string Label, string Icon, bool Show)>
+    {
+        ("visit", $"/clinic/visits/{id}", "Visit", "clipboard-check", await Clinic.HasAsync(ClinicPermission.VisitsView)),
+        ("assessment", $"/clinic/visits/{id}/assessment", "Nurse assessment", "activity", await Clinic.HasAnyAsync(default, ClinicPermission.AssessmentRecord, ClinicPermission.VisitsView)),
+        ("consultation", $"/clinic/visits/{id}/consultation", "Doctor", "file-text", await Clinic.HasAnyAsync(default, ClinicPermission.ConsultationRecord, ClinicPermission.VisitsView)),
+        ("medication", $"/clinic/visits/{id}/medication", "Medication", "list-checks", await Clinic.HasAnyAsync(default, ClinicPermission.MedicationsAdminister, ClinicPermission.MedicationsPrescribe, ClinicPermission.VisitsView)),
+        ("photos", $"/clinic/visits/{id}/photos", "Photos", "image", await Clinic.HasAnyAsync(default, ClinicPermission.PhotosCapture, ClinicPermission.PhotosView, ClinicPermission.PhotosManage)),
+        ("discharge", $"/clinic/visits/{id}/discharge", "Discharge", "log-out", await Clinic.HasAnyAsync(default, ClinicPermission.DischargeReturn, ClinicPermission.DischargeCollection, ClinicPermission.ReferralManage, ClinicPermission.VisitsView)),
+        ("emergency", $"/clinic/visits/{id}/emergency", "Emergency", "alert-triangle", await Clinic.HasAnyAsync(default, ClinicPermission.EmergencyManage, ClinicPermission.BoardView)),
+        ("notify", $"/clinic/notifications?visitId={id}", "Guardian messages", "bell", await Clinic.HasAnyAsync(default, ClinicPermission.NotificationsView, ClinicPermission.NotificationsSend)),
+    };
+}
+<section class="hc-care" aria-label="Visit">
+    <div class="hc-care__who">
+        <span class="hc-student__avatar avatar--@Ui.Tone(v.StudentName)" aria-hidden="true">@Ui.Initials(v.StudentName)</span>
+        <div class="hc-student__text">
+            <h2 class="hc-student__name" dir="auto">@v.StudentName</h2>
+            <p class="hc-muted">@(v.ClassName ?? HealthLabels.NotRecorded) · visit @v.Number · arrived @ClinicDayKit.Time(v.ArrivedAt) (@ClinicDayKit.Minutes(v.ArrivedAt) ago)</p>
+        </div>
+    </div>
+    <div class="hc-care__state">
+        <span class="hc-urg @ClinicDayLabels.UrgencyCss(v.Urgency)">@ClinicDayLabels.Urgency(v.Urgency)</span>
+        <span class="hc-pill">@ClinicDayLabels.Stage(v.Stage)</span>
+        @if (!v.IsOpen) { <span class="hc-pill">@ClinicVisitLabels.Status(v.Status)</span> }
+        @if (v.EmergencyBasis) { <span class="hc-pill hc-pill--warn">Emergency basis</span> }
+        @if (v.Nurse is { } n) { <span class="hc-muted">Nurse: @n</span> }
+        @if (v.Doctor is { } d) { <span class="hc-muted">Doctor: @d</span> }
+    </div>
+</section>
+@if (!v.ClinicalAllowed)
+{
+    <p class="hc-banner hc-banner--warn" role="status">@Ui.Icon("lock")<span>No valid clinic-records consent: clinical details are not shown or recorded for this visit. In a declared emergency, record the emergency basis on the Emergency page. Emergency care itself is never blocked.</span></p>
+}
+<nav class="hc-subtabs" aria-label="Visit pages">
+    @foreach (var p in pages.Where(p => p.Show))
+    {
+        <a class="hc-subtab@(p.Key == "emergency" && v.Urgency == ClinicUrgency.Emergency ? " hc-subtab--alert" : "")" href="@p.Href" aria-current="@(p.Key == Model.Active ? "page" : null)">@Ui.Icon(p.Icon)<span>@p.Label</span></a>
+    }
+</nav>

@@ -139,7 +139,7 @@ public class EnhancementsTests(DbFixture fx)
             var addYear = actions.IndexOf("href=\"/school-calendar/years/new\" data-modal>", StringComparison.Ordinal);
             var addEvent = actions.IndexOf($"href=\"/school-calendar/events/new?year={yearId}\" data-modal>", StringComparison.Ordinal);
             Assert.True(addYear >= 0 && addEvent > addYear, "Add year is in the toolbar, just before Add event");
-            Assert.Equal(1, Regex.Matches(page, "href=\"/school-calendar/years/new\"").Count);   // the bottom button is gone
+            Assert.Single(Regex.Matches(page, "href=\"/school-calendar/years/new\""));   // the bottom button is gone
             Assert.DoesNotContain("sc-addyear", page);
             var main = page[page.IndexOf("<main", StringComparison.Ordinal)..page.IndexOf("</main>", StringComparison.Ordinal)];
             var calendar = Math.Max(main.LastIndexOf("class=\"sc-months\"", StringComparison.Ordinal), main.LastIndexOf("sc-nomonths", StringComparison.Ordinal));
@@ -234,7 +234,7 @@ public class EnhancementsTests(DbFixture fx)
             }
             var otherSlots = await OtherSlots();
             var client = Client(follow: false);
-            Assert.Contains("href=\"/timetables/create\" data-modal>", await client.GetStringAsync("/timetables"));
+            Assert.Contains("href=\"/timetables/create\" data-modal>", await client.GetStringAsync("/timetables?category=class"));
             var form = await client.GetStringAsync("/timetables/create");
             Assert.Matches($"<option value=\"{cls}\"[^>]*data-note=\"No timetable yet\"", form);
 

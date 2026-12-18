@@ -1,0 +1,92 @@
+@model IReadOnlyList<SchoolManagement.Web.Services.AttendanceExcuseRow>
+@using SchoolManagement.Web.Entities
+@using SchoolManagement.Web.Services
+@*
+    Students → Student Attendance → Excuses (blueprint D3). Attendance's own records, requested by the clinic when it accepts a
+    sick-leave certificate. Only the supporting reference number is shown: Attendance never opens medical evidence. Approval
+    changes no arrival or lesson record; it only keeps the excused days out of consecutive-absence alerts. Until the school
+    decides who approves (open item O6), only a verified Super Admin uses this page.
+*@
+@{
+    ViewData["Title"] = "Attendance excuses";
+    ViewData["Nav"] = "Attendance";
+    var status = ViewData["Status"] as AttendanceExcuseStatus?;
+}
+
+<div class="page-head">
+    <div class="page-head__text">
+        <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/attendance">Student Attendance</a></li><li><span aria-current="page">Excuses</span></li></ol>
+        <h1 class="page-title">Attendance excuses</h1>
+        <p class="page-sub">Excuses requested from an accepted medical certificate. Approving one does not change attendance records; the excused days stop counting towards consecutive-absence alerts.</p>
+    </div>
+</div>
+
+<nav class="segmented excuse-filter" aria-label="Status">
+    <a href="/attendance/excuses" aria-current="@(status is null ? "true" : null)">All</a>
+    @foreach (var s in Enum.GetValues<AttendanceExcuseStatus>())
+    {
+        <a href="/attendance/excuses?status=@s" aria-current="@(status == s ? "true" : null)">@(s == AttendanceExcuseStatus.Pending ? "Waiting" : AttendanceExcuseLabels.Status(s))</a>
+    }
+</nav>
+
+<section class="card">
+    @if (Model.Count == 0)
+    {
+        <div class="empty"><span class="empty__icon">@Ui.Icon("inbox")</span><p class="empty__title">No excuses</p></div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table table--stack">
+                <thead><tr><th scope="col">Student</th><th scope="col">Days</th><th scope="col">Reason</th><th scope="col">Supporting reference</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+                <tbody>
+                    @foreach (var e in Model)
+                    {
+                        <tr>
+                            <td data-label="Student"><span dir="auto">@e.StudentName</span><div class="person__meta">@(e.ClassName ?? "Not recorded")</div></td>
+                            <td data-label="Days" class="nowrap">@e.FromDate.ToString("d MMM yyyy") – @e.ToDate.ToString("d MMM yyyy")</td>
+                            <td data-label="Reason">@AttendanceExcuseLabels.Reason(e.Reason)</td>
+                            <td data-label="Supporting reference">@e.ReferenceNumber</td>
+                            <td data-label="Status">@AttendanceExcuseLabels.Status(e.Status)@if (e.DecidedBy is { } by) { <div class="person__meta"><span dir="auto">@by</span>@(e.Note is { } n ? $" · {n}" : "")</div> }</td>
+                            <td data-label="Actions">
+                                @if (e.Status == AttendanceExcuseStatus.Pending)
+                                {
+                                    <form method="post" action="/attendance/excuses/@e.Id/decide" class="inline-form">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="version" value="@e.Version" />
+                                        <input type="hidden" name="approve" value="true" />
+                                        <button class="btn btn--primary btn--sm" type="submit">Approve</button>
+                                    </form>
+                                    <details>
+                                        <summary class="btn btn--ghost btn--sm">Reject</summary>
+                                        <form method="post" action="/attendance/excuses/@e.Id/decide">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="version" value="@e.Version" />
+                                            <input type="hidden" name="approve" value="false" />
+                                            <label class="label" for="rj-@e.Id">Reason</label>
+                                            <input class="input" id="rj-@e.Id" name="note" maxlength="@AttendanceExcuse.NoteMaxLength" dir="auto" required />
+                                            <button class="btn btn--secondary btn--sm" type="submit">Reject</button>
+                                        </form>
+                                    </details>
+                                }
+                                else if (e.Status == AttendanceExcuseStatus.Approved)
+                                {
+                                    <details>
+                                        <summary class="btn btn--ghost btn--sm">Revoke</summary>
+                                        <form method="post" action="/attendance/excuses/@e.Id/revoke">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="version" value="@e.Version" />
+                                            <label class="label" for="rv-@e.Id">Reason</label>
+                                            <input class="input" id="rv-@e.Id" name="reason" maxlength="@AttendanceExcuse.NoteMaxLength" dir="auto" required />
+                                            <button class="btn btn--danger btn--sm" type="submit">Revoke</button>
+                                        </form>
+                                    </details>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

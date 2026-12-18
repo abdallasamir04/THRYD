@@ -1,0 +1,332 @@
+@model StudentAffairsSettingsPage
+@*
+    Student Affairs → Settings: the school's own configuration. A setup checklist at the top (the same three checks the
+    Overview counts: an open admission period, a complete certificate header, at least one required document type), then
+    one section per area with its heading above its panel: admission periods, document types, certificate header,
+    clearance departments, data quality. Wide pages show a section index beside the sections.
+*@
+@{
+    ViewData["Title"] = "Student Affairs settings";
+    ViewData["Nav"] = "StudentAffairs";
+    var h = Model.Header;
+    var missing = h.Missing();
+    var today = SchoolTime.Current.Today;
+    var openPeriod = Model.Periods.Any(x => x.Period.IsActive && x.Period.ClosesOn >= today);
+    var headerDone = missing.Count == 0;
+    var anyRequired = Model.DocumentTypes.Any(t => t.IsRequired && t.IsActive);
+    var todo = (openPeriod ? 0 : 1) + (headerDone ? 0 : 1) + (anyRequired ? 0 : 1);
+}
+@section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+
+<div class="saf-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/student-affairs">Student Affairs</a></li><li>Settings</li></ol>
+            <h1 class="page-title">Settings</h1>
+            <p class="page-sub">The school's own lists and rules for Student Affairs.</p>
+        </div>
+    </div>
+    <partial name="~/Views/StudentAffairs/_Nav.cshtml" model="@("settings")" />
+
+    <div class="saf-settings">
+        <nav class="saf-settings__nav" aria-label="Settings sections">
+            <ul class="saf-settings__index">
+                <li><a href="#setup"><span>Setup</span>@if (todo > 0) { <span class="saf-dot" title="Needs attention"></span> }</a></li>
+                <li><a href="#periods"><span>Admission periods</span>@if (!openPeriod) { <span class="saf-dot" title="Needs attention"></span> }</a></li>
+                <li><a href="#age-rules">Admission age rules</a></li>
+                <li><a href="#documents"><span>Document types</span>@if (!anyRequired) { <span class="saf-dot" title="Needs attention"></span> }</a></li>
+                <li><a href="#header"><span>Certificate header</span>@if (!headerDone) { <span class="saf-dot" title="Needs attention"></span> }</a></li>
+                <li><a href="#clearance">Clearance departments</a></li>
+                <li><a href="#register">Enrolment register</a></li>
+                <li><a href="#finance">Fees and eligibility</a></li>
+                <li><a href="#data-quality">Data quality</a></li>
+            </ul>
+        </nav>
+
+        <div class="saf-settings__main">
+            <section class="saf-section" id="setup" aria-labelledby="setup-title">
+                <div class="saf-section__head">
+                    <div>
+                        <h2 class="saf-section__title" id="setup-title">Setup @if (todo == 0) { <span class="saf-state saf-state--ok">Complete</span> } else { <span class="saf-state saf-state--warn">@(todo == 1 ? "1 item needs attention" : $"{todo} items need attention")</span> }</h2>
+                        <p class="saf-section__text">What Student Affairs needs before admissions and certificates can run normally.</p>
+                    </div>
+                </div>
+                <div class="saf-panel">
+                    <ul class="saf-setup">
+                        <li class="@(openPeriod ? "is-ok" : "is-todo")">
+                            <span class="saf-setup__icon">@Ui.Icon(openPeriod ? "check" : "alert-circle")</span>
+                            <span class="saf-setup__text"><strong>Admission period</strong>@(openPeriod ? "An admission period is open." : "No open admission period is configured.")@if (!openPeriod) { <a href="#periods">Add a period</a> }</span>
+                        </li>
+                        <li class="@(headerDone ? "is-ok" : "is-todo")">
+                            <span class="saf-setup__icon">@Ui.Icon(headerDone ? "check" : "alert-circle")</span>
+                            <span class="saf-setup__text"><strong>Certificate header</strong>@(headerDone ? "Complete: certificates can be issued." : $"{(missing.Count == 1 ? "1 required field is" : $"{missing.Count} required fields are")} empty, so certificates cannot be issued yet.")@if (!headerDone) { <a href="#header">Fill in the header</a> }</span>
+                        </li>
+                        <li class="@(anyRequired ? "is-ok" : "is-todo")">
+                            <span class="saf-setup__icon">@Ui.Icon(anyRequired ? "check" : "alert-circle")</span>
+                            <span class="saf-setup__text"><strong>Required documents</strong>@(anyRequired ? "At least one document type is required." : "No document type is marked as required.")@if (!anyRequired) { <a href="#documents">Review document types</a> }</span>
+                        </li>
+                    </ul>
+                </div>
+            </section>
+
+            <section class="saf-section" id="periods" aria-labelledby="periods-title">
+                <div class="saf-section__head">
+                    <div>
+                        <h2 class="saf-section__title" id="periods-title">Admission periods</h2>
+                        <p class="saf-section__text">When applications are taken for each academic year.</p>
+                    </div>
+                    <a class="btn btn--secondary btn--sm" href="/student-affairs/settings/periods/new" data-modal>@Ui.Icon("plus", "icon--sm")Add period</a>
+                </div>
+                <div class="saf-panel">
+                    @if (Model.Periods.Count == 0)
+                    {
+                        <div class="card__body"><p class="saf-empty">@Ui.Icon("calendar")<span>No admission period yet. Add one to take applications for an academic year.</span></p></div>
+                    }
+                    else
+                    {
+                        <div class="table-wrap"><table class="table saf-cfg">
+                            <colgroup><col /><col class="saf-w-md" /><col class="saf-w-md" /><col class="saf-w-md" /><col class="saf-w-sm" /><col class="saf-w-xs" /></colgroup>
+                            <thead><tr><th>Period</th><th>Academic year</th><th>Opens</th><th>Closes</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+                            <tbody>
+                                @foreach (var (p, year) in Model.Periods)
+                                {
+                                    <tr>
+                                        <td><span class="saf-cfg__name">@p.Name</span></td>
+                                        <td data-label="Academic year">@year</td>
+                                        <td data-label="Opens" class="num">@SaUi.Day(p.OpensOn)</td>
+                                        <td data-label="Closes" class="num">@SaUi.Day(p.ClosesOn)</td>
+                                        <td data-label="Status">@if (p.IsActive) { <span class="badge badge--success">Active</span> } else { <span class="badge badge--neutral">Inactive</span> }</td>
+                                        <td class="saf-actions"><a class="btn btn--ghost btn--sm" href="/student-affairs/settings/periods/@p.Id" data-modal>@Ui.Icon("pencil", "icon--sm")Edit</a></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table></div>
+                    }
+                </div>
+            </section>
+
+            <section class="saf-section" id="age-rules" aria-labelledby="age-title">
+                <div class="saf-section__head">
+                    <div>
+                        <h2 class="saf-section__title" id="age-title">Admission age rules</h2>
+                        <p class="saf-section__text">The age range of each grade, counted on 1 October of the admission year unless Data quality sets another date. Enter the ranges from the ministerial decision the school applies; THRYD ships none. A grade without a rule is not checked.</p>
+                    </div>
+                    <a class="btn btn--secondary btn--sm" href="/student-affairs/settings/age-rules/new" data-modal>@Ui.Icon("plus", "icon--sm")Add rule</a>
+                </div>
+                <div class="saf-panel">
+                    @if (Model.AgeRules.Count == 0)
+                    {
+                        <div class="empty"><span class="empty__icon">@Ui.Icon("calendar")</span><p class="empty__title">No age rule yet</p><p class="empty__text">Applications show their age on the reference date, but no grade's range is checked until a rule is added.</p></div>
+                    }
+                    else
+                    {
+                        <div class="table-wrap"><table class="table saf-cfg">
+                            <colgroup><col class="saf-w-md" /><col class="saf-w-lg" /><col /><col class="saf-w-sm" /><col class="saf-w-xs" /></colgroup>
+                            <thead><tr><th>Grade</th><th>Age range</th><th>Source</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+                            <tbody>
+                                @foreach (var r in Model.AgeRules)
+                                {
+                                    <tr>
+                                        <td><span class="saf-cfg__name">@GradeStage.Label(r.Grade)</span></td>
+                                        <td data-label="Age range">@AdmissionAge.Range(new AgeRange(r.MinAgeMonths, r.MaxAgeMonths, r.Source))</td>
+                                        <td data-label="Source" dir="auto">@SaUi.Value(r.Source)@if (r.Notes is not null) { <span class="saf-cfg__desc" dir="auto">@r.Notes</span> }</td>
+                                        <td data-label="Status">@if (r.IsActive) { <span class="badge badge--success">Active</span> } else { <span class="badge badge--neutral">Inactive</span> }</td>
+                                        <td class="saf-actions"><a class="btn btn--ghost btn--sm" href="/student-affairs/settings/age-rules/@r.Id" data-modal>@Ui.Icon("pencil", "icon--sm")Edit</a></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table></div>
+                    }
+                </div>
+            </section>
+
+            <section class="saf-section" id="documents" aria-labelledby="types-title">
+                <div class="saf-section__head">
+                    <div>
+                        <h2 class="saf-section__title" id="types-title">Document types</h2>
+                        <p class="saf-section__text">Mark a type as mandatory only when the school asks every student for it.</p>
+                    </div>
+                    <a class="btn btn--secondary btn--sm" href="/student-affairs/settings/document-types/new" data-modal>@Ui.Icon("plus", "icon--sm")Add type</a>
+                </div>
+                <div class="saf-panel">
+                    <div class="table-wrap"><table class="table saf-cfg">
+                        <colgroup><col /><col class="saf-w-lg" /><col class="saf-w-sm" /><col class="saf-w-lg" /><col class="saf-w-sm" /><col class="saf-w-xs" /></colgroup>
+                        <thead><tr><th>Document</th><th>Requirement</th><th>Expiry</th><th>Collected by</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+                        <tbody>
+                            @foreach (var t in Model.DocumentTypes)
+                            {
+                                <tr>
+                                    <td><span class="saf-cfg__name">@t.Name</span>@if (t.Description is not null) { <span class="saf-cfg__desc" dir="auto">@t.Description</span> }</td>
+                                    <td data-label="Requirement">@StudentCompleteness.Label(StudentCompleteness.LevelOf(t))@if (t.RequiredForAdmission) { <span class="saf-cfg__flag">Needed for admission</span> }@if (t.Applicability != DocumentApplicability.Always) { <span class="saf-cfg__flag">@StudentCompleteness.ApplicabilityLabel(t.Applicability)</span> }</td>
+                                    <td data-label="Expiry">@if (t.TracksExpiry) { <text>Tracked</text> } else { <span class="saf-dash">Not tracked</span> }</td>
+                                    <td data-label="Collected by" dir="auto">@if (t.ResponsibleDepartment is null) { <span class="saf-dash">Not set</span> } else { @t.ResponsibleDepartment }</td>
+                                    <td data-label="Status">@if (t.IsActive) { <span class="badge badge--success">Active</span> } else { <span class="badge badge--neutral">Inactive</span> }</td>
+                                    <td class="saf-actions"><a class="btn btn--ghost btn--sm" href="/student-affairs/settings/document-types/@t.Id" data-modal>@Ui.Icon("pencil", "icon--sm")Edit</a></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table></div>
+                </div>
+            </section>
+
+            <section class="saf-section" id="header" aria-labelledby="header-title">
+                <div class="saf-section__head">
+                    <div>
+                        <h2 class="saf-section__title" id="header-title">Certificate header @if (headerDone) { <span class="saf-state saf-state--ok">Complete</span> } else { <span class="saf-state saf-state--warn">@(missing.Count == 1 ? "1 required field empty" : $"{missing.Count} required fields empty")</span> }</h2>
+                        <p class="saf-section__text">Printed at the top of every certificate, exactly as entered. Certificates cannot be issued until the required values are filled in.</p>
+                    </div>
+                </div>
+                <div class="saf-panel">
+                    <form method="post" action="/student-affairs/settings/header" class="card__body" data-loading>
+                        @Html.AntiForgeryToken()
+                        @if (!headerDone)
+                        {
+                            <p class="saf-empty" style="margin-bottom:16px">@Ui.Icon("alert-circle")<span>Still empty: @string.Join(", ", missing)</span></p>
+                        }
+                        <div class="saf-formrow">
+                            <div class="saf-formrow__label"><strong>Issuing authority</strong><span>In Arabic, as on official papers.</span></div>
+                            <div class="saf-formrow__fields">
+                                <div class="field"><label class="label" for="h-dir">Directorate (مديرية)</label><input class="input" id="h-dir" name="DirectorateAr" value="@h.DirectorateAr" dir="rtl" maxlength="150" /></div>
+                                <div class="field"><label class="label" for="h-adm">Educational administration (إدارة)</label><input class="input" id="h-adm" name="AdministrationAr" value="@h.AdministrationAr" dir="rtl" maxlength="150" /></div>
+                            </div>
+                        </div>
+                        <div class="saf-formrow">
+                            <div class="saf-formrow__label"><strong>School name</strong><span>English is optional.</span></div>
+                            <div class="saf-formrow__fields">
+                                <div class="field"><label class="label" for="h-ar">School name in Arabic</label><input class="input" id="h-ar" name="SchoolNameAr" value="@h.SchoolNameAr" dir="rtl" maxlength="200" /></div>
+                                <div class="field"><label class="label" for="h-en">School name in English (optional)</label><input class="input" id="h-en" name="SchoolNameEn" value="@h.SchoolNameEn" maxlength="200" /><p class="hint">Empty: the school name from the general settings is used.</p></div>
+                            </div>
+                        </div>
+                        <div class="saf-formrow">
+                            <div class="saf-formrow__label"><strong>Signatory</strong><span>Who signs certificates.</span></div>
+                            <div class="saf-formrow__fields">
+                                <div class="field"><label class="label" for="h-sig">Signatory name</label><input class="input" id="h-sig" name="SignatoryName" value="@h.SignatoryName" dir="auto" maxlength="150" /></div>
+                                <div class="field"><label class="label" for="h-title">Signatory title</label><input class="input" id="h-title" name="SignatoryTitle" value="@h.SignatoryTitle" dir="auto" maxlength="150" /></div>
+                            </div>
+                        </div>
+                        <div class="saf-form-foot"><button class="btn btn--primary" type="submit">@Ui.Icon("check")Save header</button></div>
+                    </form>
+                </div>
+            </section>
+
+            <section class="saf-section" id="clearance" aria-labelledby="dep-title">
+                <div class="saf-section__head">
+                    <div>
+                        <h2 class="saf-section__title" id="dep-title">Clearance departments</h2>
+                        <p class="saf-section__text">Each active department gets a row on new withdrawals. Changes do not alter withdrawals already started.</p>
+                    </div>
+                    <a class="btn btn--secondary btn--sm" href="/student-affairs/settings/departments/new" data-modal>@Ui.Icon("plus", "icon--sm")Add department</a>
+                </div>
+                <div class="saf-panel">
+                    <div class="table-wrap"><table class="table saf-cfg">
+                        <colgroup><col /><col class="saf-w-lg" /><col class="saf-w-sm" /><col class="saf-w-xs" /></colgroup>
+                        <thead><tr><th>Department</th><th>Blocks approval</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+                        <tbody>
+                            @foreach (var d in Model.Departments)
+                            {
+                                <tr>
+                                    <td><span class="saf-cfg__name">@d.Name</span>@if (d.Description is not null) { <span class="saf-cfg__desc">@d.Description</span> }</td>
+                                    <td data-label="Blocks approval">@if (d.BlocksApproval) { <span class="badge badge--warning">Yes</span> } else { <span class="saf-dash">No</span> }</td>
+                                    <td data-label="Status">@if (d.IsActive) { <span class="badge badge--success">Active</span> } else { <span class="badge badge--neutral">Inactive</span> }</td>
+                                    <td class="saf-actions"><a class="btn btn--ghost btn--sm" href="/student-affairs/settings/departments/@d.Id" data-modal>@Ui.Icon("pencil", "icon--sm")Edit</a></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table></div>
+                </div>
+            </section>
+
+            <section class="saf-section" id="register" aria-labelledby="reg-title">
+                <div class="saf-section__head">
+                    <div>
+                        <h2 class="saf-section__title" id="reg-title">Enrolment register</h2>
+                        <p class="saf-section__text">The number the general enrolment register starts at (for example the next number of the school's paper register). It can change only until the first number is given.</p>
+                    </div>
+                </div>
+                <div class="saf-panel">
+                    <form method="post" action="/student-affairs/settings/register" asp-antiforgery="true" class="saf-form-grid" style="padding:16px">
+                        <div class="field">
+                            <label class="label" for="reg-first">First register number</label>
+                            <input class="input" id="reg-first" name="firstNumber" type="number" min="1" value="@Model.RegisterFirstNumber" disabled="@Model.RegisterStarted" />
+                            <span class="hint">@(Model.RegisterStarted ? "Numbers have been given: this can no longer change." : "1 unless the school sets another start.")</span>
+                        </div>
+                        @if (!Model.RegisterStarted) { <div class="saf-form-foot"><button class="btn btn--primary" type="submit">@Ui.Icon("check")Save</button></div> }
+                    </form>
+                </div>
+            </section>
+
+            <section class="saf-section" id="finance" aria-labelledby="fin-title">
+                <div class="saf-section__head">
+                    <div>
+                        <h2 class="saf-section__title" id="fin-title">Fees and eligibility</h2>
+                        <p class="saf-section__text">Student Affairs only reads finance status; fees are kept by Finance. These rules are fixed in THRYD and do not depend on any balance.</p>
+                    </div>
+                </div>
+                <div class="saf-panel">
+                    <ul class="saf-cfg-list" style="padding:16px;margin:0">
+                        @foreach (var a in Enum.GetValues<FinanceSensitiveAction>())
+                        {
+                            <li style="margin-bottom:6px">@FinancialEligibility.Explain(a)</li>
+                        }
+                    </ul>
+                </div>
+            </section>
+
+            <section class="saf-section" id="data-quality" aria-labelledby="dq-title">
+                <div class="saf-section__head">
+                    <div>
+                        <h2 class="saf-section__title" id="dq-title">Data quality</h2>
+                        <p class="saf-section__text">How much each item of a student's file counts, and the values some figures need. Empty means not configured: those figures then say "awaiting policy configuration".</p>
+                    </div>
+                </div>
+                <div class="saf-panel">
+                    <form method="post" action="/student-affairs/settings/data-quality">
+                        @Html.AntiForgeryToken()
+                        <div class="table-wrap"><table class="table saf-dq-table saf-fixed">
+                            <colgroup><col style="width:28%" /><col style="width:270px" /><col /></colgroup>
+                            <thead><tr><th scope="col">Item</th><th scope="col">Level</th><th scope="col">What counts</th></tr></thead>
+                            <tbody>
+                                @foreach (var area in StudentCompleteness.Rules.GroupBy(r => r.Area))
+                                {
+                                    <tr class="saf-dq-group"><th colspan="3" scope="colgroup">@area.Key</th></tr>
+                                    @foreach (var rule in area)
+                                    {
+                                        var current = Model.DataQuality.Levels.GetValueOrDefault(rule.Key, rule.Default);
+                                        <tr>
+                                            <th scope="row">@rule.Label</th>
+                                            <td>
+                                                <select class="select" name="Levels[@rule.Key]" aria-label="Level of @rule.Label">
+                                                    @foreach (var level in Enum.GetValues<CompletenessLevel>()) { <option value="@level" selected="@(level == current)">@StudentCompleteness.Label(level)@(level == rule.Default ? " (default)" : "")</option> }
+                                                </select>
+                                            </td>
+                                            <td>@rule.Explanation</td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table></div>
+                        <div class="card__body">
+                            <p class="hint" style="margin:0 0 16px">Document types take their level from the list above (Required = Mandatory, Recommended, otherwise Optional).</p>
+                            <div class="saf-formrow">
+                                <div class="saf-formrow__label"><strong>Thresholds</strong><span>Empty = not configured.</span></div>
+                                <div class="saf-formrow__fields">
+                                    <div class="field">
+                                        <label class="label" for="dq-warn">Legal evidence: warn this many days before expiry</label>
+                                        <input class="input" id="dq-warn" name="EvidenceWarningDays" type="number" min="1" max="365" value="@Model.DataQuality.EvidenceWarningDays" />
+                                        <span class="hint">Empty = not configured. No window is assumed.</span>
+                                    </div>
+                                    <div class="field">
+                                        <label class="label" for="dq-age">Admissions: age reference date (month-day)</label>
+                                        <input class="input" id="dq-age" name="AgeReferenceDate" maxlength="5" placeholder="MM-DD" value="@Model.DataQuality.AgeReferenceDate" />
+                                        <span class="hint">The date in the admission year on which an applicant's age is counted. Empty = 1 October (the ministry's reference date).</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="saf-form-foot"><button class="btn btn--primary" type="submit">@Ui.Icon("check")Save data-quality settings</button></div>
+                        </div>
+                    </form>
+                </div>
+            </section>
+        </div>
+    </div>
+</div>

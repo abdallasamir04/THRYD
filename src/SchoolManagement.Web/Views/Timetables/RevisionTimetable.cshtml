@@ -1,0 +1,83 @@
+@model SchoolManagement.Web.Services.Timetables.Revision.RevisionTimetable
+@*
+    Academics → Timetables → Revision Timetables → a class (/timetables/revision/{class}): the class's revision timetable
+    (RevisionTimetables: the school's revision PDF, read-only) in the THRYD page layout: the class code and name, the class
+    switcher, Print and Download Timetable, the revision days and the legend, the subject colours, then the timetable
+    (_RevisionGrid, its own rv-* design in timetables.css).
+*@
+@using SchoolManagement.Web.Services.Timetables.Revision
+@{
+    var t = Model;
+    ViewData["Title"] = "Revision Timetable · " + t.ClassName;
+    ViewData["Nav"] = "Timetables";
+    ViewData["BackButtonHref"] = "/timetables/revision";
+    var sub = $"Revision timetable · {Ui.Plural(t.Sessions, "session", "sessions")}" + (t.Exams > 0 ? $" · {Ui.Plural(t.Exams, "exam", "exams")}" : "");
+    // The subjects in this timetable with their colours (the same colour as in every class timetable).
+    var subjectTones = t.Cells.Select(x => x.Subject).OfType<string>().GroupBy(RevisionTimetables.Department).OrderBy(x => x.Key)
+        .Select(x => (Department: x.Key, Tone: RevisionTimetables.Tone(x.First()), Subjects: x.Select(RevisionTimetables.SubjectTitle).Distinct().Order().ToList())).ToList();
+    var hasBreaks = t.Columns.Any(x => x.IsBreak);
+    var hasHighlights = t.Cells.Any(x => x.IsHighlighted);
+    var hasLong = t.Cells.Any(x => x.Subject is not null && x.Cols > 1);
+}
+@section Head {
+    <link rel="stylesheet" href="~/css/timetables.css" asp-append-version="true" />
+}
+
+<div class="page-head">
+    <div class="page-head__text">
+        <ol class="crumbs">
+            <li><a href="/">Dashboard</a></li><li><a href="/timetables">Timetables</a></li><li><a href="/timetables/revision">Revision Timetables</a></li>
+            <li><span aria-current="page">@t.ClassName</span></li>
+        </ol>
+        <div class="profile">
+            <span class="class-card__code" aria-hidden="true">@t.ClassName</span>
+            <div>
+                <h1 class="page-title">@t.ClassName</h1>
+                <p class="page-sub">@sub</p>
+            </div>
+        </div>
+    </div>
+    <div class="page-head__actions">
+        <div class="tt-switch">
+            <label class="visually-hidden" for="tt-switch">Switch class</label>
+            <select class="select" id="tt-switch" data-searchable data-navigate="/timetables/revision/">
+                @foreach (var o in RevisionTimetables.All)
+                {
+                    <option value="@o.Slug" selected="@(o == t)">@o.ClassName</option>
+                }
+            </select>
+        </div>
+        <button class="btn btn--secondary" type="button" data-print>@Ui.Icon("printer")Print</button>
+        <partial name="_Download" model="DownloadLink.Timetable(t.PdfUrl)" />
+    </div>
+</div>
+
+<div class="tt-bar">
+    <div class="week-nav rev-dates">
+        <div class="week-nav__label">
+            <span class="week-nav__eyebrow">Revision days</span>
+            <strong>@(t.DateRange ?? "Not recorded")</strong>
+        </div>
+    </div>
+    <ul class="rv-legend" aria-label="Legend">
+        <li><span class="rv-key rv-key--lesson" aria-hidden="true"></span>Lesson</li>
+        @if (t.Exams > 0) { <li><span class="rv-key rv-key--exam" aria-hidden="true"></span><span class="rv-badge rv-badge--exam">@Ui.Icon("clipboard-check", "icon--sm")Exam</span></li> }
+        @if (hasLong) { <li><span class="rv-key rv-key--long" aria-hidden="true"><i></i><i></i></span>Over several periods</li> }
+        @if (hasHighlights) { <li><span class="rv-badge rv-badge--flag" aria-hidden="true">@Ui.Icon("flag", "icon--sm")</span>Highlighted in the school's timetable (no key given)</li> }
+        @if (hasBreaks) { <li><span class="rv-key rv-key--break" aria-hidden="true"></span>Break</li> }
+        <li><span class="rv-key rv-key--free" aria-hidden="true"></span>Free period</li>
+    </ul>
+</div>
+@if (subjectTones.Count > 0)
+{
+    <ul class="tt-subjects" aria-label="Subject colours">
+        @foreach (var s in subjectTones)
+        {
+            <li class="tt-subj--@s.Tone" title="@string.Join(", ", s.Subjects)">@s.Department</li>
+        }
+    </ul>
+}
+
+<section class="card rv-card" aria-label="Revision timetable">
+    <partial name="_RevisionGrid" model="t" />
+</section>

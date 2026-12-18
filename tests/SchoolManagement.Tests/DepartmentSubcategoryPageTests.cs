@@ -91,6 +91,6 @@ public class DepartmentSubcategoryPageTests(DbFixture fx)
         Assert.Contains("class=\"member-grid\"", page);
         Assert.Contains(name, page);
         Assert.DoesNotContain("class=\"sub-cards\"", page);
-        Assert.Equal(0, Regex.Matches(page, "\\?subcategory=").Count);
+        Assert.Empty(Regex.Matches(page, "\\?subcategory="));
     }
 }

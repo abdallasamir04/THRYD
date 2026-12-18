@@ -19,7 +19,7 @@
                 <h2 class="modal__title" dir="auto">Evaluate @c.StaffName</h2>
                 <p class="modal__sub" dir="auto">
                     @(c.Role == DutyRole.Primary ? "Assigned staff" : "Backup") · @DutyComponents.Name(c.Component) · @c.DutyDate.ToString("ddd d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)
-                    · @c.StartTime.ToString("HH:mm")–@c.EndTime.ToString("HH:mm") · @c.Description
+                    · @TimeText.Range(c.StartTime, c.EndTime) · @c.Description
                 </p>
             </div>
             <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>

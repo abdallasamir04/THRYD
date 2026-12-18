@@ -1,0 +1,77 @@
+@model IndicatorsPage
+@*
+    Student Affairs → Data quality: every figure with its formula, data source and how missing data is handled, calculated
+    now from the records in the viewer's scope. A figure that cannot be calculated says why; none is estimated.
+*@
+@{
+    ViewData["Title"] = "Data quality";
+    ViewData["Nav"] = "StudentAffairs";
+    var areas = Model.Items.Select(i => i.Area).Distinct().ToList();
+    string Show(Indicator i) => i.Value is not { } v ? "—" : i.IsPercent ? $"{v.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)}%" : Ui.Count((int)v);
+}
+@section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+
+<div class="saf-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/student-affairs">Student Affairs</a></li><li>Data quality</li></ol>
+            <h1 class="page-title">Data quality</h1>
+            <p class="page-sub">Calculated @Ui.DateTime(Model.CalculatedAt) for @Ui.Plural(Model.StudentsInScope, "active student", "active students") in your scope. Each figure opens its list.</p>
+        </div>
+        @if (Model.CanConfigure)
+        {
+            <div class="page-head__actions"><a class="btn btn--secondary" href="/student-affairs/settings#data-quality">@Ui.Icon("settings")Levels and thresholds</a></div>
+        }
+    </div>
+
+    <partial name="~/Views/StudentAffairs/_Nav.cshtml" model="@("records")" />
+
+    @foreach (var area in areas)
+    {
+        <section class="card table-card" aria-labelledby="dq-@area.Replace(" ", "-").ToLowerInvariant()">
+            <div class="card__head"><div><h2 class="card__title" id="dq-@area.Replace(" ", "-").ToLowerInvariant()">@area</h2></div></div>
+            <div class="table-wrap">
+                <table class="table table--stack saf-indicators">
+                    <thead><tr><th scope="col">Figure</th><th scope="col" class="num">Value</th><th scope="col">Formula</th><th scope="col">Source</th><th scope="col">When it cannot be calculated</th></tr></thead>
+                    <tbody>
+                        @foreach (var i in Model.Area(area))
+                        {
+                            <tr>
+                                <th scope="row" data-label="Figure">@if (i.Href is not null) { <a href="@i.Href">@i.Label</a> } else { @i.Label }</th>
+                                <td data-label="Value" class="num saf-indicators__value">@if (i.Value is null) { <span class="saf-missing">@(i.Unavailable ?? "Not available")</span> } else { <strong>@Show(i)</strong> }</td>
+                                <td data-label="Formula">@i.Formula</td>
+                                <td data-label="Source">@i.Source</td>
+                                <td data-label="If not available">@i.NullRule</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+
+    <div class="saf-grid saf-grid--even">
+        <section class="card" aria-labelledby="levels-title">
+            <div class="card__head"><div><h2 class="card__title" id="levels-title">@Ui.Icon("list-checks")How completeness is counted</h2><p class="card__sub">Each item counts once, at its level. Guardian details are not counted while a student has no guardian (that gap is counted once).</p></div></div>
+            <div class="card__body">
+                <dl class="saf-dl saf-dl--single">
+                    @foreach (var (rule, level) in Model.Levels)
+                    {
+                        <div><dt>@rule.Label <span class="faint">· @rule.Area</span></dt><dd><span class="badge badge--neutral">@StudentCompleteness.Label(level)</span> <span class="faint">@rule.Explanation</span></dd></div>
+                    }
+                    @foreach (var (name, level) in Model.DocumentLevels)
+                    {
+                        <div><dt dir="auto">@name <span class="faint">· Document</span></dt><dd><span class="badge badge--neutral">@StudentCompleteness.Label(level)</span></dd></div>
+                    }
+                </dl>
+            </div>
+        </section>
+        <section class="card" aria-labelledby="fin-title">
+            <div class="card__head"><div><h2 class="card__title" id="fin-title">@Ui.Icon("briefcase")Finance</h2><p class="card__sub">Student Affairs reads financial status from Finance and never changes payments.</p></div></div>
+            <div class="card__body">
+                <dl class="saf-dl saf-dl--single"><div><dt>Status</dt><dd><span class="badge badge--neutral">@Model.Finance.Label</span></dd></div></dl>
+                <p class="faint" style="margin:10px 0 0">@Model.Finance.Message Amounts, when Finance provides them, are shown with two decimals, rounded half away from zero.</p>
+            </div>
+        </section>
+    </div>
+</div>

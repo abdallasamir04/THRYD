@@ -1,0 +1,112 @@
+@model SchoolManagement.Web.Services.HealthClinic.ClinicWorkflowPage
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → Settings → Workflows (SetupManage; the verified Super Admin always holds it). The owner's own choices
+    (directive of 15 Dec 2026): attendance excuses (O6), sent-home days (O7, fixed), incident links (O9, fixed), controlled
+    medicines, the medicine catalogue rule, which parts of the clinic are on, the overview's notices and the board refresh.
+    Security controls (sign-in, permissions, consent, encryption, logging) are not settings.
+*@
+@{
+    ViewData["Title"] = "Workflows · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    var f = Model.Form;
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("settings")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/settings">Settings</a></li><li>Workflows</li></ol>
+            <h1 class="page-title">Workflows</h1>
+            <p class="page-sub">How the clinic works at this school. Changes apply at once and are written to the activity log.</p>
+        </div>
+    </div>
+
+    <section class="card hc-form-card">
+        <form method="post" action="/clinic/settings/workflows" class="hc-form" data-loading>
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" role="alert"></div>
+
+            <fieldset class="hc-fieldset">
+                <legend>Attendance excuses from medical certificates</legend>
+                <p class="hint">When the clinic accepts a medical certificate, Attendance gets an excuse for its dates. The excuse never changes an arrival or lesson record; once approved, its days stop counting towards absence alerts.</p>
+                @foreach (var m in Enum.GetValues<ExcuseApprovalMode>())
+                {
+                    <label class="hc-check"><input type="radio" name="ExcuseMode" value="@m" checked="@(f.ExcuseMode == m)" /><span>@ClinicWorkflowLabels.ExcuseMode(m)@(m == ExcuseApprovalMode.SuperAdminReview ? " on Attendance → Excuses" : " (no second step)")</span></label>
+                }
+                @Html.ValidationMessage("ExcuseMode", null, new { @class = "field-validation-error" })
+            </fieldset>
+
+            <fieldset class="hc-fieldset">
+                <legend>Lesson attendance while at the clinic</legend>
+                <label class="hc-check"><input type="checkbox" name="VisitClearsLessonAlerts" value="true" checked="@f.VisitClearsLessonAlerts" /><span>A lesson absence during the student's clinic visit raises no "absent from a lesson" alert</span></label>
+                <p class="hint">The teacher's mark is never changed. The register shows "In clinic since…" beside the student; an alert already raised for that lesson is cleared with the reason "at the clinic", and comes back if the visit is voided.</p>
+            </fieldset>
+
+            <fieldset class="hc-fieldset">
+                <legend>Sent home and incidents</legend>
+                <p class="hint">Fixed rules, decided by the owner:</p>
+                <ul class="hc-list">
+                    <li>A student sent home by the clinic leaves through a Student Affairs dismissal and is departed when Student Affairs records the release. The rest of that day gets no automatic excuse.</li>
+                    <li>An injury report is linked to an incident by choosing one of the submitted incidents that list the student (any role), or by typing its reference. A reviewer can remove a wrong link with a reason.</li>
+                </ul>
+            </fieldset>
+
+            <fieldset class="hc-fieldset">
+                <legend>Controlled medicines</legend>
+                <label class="hc-check"><input type="checkbox" name="ControlledEnabled" value="true" checked="@f.ControlledEnabled" /><span>Controlled-medicine doses can be recorded</span></label>
+                <p class="hint">Only people holding "Give controlled medicines" can record them, and each dose needs the locked-store check. Orders can always be recorded.</p>
+                <span class="label">Who takes part in each dose</span>
+                @foreach (var w in Enum.GetValues<ControlledWitnessMode>())
+                {
+                    <label class="hc-check"><input type="radio" name="ControlledWitness" value="@w" checked="@(f.ControlledWitness == w)" /><span>@ClinicWorkflowLabels.Witness(w)</span></label>
+                }
+                @Html.ValidationMessage("ControlledWitness", null, new { @class = "field-validation-error" })
+            </fieldset>
+
+            <fieldset class="hc-fieldset">
+                <legend>Medicine catalogue</legend>
+                <label class="hc-check"><input type="checkbox" name="CatalogueOnly" value="true" checked="@f.CatalogueOnly" /><span>Every new order and standing order must be chosen from the catalogue</span></label>
+                <p class="hint">@Model.ActiveMedicines active @(Model.ActiveMedicines == 1 ? "medicine" : "medicines") on the list (@Model.ControlledMedicines controlled). <a href="/clinic/settings/medicines">Open the catalogue</a></p>
+                @Html.ValidationMessage("CatalogueOnly", null, new { @class = "field-validation-error" })
+            </fieldset>
+
+            <fieldset class="hc-fieldset">
+                <legend>Parts of the clinic in use</legend>
+                <p class="hint">A part that is switched off disappears from the clinic for everyone; its records are kept. Visits, health profiles and consents are always on.</p>
+                @foreach (var feature in Enum.GetValues<ClinicFeature>())
+                {
+                    <label class="hc-check"><input type="checkbox" name="FeaturesOn" value="@feature" checked="@f.FeaturesOn.Contains(feature)" /><span>@ClinicWorkflowLabels.Feature(feature)</span></label>
+                }
+            </fieldset>
+
+            <fieldset class="hc-fieldset">
+                <legend>Notices on the overview</legend>
+                <p class="hint">Shown in THRYD to people who can act on them (counts only, never names). THRYD sends no e-mail or text message.</p>
+                @foreach (var alert in Enum.GetValues<ClinicAlert>())
+                {
+                    <label class="hc-check"><input type="checkbox" name="AlertsOn" value="@alert" checked="@f.AlertsOn.Contains(alert)" /><span>@ClinicWorkflowLabels.Alert(alert)</span></label>
+                }
+                <div class="field">
+                    <label class="label" for="wf-refresh">Board refresh, in seconds (@ClinicWorkflow.MinBoardRefreshSeconds–@ClinicWorkflow.MaxBoardRefreshSeconds)</label>
+                    <input class="input" type="number" id="wf-refresh" name="BoardRefreshSeconds" value="@f.BoardRefreshSeconds" min="@ClinicWorkflow.MinBoardRefreshSeconds" max="@ClinicWorkflow.MaxBoardRefreshSeconds" />
+                    @Html.ValidationMessage("BoardRefreshSeconds", null, new { @class = "field-validation-error" })
+                </div>
+            </fieldset>
+
+            <fieldset class="hc-fieldset">
+                <legend>Report access</legend>
+                <ul class="hc-list">
+                    @foreach (var r in Model.ReportAccess) { <li>@r.Permission: @Ui.Plural(r.Count, "grant", "grants")</li> }
+                </ul>
+                <p class="hint">Who can see and export reports is set on <a href="/clinic/permissions">Permissions</a>. Reports show counts, never names, and every export is logged.</p>
+            </fieldset>
+
+            <div class="hc-form__foot">
+                <a class="btn btn--secondary" href="/clinic/settings">Back</a>
+                <button class="btn btn--primary" type="submit">@Ui.Icon("check")Save</button>
+            </div>
+        </form>
+    </section>
+</div>

@@ -1,0 +1,259 @@
+@model AdmissionDetail
+@using Microsoft.AspNetCore.Html
+@inject SchoolManagement.Web.Services.HealthClinic.IClinicAccess Clinic
+@*
+    One application: the applicant and guardians, the next steps allowed from its stage, the assessment, the documents,
+    possible siblings already at the school, enrolment (approved or offered only) and the history.
+    Enrolment creates exactly one student in the chosen class; existing guardians are linked, never duplicated.
+*@
+@{
+    var a = Model.App;
+    ViewData["Title"] = $"{a.Number} · {a.ApplicantName}";
+    ViewData["Nav"] = "StudentAffairs";
+    var nr = SaLabels.NotRecorded;
+    var closed = a.Status is AdmissionStatus.Enrolled or AdmissionStatus.Rejected or AdmissionStatus.Withdrawn or AdmissionStatus.Declined;
+    var canEnrollNow = Model.CanEnroll && a.Status is AdmissionStatus.Approved or AdmissionStatus.Offered;
+    IHtmlContent Val(string? v) => v is null ? new HtmlString($"<span class=\"saf-missing\">{nr}</span>") : new HtmlString(System.Net.WebUtility.HtmlEncode(v));
+}
+@section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+
+<div class="saf-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/student-affairs">Student Affairs</a></li><li><a href="/student-affairs/admissions">Admissions</a></li><li>@a.Number</li></ol>
+        </div>
+    </div>
+
+    <section class="saf-hero">
+        <span class="saf-hero__avatar" aria-hidden="true">@Ui.Initials(a.ApplicantName)</span>
+        <div class="saf-hero__text">
+            <h1 class="saf-hero__name" dir="auto">@a.ApplicantName</h1>
+            <div class="saf-hero__meta">
+                <span class="num">@a.Number</span><span>·</span><span>@GradeStage.Label(a.TargetGrade)</span><span>·</span><span>@Model.YearName</span>
+                @if (Model.PeriodName is not null) { <span>·</span><span>@Model.PeriodName</span> }
+                <span class="@SaUi.Badge(SaLabels.AdmissionTone(a.Status))">@SaLabels.Admission(a.Status)</span>
+            </div>
+        </div>
+        <div class="saf-hero__actions">
+            @if (a.StudentId is { } sid) { <a class="btn btn--primary" href="/student-affairs/records/@sid">@Ui.Icon("user")Open the student record</a> }
+            @if (Model.CanManage && !closed) { <a class="btn btn--secondary" href="/student-affairs/admissions/@a.Id/edit" data-modal>@Ui.Icon("pencil")Edit</a> }
+        </div>
+    </section>
+    <partial name="~/Views/StudentAffairs/_Nav.cshtml" model="@("admissions")" />
+
+    @if (!closed && Model.NextSteps.Count > 0 && (Model.CanManage || Model.CanDecide))
+    {
+        <section class="card" aria-labelledby="next-title">
+            <div class="card__head"><div><h2 class="card__title" id="next-title">@Ui.Icon("arrow-right")Next step</h2><p class="card__sub">Decisions (approve, waitlist, reject, offer) need the Decide permission.</p></div></div>
+            <div class="card__body" style="display:flex;flex-wrap:wrap;gap:8px">
+                @foreach (var step in Model.NextSteps)
+                {
+                    var allowed = AdmissionService.IsDecision(step) ? Model.CanDecide : Model.CanManage;
+                    if (!allowed) { continue; }
+                    var danger = step is AdmissionStatus.Rejected or AdmissionStatus.Withdrawn or AdmissionStatus.Declined;
+                    <a class="btn @(danger ? "btn--ghost" : "btn--secondary")" href="/student-affairs/admissions/@a.Id/move/@step" data-modal>@SaLabels.Admission(step)</a>
+                }
+            </div>
+        </section>
+    }
+
+    <div class="saf-grid">
+        <div class="saf-stack">
+            <section class="card" aria-labelledby="applicant-title">
+                <div class="card__head"><div><h2 class="card__title" id="applicant-title">@Ui.Icon("user")Applicant</h2></div></div>
+                <div class="card__body">
+                    <dl class="saf-dl">
+                        <div><dt>Name in Arabic</dt><dd dir="@(a.ApplicantNameAr is null ? null : "rtl")">@Val(a.ApplicantNameAr)</dd></div>
+                        <div><dt>Date of birth</dt><dd>@SaUi.Value(SaUi.Day(a.BirthDate))</dd></div>
+                        <div><dt>Age@(Model.AgeReference is { } ar ? $" on {SaUi.Day(ar)}" : " on the reference date")</dt><dd>@if (Model.Age is { } age) { <text>@age.Years years, @age.Months months</text> } else { <span class="saf-missing">@Model.AgeUnavailable</span> }</dd></div>
+                        <div><dt>Age check (@GradeStage.Label(a.TargetGrade))</dt><dd><span class="@SaUi.Badge(Model.AgeCheck.Tone)">@Model.AgeCheck.Label</span></dd></div>
+                        <div><dt>Gender</dt><dd>@SaUi.Value(SaLabels.Gender(a.Gender))</dd></div>
+                        <div><dt>Nationality</dt><dd>@Val(a.Nationality)</dd></div>
+                        <div><dt>National ID</dt><dd>@(Model.CanSeeRestricted ? Val(a.NationalId) : new HtmlString(SaLabels.Masked(a.NationalId)))</dd></div>
+                        <div><dt>Previous school</dt><dd>@Val(a.PreviousSchool)@(a.PreviousGrade is null ? "" : $" ({a.PreviousGrade})")</dd></div>
+                        <div><dt>Source</dt><dd>@SaLabels.Source(a.Source)</dd></div>
+                        <div><dt>Inquiry · applied</dt><dd>@SaUi.Day(a.InquiryDate) · @(a.AppliedOn is { } ap ? SaUi.Day(ap) : "not yet")</dd></div>
+                    </dl>
+                    <p class="muted" style="margin:12px 0 0">@Model.AgeCheck.Explanation</p>
+                    @if (a.AgeOverrideAt is { } ov)
+                    {
+                        <div class="saf-alert" role="note" style="margin-top:12px">@Ui.Icon("shield-check")<div><strong>Age override recorded</strong> by <span dir="auto">@(a.AgeOverrideBy ?? SaLabels.NotRecorded)</span> on @Ui.Date(ov). <span dir="auto">@a.AgeOverrideReason</span>@if (a.AgeOverrideOutcome is not null) { <div class="faint" dir="auto">At the time: @a.AgeOverrideOutcome</div> }</div></div>
+                    }
+                    else if (Model.AgeCheck.NeedsOverride)
+                    {
+                        <div class="saf-alert" role="alert" style="margin-top:12px">@Ui.Icon("alert-triangle")<div>Approval, an offer and enrolment wait for an authorised age override with a reason.
+                            @if (Model.CanOverrideAge && a.Status is not (AdmissionStatus.Enrolled or AdmissionStatus.Rejected or AdmissionStatus.Withdrawn or AdmissionStatus.Declined)) { <a class="btn btn--secondary btn--sm" style="margin-top:8px" href="/student-affairs/admissions/@a.Id/age-override" data-modal>Record an age override</a> }</div></div>
+                    }
+                    @if (a.Notes is not null) { <p class="muted" style="margin:12px 0 0" dir="auto">@a.Notes</p> }
+                </div>
+            </section>
+
+            <section class="card" aria-labelledby="guardians-title">
+                <div class="card__head"><div><h2 class="card__title" id="guardians-title">@Ui.Icon("shield-check")Guardians on the application</h2><p class="card__sub">They become guardian records only at enrolment.</p></div></div>
+                <div class="card__body">
+                    <div class="saf-people">
+                        <div class="saf-person">
+                            <div class="saf-person__head"><span class="saf-person__name" dir="auto">@a.Guardian1Name</span><span class="badge badge--primary">Primary</span></div>
+                            <span class="saf-person__meta">@SaLabels.Relationship(a.Guardian1Relationship) · @Ui.Phone(a.Guardian1Phone, icon: false)@(a.Guardian1Email is null ? "" : $" · {a.Guardian1Email}")</span>
+                        </div>
+                        @if (a.Guardian2Name is not null)
+                        {
+                            <div class="saf-person">
+                                <div class="saf-person__head"><span class="saf-person__name" dir="auto">@a.Guardian2Name</span></div>
+                                <span class="saf-person__meta">@(a.Guardian2Relationship is { } r2 ? SaLabels.Relationship(r2) : nr) · @Ui.Phone(a.Guardian2Phone, icon: false, empty: "No phone")</span>
+                            </div>
+                        }
+                    </div>
+                    @if (Model.Siblings.Count > 0)
+                    {
+                        <div class="notice" style="margin-top:14px">
+                            @Ui.Icon("users")
+                            <div class="notice__body"><strong>Possible siblings at the school</strong>
+                                @foreach (var s in Model.Siblings) { <div><span dir="auto">@s.StudentName</span> · @s.ClassName <span class="faint">(same @s.MatchedOn)</span></div> }
+                            </div>
+                        </div>
+                    }
+                </div>
+            </section>
+
+            <section class="card" aria-labelledby="assess-title">
+                <div class="card__head"><div><h2 class="card__title" id="assess-title">@Ui.Icon("clipboard-check")Assessment</h2><p class="card__sub">The school's own placement interview or test, if any.</p></div></div>
+                <div class="card__body">
+                    <dl class="saf-dl">
+                        <div><dt>When</dt><dd>@SaUi.Value(a.AssessmentAt is { } at ? Ui.DateTime(at) : null)</dd></div>
+                        <div><dt>Assessor</dt><dd>@Val(Model.AssessorName)</dd></div>
+                        <div><dt>Result</dt><dd>@Val(a.AssessmentResult)</dd></div>
+                        <div><dt>Notes</dt><dd dir="auto">@Val(a.AssessmentNotes)</dd></div>
+                    </dl>
+                    @if (Model.CanManage && !closed)
+                    {
+                        <details style="margin-top:14px">
+                            <summary class="btn btn--ghost btn--sm">@Ui.Icon("pencil", "icon--sm")Record the assessment</summary>
+                            <form method="post" action="/student-affairs/admissions/@a.Id/assess" class="form-grid form-grid--2" style="margin-top:12px">
+                                @Html.AntiForgeryToken()
+                                <div class="field"><label class="label" for="as-at">Date and time</label>
+                                    <input class="input" type="datetime-local" id="as-at" name="AssessmentAt" value="@(a.AssessmentAt is { } v ? SchoolTime.Current.ToLocal(v).ToString("yyyy-MM-ddTHH:mm") : "")" /></div>
+                                <div class="field"><label class="label" for="as-who">Assessor</label>
+                                    <select class="select" id="as-who" name="AssessorStaffId" data-searchable>
+                                        <option value="">Not recorded</option>
+                                        @foreach (var (id, name) in Model.Staff) { <option value="@id" selected="@(a.AssessorStaffId == id)">@name</option> }
+                                    </select></div>
+                                <div class="field"><label class="label" for="as-result">Result</label>
+                                    <input class="input" id="as-result" name="AssessmentResult" value="@a.AssessmentResult" maxlength="100" placeholder="As the school records it" /></div>
+                                <div class="field"><label class="label" for="as-notes">Notes</label>
+                                    <textarea class="input" id="as-notes" name="AssessmentNotes" rows="2" maxlength="2000" dir="auto">@a.AssessmentNotes</textarea></div>
+                                <div><button class="btn btn--primary" type="submit">@Ui.Icon("check")Save assessment</button></div>
+                            </form>
+                        </details>
+                    }
+                </div>
+            </section>
+
+            @if (canEnrollNow)
+            {
+                <section class="card" aria-labelledby="enroll-title" id="enroll">
+                    <div class="card__head"><div><h2 class="card__title" id="enroll-title">@Ui.Icon("graduation-cap")Enrol in a class</h2><p class="card__sub">Creates the student in the class register and links the guardians. The application's documents move to the student's file.</p></div></div>
+                    <div class="card__body">
+                        @if (Model.ClassOptions.Count == 0)
+                        {
+                            <p class="faint">There is no active @GradeStage.Label(a.TargetGrade) class you can enrol into.</p>
+                        }
+                        else
+                        {
+                            <form method="post" action="/student-affairs/admissions/@a.Id/enroll" class="form-grid form-grid--2" data-confirm="@a.ApplicantName is added to the chosen class. This cannot be undone from here." data-confirm-title="Enrol this applicant?" data-confirm-button="Enrol">
+                                @Html.AntiForgeryToken()
+                                <div class="field"><label class="label" for="en-class">Class <span class="req" aria-hidden="true">*</span></label>
+                                    <select class="select" id="en-class" name="ClassId" required>
+                                        <option value="">Choose a class…</option>
+                                        @foreach (var c in Model.ClassOptions) { <option value="@c.Id" selected="@(a.PlacedClassId == c.Id)">@c.Name (@c.Students / @c.Capacity)</option> }
+                                    </select></div>
+                                <div class="field"><label class="label" for="en-date">Admission date</label>
+                                    <input class="input picker" type="date" id="en-date" name="AdmissionDate" value="@SaUi.Iso(SchoolTime.Current.Today)" /></div>
+                                <div class="field"><label class="label" for="en-g1">@a.Guardian1Name</label>
+                                    <select class="select" id="en-g1" name="Guardian1LinkId">
+                                        <option value="0">Add as a new guardian</option>
+                                        @foreach (var m in Model.Guardian1Matches) { <option value="@m.GuardianId" selected>Same person as @m.FullName (@m.Phone · @Ui.Plural(m.Students, "student", "students"))</option> }
+                                    </select>
+                                    @if (Model.Guardian1Matches.Count > 0) { <p class="hint">A guardian with the same phone already exists: link the existing record if it is the same person.</p> }</div>
+                                @if (a.Guardian2Name is not null)
+                                {
+                                    <div class="field"><label class="label" for="en-g2">@a.Guardian2Name</label>
+                                        <select class="select" id="en-g2" name="Guardian2LinkId">
+                                            <option value="0">Add as a new guardian</option>
+                                            @foreach (var m in Model.Guardian2Matches) { <option value="@m.GuardianId" selected>Same person as @m.FullName (@m.Phone)</option> }
+                                        </select></div>
+                                }
+                                <div><button class="btn btn--primary" type="submit">@Ui.Icon("graduation-cap")Enrol</button></div>
+                            </form>
+                        }
+                    </div>
+                </section>
+            }
+        </div>
+
+        <div class="saf-stack">
+            <section class="card" aria-labelledby="docs-title">
+                <div class="card__head"><div><h2 class="card__title" id="docs-title">@Ui.Icon("file-check")Documents</h2><p class="card__sub">Marked types are needed for admission.</p></div></div>
+                <div class="card__body">
+                    <ul class="saf-checklist">
+                        @foreach (var d in Model.Documents)
+                        {
+                            var css = d.Status switch { StudentDocumentStatus.Verified or StudentDocumentStatus.Waived => "saf-check saf-check--ok", StudentDocumentStatus.Rejected => "saf-check saf-check--bad", StudentDocumentStatus.Submitted => "saf-check", _ => d.RequiredForAdmission ? "saf-check saf-check--wait" : "saf-check" };
+                            <li class="@css">
+                                <span class="saf-check__icon">@Ui.Icon(d.Status is null ? "file" : "file-check", "icon--sm")</span>
+                                <div>
+                                    <div class="saf-check__title">@d.TypeName@if (d.RequiredForAdmission) { <span class="req" title="Needed for admission"> *</span> }</div>
+                                    <div class="saf-check__meta">@(d.Status is { } st ? SaLabels.Document(st) : "Not received")@(d.OriginalSeen ? " · original seen" : "")</div>
+                                    @if (d.FileName is not null) { <div class="saf-check__meta"><span dir="auto">@d.FileName</span>@(d.SizeBytes is { } size ? " · " + TaskAttachmentRules.SizeLabel(size) : "")</div> }
+                                    @if (d.KeptByClinic) { <div class="saf-check__meta saf-protected">@Ui.Icon("lock", "icon--sm")Kept by the clinic: opens only in Health &amp; Clinic</div> }
+                                    else if (d.ContentProtected && d.HasFile) { <div class="saf-check__meta saf-protected">@Ui.Icon("lock", "icon--sm")Health or not yet classified: opens only in Health &amp; Clinic</div> }
+                                </div>
+                                <div class="saf-check__actions">
+                                    @if (d.DocumentId is { } did && d.HasFile && !d.ContentProtected) { <a class="btn btn--ghost btn--sm" href="/student-affairs/documents/@did/file" target="_blank" rel="noopener">@Ui.Icon("eye", "icon--sm")View</a> }
+                                    @if (Model.CanManageDocuments && !closed && d.Status is null or StudentDocumentStatus.Rejected) { <a class="btn btn--secondary btn--sm" href="/student-affairs/documents/upload?applicationId=@a.Id&typeId=@d.TypeId" data-modal>@Ui.Icon("upload", "icon--sm")Add</a> }
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                    @* Health & Clinic (O12): the write-only admission health upload, for holders of permission 56. The file goes to
+                       encrypted clinic storage; nothing here lists or opens clinic files. *@
+                    @{ var healthTypes = Model.Documents.Where(d => d.IsHealthDocument == true).ToList(); }
+                    @if (!closed && healthTypes.Count > 0 && await Clinic.HasAsync(SchoolManagement.Web.Services.HealthClinic.ClinicPermission.HealthDocumentsAdmissionUpload))
+                    {
+                        <details class="saf-health-upload">
+                            <summary class="btn btn--secondary btn--sm">@Ui.Icon("lock", "icon--sm")Upload a health document</summary>
+                            <form method="post" action="/student-affairs/admissions/@a.Id/health-documents" enctype="multipart/form-data" class="saf-health-upload__form" data-loading
+                                  data-confirm="The file goes to protected clinic storage. You will not be able to open it afterwards." data-confirm-title="Upload to clinic storage?" data-confirm-button="Upload" data-confirm-tone="info">
+                                @Html.AntiForgeryToken()
+                                <p class="hint">Kept encrypted by the clinic and moved to the student at enrolment. Only the clinic can open it.</p>
+                                <div class="field">
+                                    <label class="label" for="health-type">Document <span class="req" aria-hidden="true">*</span></label>
+                                    <select class="select" id="health-type" name="typeId" required>
+                                        <option value="">Choose…</option>
+                                        @foreach (var t in healthTypes) { <option value="@t.TypeId">@t.TypeName</option> }
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label class="label" for="health-file">File (PDF, PNG or JPG) <span class="req" aria-hidden="true">*</span></label>
+                                    <input class="input" type="file" id="health-file" name="file" accept="@StudentDocumentFiles.Accept" required />
+                                </div>
+                                <div class="field">
+                                    <label class="label" for="health-note">Note</label>
+                                    <input class="input" id="health-note" name="note" maxlength="300" dir="auto" />
+                                </div>
+                                <button class="btn btn--primary btn--sm" type="submit">@Ui.Icon("upload", "icon--sm")Upload</button>
+                            </form>
+                        </details>
+                    }
+                </div>
+            </section>
+            @if (a.DecisionNote is not null)
+            {
+                <section class="card"><div class="card__body"><p class="muted" style="margin:0"><strong>Decision note:</strong> <span dir="auto">@a.DecisionNote</span></p>
+                    @if (a.WaitlistRank is { } rank) { <p class="muted" style="margin:6px 0 0">Waitlist position: @rank</p> }
+                    @if (a.OfferExpiresOn is { } exp) { <p class="muted" style="margin:6px 0 0">Offer valid until @SaUi.Day(exp)</p> }</div></section>
+            }
+            <partial name="~/Views/StudentAffairs/_Timeline.cshtml" model="Model.Timeline" />
+        </div>
+    </div>
+</div>

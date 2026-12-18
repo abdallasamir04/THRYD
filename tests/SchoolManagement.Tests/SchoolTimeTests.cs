@@ -99,10 +99,10 @@ public class SchoolTimeTests(DbFixture fx)
     [Fact]
     public void Stored_timestamps_are_displayed_in_Cairo_time()
     {
-        Assert.Equal("15 Jul 2026, 15:00", Ui.DateTime(new DateTime(2026, 7, 15, 12, 0, 0, DateTimeKind.Unspecified)));
-        Assert.Equal("15 Jan 2026, 14:00", Ui.DateTime(new DateTime(2026, 1, 15, 12, 0, 0, DateTimeKind.Unspecified)));
+        Assert.Equal("15 Jul 2026, 3:00 PM", Ui.DateTime(new DateTime(2026, 7, 15, 12, 0, 0, DateTimeKind.Unspecified)));
+        Assert.Equal("15 Jan 2026, 2:00 PM", Ui.DateTime(new DateTime(2026, 1, 15, 12, 0, 0, DateTimeKind.Unspecified)));
         Assert.Equal("16 Nov 2026", Ui.Date(new DateTime(2026, 11, 15, 22, 30, 0, DateTimeKind.Utc)));
-        Assert.Equal("07:27:45 PM", SchoolTime.Clock(new DateTime(2026, 11, 15, 19, 27, 45)));
+        Assert.Equal("7:27:45 PM", SchoolTime.Clock(new DateTime(2026, 11, 15, 19, 27, 45)));
         Assert.Equal("12:05:00 AM", SchoolTime.Clock(new DateTime(2026, 11, 16, 0, 5, 0)));
         Assert.Equal("Sunday, 15 November 2026", SchoolTime.LongDate(new DateTime(2026, 11, 15, 19, 27, 45)));
     }
@@ -115,8 +115,8 @@ public class SchoolTimeTests(DbFixture fx)
         Assert.Contains("data-school-clock", html);
         Assert.Contains("data-tz=\"Africa/Cairo\"", html);
         Assert.Contains($"Cairo, Egypt · {SchoolTime.Current.OffsetLabel()}", html);
-        // [calendar] Sun, 15 Nov 2026 | [clock] 07:43:20 PM — AM/PM in its own smaller element; full date as the tooltip.
-        Assert.Matches(new Regex(@"data-clock-time datetime=""\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d""><span data-clock-hms>(0[1-9]|1[0-2]):[0-5]\d</span><span class=""school-clock__sec"" data-clock-sec>:[0-5]\d</span><span class=""school-clock__ampm"" data-clock-ampm>(AM|PM)</span></time>"), html);
+        // [calendar] Sun, 15 Nov 2026 | [clock] 7:43:20 PM — AM/PM in its own smaller element; full date as the tooltip.
+        Assert.Matches(new Regex(@"data-clock-time datetime=""\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d""><span data-clock-hms>([1-9]|1[0-2]):[0-5]\d</span><span class=""school-clock__sec"" data-clock-sec>:[0-5]\d</span><span class=""school-clock__ampm"" data-clock-ampm>(AM|PM)</span></time>"), html);
         Assert.Contains($">{now.ToString("ddd, d MMM yyyy", CultureInfo.InvariantCulture)}</time>", html);
         Assert.Contains($"title=\"{SchoolTime.LongDate(now)}\"", html);
         Assert.Contains("role=\"tooltip\" data-clock-zone>Cairo, Egypt · UTC", html);
@@ -133,8 +133,8 @@ public class SchoolTimeTests(DbFixture fx)
         using var pdf = PdfDocument.Open(bytes);
         var text = string.Concat(pdf.GetPages().Select(p => p.Text)).Replace(" ", "");
         var now = SchoolTime.Current.Now;
-        // "Exported 15 Nov 2026, 19:27" (a minute boundary may pass during the request).
-        Assert.True(text.Contains("Exported" + now.ToString("dMMMyyyy,HH:mm", CultureInfo.InvariantCulture))
-                    || text.Contains("Exported" + now.AddMinutes(-1).ToString("dMMMyyyy,HH:mm", CultureInfo.InvariantCulture)), text[..Math.Min(400, text.Length)]);
+        // "Exported 15 Nov 2026, 7:27 PM" (12-hour) (a minute boundary may pass during the request).
+        Assert.True(text.Contains("Exported" + now.ToString("dMMMyyyy,h:mmtt", CultureInfo.InvariantCulture))
+                    || text.Contains("Exported" + now.AddMinutes(-1).ToString("dMMMyyyy,h:mmtt", CultureInfo.InvariantCulture)), text[..Math.Min(400, text.Length)]);
     }
 }

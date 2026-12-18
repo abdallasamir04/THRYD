@@ -68,4 +68,100 @@ public sealed class TimetableCenterViewModel
     public string WeeksLabel => Request.Weeks.Count == 1
         ? $"Week of {SchoolWeek.Label(Request.FirstWeek)}"
         : $"{Request.Weeks.Count} weeks · {SchoolWeek.Label(Request.FirstWeek)} to {SchoolWeek.Label(Request.Weeks[^1])}";
+
+    /// <summary>
+    /// True when the page was opened for a category (<c>?category=…</c>). The Timetable Categories page opened from the
+    /// landing page has none: its Back link returns to the landing page and no card is marked as open.
+    /// </summary>
+    public bool HasCategory { get; init; } = true;
+
+    /// <summary>Class Timetables only: the listed classes in the Classes page's stages (empty stages left out).</summary>
+    public IReadOnlyList<ClassTimetableStage> Stages { get; init; } = [];
+}
+
+/// <summary>One class on the Class Timetables page: its listed timetable plus the class's weekly sessions and students.</summary>
+public sealed record ClassTimetableCard(TimetableItem Item, int Sessions, int Students, bool IsActive);
+
+/// <summary>A stage section of the Class Timetables page (KG Stages, Elementary, Middle School, High School, or Other classes).</summary>
+public sealed record ClassTimetableStage(string Slug, string Title, string Range, string Icon, string Tone, IReadOnlyList<ClassTimetableCard> Cards);
+
+/// <summary>
+/// Groups the listed class timetables by the Classes page's stages (<see cref="ClassStages.Locate"/>, from the class name),
+/// in the Classes page's stage order. A class whose name is outside the four stages goes to "Other classes" (as on the
+/// Classes page), so every listed class appears exactly once. Stages with no listed class are left out.
+/// </summary>
+public static class ClassTimetableBoard
+{
+    public const string OtherSlug = "other";
+
+    public static IReadOnlyList<ClassTimetableStage> Build(IReadOnlyList<TimetableItem> items, IReadOnlyList<ClassTimetableSummary> classes)
+    {
+        var byId = classes.ToDictionary(c => c.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        ClassTimetableCard Card(TimetableItem i) => byId.TryGetValue(i.Id, out var c)
+            ? new(i, c.Sessions, c.Students, c.IsActive)
+            : new(i, 0, 0, true);
+        var located = items.Select(i => (Item: i, Stage: ClassStages.Locate(i.Name)?.Stage)).ToList();
+        var stages = ClassStages.All
+            .Select(s => new ClassTimetableStage(s.Slug, s.Title, s.Range, s.Icon, s.Tone, located.Where(x => x.Stage == s).Select(x => Card(x.Item)).ToList()))
+            .ToList();
+        stages.Add(new ClassTimetableStage(OtherSlug, "Other classes", "Outside the four stages", "info", "cyan",
+            located.Where(x => x.Stage is null).Select(x => Card(x.Item)).ToList()));
+        return stages.Where(s => s.Cards.Count > 0).ToList();
+    }
+}
+
+/// <summary>The Timetables landing page (<c>/timetables</c>): Class Timetables and Revision Timetables.</summary>
+public sealed class TimetablesHomeViewModel
+{
+    /// <summary>Class timetables listed on the Class Timetables page this week (active classes, and inactive ones that still have lessons).</summary>
+    public required int ClassTimetables { get; init; }
+
+    /// <summary>Stages that have at least one of those classes.</summary>
+    public required int Stages { get; init; }
+
+    /// <summary>Their teaching sessions in a week.</summary>
+    public required int Sessions { get; init; }
+
+    /// <summary>Revision timetables (the school's revision PDF), their exams and revision days ("14 Dec – 21 Dec 2026").</summary>
+    public required int RevisionTimetables { get; init; }
+    public required int RevisionExams { get; init; }
+    public string? RevisionDates { get; init; }
+
+    public const string ClassHref = "/timetables?category=class";
+    public const string RevisionHref = "/timetables/revision";
+}
+
+/// <summary>A stage of the Revision Timetables page: the Classes page's stage with its classes' revision timetables.</summary>
+public sealed record RevisionTimetableStage(string Slug, string Title, string Range, string Icon, string Tone,
+    IReadOnlyList<SchoolManagement.Web.Services.Timetables.Revision.RevisionTimetable> Timetables);
+
+/// <summary>The Revision Timetables page (<c>/timetables/revision</c>): the timetables grouped like the Classes page.</summary>
+public sealed class RevisionBoardViewModel
+{
+    public required IReadOnlyList<RevisionTimetableStage> Stages { get; init; }
+    public required int Timetables { get; init; }
+    public required int Exams { get; init; }
+
+    /// <summary>The revision days printed in the PDF (first – last date), or null.</summary>
+    public string? DateRange { get; init; }
+
+    public static RevisionBoardViewModel Build(IReadOnlyList<SchoolManagement.Web.Services.Timetables.Revision.RevisionTimetable> all)
+    {
+        var located = all.Select(t => (Timetable: t, Stage: ClassStages.Locate(t.ClassName)?.Stage)).ToList();
+        var stages = ClassStages.All
+            .Select(s => new RevisionTimetableStage(s.Slug, s.Title, s.Range, s.Icon, s.Tone, located.Where(x => x.Stage == s).Select(x => x.Timetable).ToList()))
+            .ToList();
+        stages.Add(new RevisionTimetableStage(ClassTimetableBoard.OtherSlug, "Other classes", "Outside the four stages", "info", "cyan",
+            located.Where(x => x.Stage is null).Select(x => x.Timetable).ToList()));
+        var first = all.Select(t => t.FirstDate).Where(d => d is not null).Min();
+        var last = all.Select(t => t.LastDate).Where(d => d is not null).Max();
+        var c = System.Globalization.CultureInfo.InvariantCulture;
+        return new RevisionBoardViewModel
+        {
+            Stages = stages.Where(s => s.Timetables.Count > 0).ToList(),
+            Timetables = all.Count,
+            Exams = all.Sum(t => t.Exams),
+            DateRange = first is { } a && last is { } b ? $"{a.ToString("d MMM", c)} – {b.ToString("d MMM yyyy", c)}" : null,
+        };
+    }
 }

@@ -1,0 +1,56 @@
+@model IReadOnlyList<SchoolManagement.Web.Services.HealthClinic.FollowUpRow>
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → follow-ups (FollowUpsManage). From consultations, reactions, injuries or added by hand. Detail shows only
+    with the clinic-records consent (or the visit's emergency basis).
+*@
+@{
+    ViewData["Title"] = "Follow-ups · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    var all = ViewData["All"] as bool? == true;
+    var today = SchoolTime.Current.Today;
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("follow-ups")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li>Follow-ups</li></ol>
+            <h1 class="page-title">Follow-ups</h1>
+        </div>
+        <div class="page-head__actions"><a class="btn btn--secondary" href="/clinic/follow-ups@(all ? "" : "?all=true")">@(all ? "Open only" : "Show all")</a></div>
+    </div>
+    @if (Model.Count == 0) { <div class="empty"><span class="empty__icon">@Ui.Icon("check")</span><p class="empty__title">No follow-up @(all ? "" : "is open")</p></div> }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table hc-table">
+                <thead><tr><th scope="col">Due</th><th scope="col">Student</th><th scope="col">What</th><th scope="col">From</th><th scope="col">State</th><th scope="col"><span class="visually-hidden">Close</span></th></tr></thead>
+                <tbody>
+                    @foreach (var f in Model)
+                    {
+                        <tr class="@(f.Status == FollowUpStatus.Open && f.DueOn <= today ? "hc-row--due" : "")">
+                            <td>@f.DueOn.ToString("d MMM yyyy")</td>
+                            <td><a href="/clinic/students/@f.StudentId/history" dir="auto">@f.StudentName</a>@(f.VisitNumber is { } n ? $" · {n}" : "")</td>
+                            <td dir="auto">@(f.What ?? "Withheld (no consent)")@(f.Outcome is { } o ? $" → {o}" : "")</td>
+                            <td>@f.Source</td>
+                            <td>@f.Status@(f.DoneAt is { } d ? $" · {ClinicDayKit.DateTimeText(d)} by {f.DoneBy}" : "")</td>
+                            <td>
+                                @if (f.Status == FollowUpStatus.Open)
+                                {
+                                    <form method="post" action="/clinic/follow-ups/@f.Id" class="hc-inline">
+                                        @Html.AntiForgeryToken()<input type="hidden" name="version" value="@f.Version" />
+                                        <select class="select" name="status" aria-label="Result"><option value="@FollowUpStatus.Done">Done</option><option value="@FollowUpStatus.Cancelled">Cancelled</option></select>
+                                        <input class="input" name="outcome" maxlength="1000" required aria-label="Outcome" placeholder="Outcome" dir="auto" />
+                                        <button class="btn btn--secondary btn--sm" type="submit">Close</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

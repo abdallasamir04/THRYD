@@ -1,0 +1,68 @@
+@model SchoolManagement.Web.Services.HealthClinic.BreakGlassStartPage
+@using SchoolManagement.Web.Entities
+@*
+    Health & Clinic → Break-glass (verified Super Admin only): emergency access to one student's health record. The account
+    holder is the signed-in account: there is no name field, and nothing typed here changes who is recorded. A reason (at
+    least 20 characters) and the acknowledgement are required; the session lasts a fixed time and is logged, notified and
+    reviewed.
+*@
+@{
+    ViewData["Title"] = "Break-glass access";
+    ViewData["Nav"] = "HealthClinic";
+    var errors = ViewData.ModelState;
+    string? Error(string key) => errors.TryGetValue(key, out var e) && e.Errors.Count > 0 ? e.Errors[0].ErrorMessage : null;
+    var general = Error("");
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("break-glass")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/clinic">Health &amp; Clinic</a></li><li>Break-glass</li></ol>
+            <h1 class="page-title">Break-glass access</h1>
+            <p class="page-sub">Emergency access to one student's health record for @Model.Minutes minutes. Every access is logged, a security notice is raised, and the session is reviewed.</p>
+        </div>
+    </div>
+
+    <section class="card hc-breakglass" aria-labelledby="bg-title">
+        <div class="card__head"><div><h2 class="card__title" id="bg-title">@Model.Student.FullName</h2><p class="card__sub">@(Model.Student.ClassName ?? "Not recorded")</p></div></div>
+        <div class="card__body">
+            <dl class="hc-facts">
+                <div><dt>Recorded as</dt><dd data-bg-holder>@Model.AccountHolder (the signed-in account)</dd></div>
+                <div><dt>Individual account</dt><dd>@(Model.ActorIsIndividual ? "Yes" : "No: shared or not verified as one person's account")</dd></div>
+            </dl>
+            @if (!Model.ActorIsIndividual)
+            {
+                <p class="hc-banner hc-banner--warn" role="note">@Ui.Icon("alert-circle")<span>This account is not a verified individual account, so break-glass cannot be used on real medical records. It is available here for development and testing only.</span></p>
+            }
+            @if (general is not null) { <p class="hc-banner hc-banner--danger" role="alert">@Ui.Icon("x-circle")<span>@general</span></p> }
+            @if (Model.Active is { } active)
+            {
+                <p>You already have a running session for this student until @Ui.DateTime(active.ExpiresAt).</p>
+                <a class="btn btn--primary" href="/clinic/break-glass/sessions/@active.Id">Continue the session</a>
+            }
+            else if (Model.RealDataApproved && !Model.ActorIsIndividual)
+            {
+                <p>@SchoolManagement.Web.Services.HealthClinic.BreakGlassService.NotIndividual</p>
+            }
+            else
+            {
+                <form method="post" action="/clinic/break-glass/@Model.Student.Id" class="hc-form">
+                    @Html.AntiForgeryToken()
+                    <div class="field">
+                        <label class="label" for="bg-reason">Reason for the emergency access</label>
+                        <textarea class="textarea" id="bg-reason" name="Reason" rows="3" required minlength="@HealthBreakGlassSession.ReasonMinLength" maxlength="@HealthBreakGlassSession.ReasonMaxLength" aria-describedby="bg-reason-help">@Model.Form.Reason</textarea>
+                        <p class="hint" id="bg-reason-help">At least @HealthBreakGlassSession.ReasonMinLength characters.</p>
+                        @if (Error("Reason") is { } re) { <p class="field-error" role="alert">@re</p> }
+                    </div>
+                    <div class="field">
+                        <label class="hc-check"><input type="checkbox" name="Acknowledged" value="true" required checked="@Model.Form.Acknowledged" /> <span>I understand this access is logged, that a security notice is raised, and that the session will be reviewed.</span></label>
+                        @if (Error("Acknowledged") is { } ae) { <p class="field-error" role="alert">@ae</p> }
+                    </div>
+                    <button class="btn btn--danger" type="submit">@Ui.Icon("lock")Start break-glass access</button>
+                </form>
+            }
+        </div>
+    </section>
+</div>

@@ -14,7 +14,7 @@
         <span class="modal__icon">@Ui.Icon(Model.Info.Icon, "icon--lg")</span>
         <div>
             <h2 class="modal__title" dir="auto">@d.Description</h2>
-            <p class="modal__sub">@Model.Info.Name · @d.DutyDate.ToString("dddd d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture) · @d.StartTime.ToString("HH:mm")–@d.EndTime.ToString("HH:mm")</p>
+            <p class="modal__sub">@Model.Info.Name · @d.DutyDate.ToString("dddd d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture) · @TimeText.Range(d.StartTime, d.EndTime)</p>
         </div>
         <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
     </div>

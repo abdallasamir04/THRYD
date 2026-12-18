@@ -1,0 +1,50 @@
+@model SchoolManagement.Web.Controllers.ReasonPrompt
+@*
+    A short confirmation in the modal that records a reason or note (reject, cancel, void, clearance…). Posts to
+    Model.Action; the server checks the permission and whether the reason is required.
+*@
+@{
+    var modal = Context.Request.IsAjax();
+    if (modal) { Layout = null; }
+    else { ViewData["Title"] = Model.Title; ViewData["Nav"] = "StudentAffairs"; }
+}
+<div class="@(modal ? "modal__content saf-form" : "card form-page saf-form")">
+    <form action="@Model.Action" method="post" asp-antiforgery="true" data-ajax-form="@(modal ? "" : null)" data-loading style="display:contents">
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon(Model.Icon, "icon--lg")</span>
+            <div>
+                <h2 class="modal__title">@Model.Title</h2>
+                <p class="modal__sub">@Model.Sub</p>
+            </div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body">
+            @foreach (var (name, value) in Model.Hidden ?? [])
+            {
+                <input type="hidden" name="@name" value="@value" />
+            }
+            <div class="form-grid">
+                @if (Model.Date is { } date)
+                {
+                    <div class="field">
+                        <label class="label" for="reason-date">@date.Label <span class="req" aria-hidden="true">*</span></label>
+                        <input class="input picker" type="date" id="reason-date" name="@date.Name" value="@SaUi.Iso(date.Value)" required />
+                    </div>
+                }
+                <div class="field">
+                    <label class="label" for="reason-text">@Model.Label @if (Model.Required) { <span class="req" aria-hidden="true">*</span> }</label>
+                    <textarea class="input" id="reason-text" name="@Model.Field" rows="3" maxlength="1000" dir="auto" placeholder="@Model.Placeholder" required="@Model.Required" data-autofocus></textarea>
+                </div>
+                @foreach (var (name, label, on) in Model.Checks ?? [])
+                {
+                    <label class="switch"><input type="checkbox" name="@name" value="true" checked="@on" /><span class="switch__track" aria-hidden="true"></span><span>@label</span></label>
+                }
+            </div>
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Back</button> }
+            else { <a class="btn btn--secondary" href="javascript:history.back()">Back</a> }
+            <button class="btn @(Model.Tone == "danger" ? "btn--danger" : "btn--primary")" type="submit">@Ui.Icon(Model.Icon)@Model.Button</button>
+        </div>
+    </form>
+</div>

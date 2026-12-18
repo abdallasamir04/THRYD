@@ -1,0 +1,69 @@
+@model EvidenceListPage
+@*
+    Student Affairs → Guardians → Legal evidence: custody, guardianship and court-order documents, by state. A reviewed copy
+    means a person checked it against the original; it is not a decision about legal sufficiency.
+*@
+@{
+    ViewData["Title"] = "Legal evidence";
+    ViewData["Nav"] = "StudentAffairs";
+    var tabs = new (string Key, string Label)[]
+    {
+        ("open", "Open"), ("pending", "Awaiting review"), ("no-copy", "No copy"), ("expired", "Expired"), ("expiring", "Expiring soon"),
+        ("reviewed", "Reviewed"), ("rejected", "Rejected"), ("withdrawn", "Withdrawn"), ("all", "All"),
+    };
+}
+@section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+
+<div class="saf-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/student-affairs">Student Affairs</a></li><li><a href="/student-affairs/guardians">Guardians</a></li><li>Legal evidence</li></ol>
+            <h1 class="page-title">Legal evidence</h1>
+            <p class="page-sub">Custody orders, guardianship decisions and court orders about guardians. Record evidence from the guardian's page.</p>
+        </div>
+    </div>
+
+    <partial name="~/Views/StudentAffairs/_Nav.cshtml" model="@("guardians")" />
+    <partial name="~/Views/StudentAffairs/_GuardianTabs.cshtml" model="@("evidence")" />
+
+    <nav class="segmented" aria-label="Evidence state">
+        @foreach (var t in tabs)
+        {
+            if (t.Key == "expiring" && Model.ExpiryWarningDays is null) { continue; }
+            <a href="/student-affairs/evidence?show=@t.Key" aria-current="@(Model.Show == t.Key ? "page" : null)">@t.Label <span class="count">@Ui.Count(Model.Counts[t.Key])</span></a>
+        }
+    </nav>
+    @if (Model.ExpiryWarningDays is null)
+    {
+        <p class="faint" style="margin:0">"Expiring soon" needs a warning window. It is awaiting policy configuration in Settings → Data quality.</p>
+    }
+
+    <section class="card table-card">
+        @if (Model.Rows.Items.Count == 0)
+        {
+            <div class="empty"><span class="empty__icon">@Ui.Icon("scale")</span><p class="empty__title">No evidence in this state</p><p class="empty__text">Legal evidence is recorded from a guardian’s page and moves through review here.</p></div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table table--stack">
+                    <thead><tr><th>Document</th><th>Guardian</th><th>Students</th><th>Case</th><th>Expires</th><th>State</th></tr></thead>
+                    <tbody>
+                        @foreach (var e in Model.Rows.Items)
+                        {
+                            <tr>
+                                <td data-label="Document"><a href="/student-affairs/evidence/@e.Id"><strong>@SaLabels.EvidenceKind(e.Kind)</strong></a>@if (e.Description is not null) { <div class="faint" dir="auto">@e.Description</div> }@if (!e.HasCopy) { <div class="faint">No copy yet</div> }</td>
+                                <td data-label="Guardian"><a href="/student-affairs/guardians/@e.GuardianId" dir="auto">@e.GuardianName</a></td>
+                                <td data-label="Students" dir="auto">@e.Students</td>
+                                <td data-label="Case" dir="auto">@Html.Raw(e.CaseNumber is null ? $"<span class=\"saf-missing\">{SaLabels.NotRecorded}</span>" : System.Net.WebUtility.HtmlEncode(e.CaseNumber))</td>
+                                <td data-label="Expires">@(e.ExpiresOn is null ? "No expiry recorded" : SaUi.Day(e.ExpiresOn))</td>
+                                <td data-label="State"><span class="@SaUi.Badge(SaLabels.EvidenceTone(e.State))">@SaLabels.Evidence(e.State)</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <partial name="~/Views/StudentAffairs/_Pager.cshtml" model='PagerModel.From(Model.Rows, Model.Rows.TotalCount == 1 ? "document" : "documents")' />
+        }
+    </section>
+</div>

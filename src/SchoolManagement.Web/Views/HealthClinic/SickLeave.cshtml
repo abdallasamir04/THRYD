@@ -1,0 +1,54 @@
+@model SchoolManagement.Web.Services.HealthClinic.SickLeaveListPage
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → sick-leave certificates. Reviewers (SickLeaveReview) see every certificate; intake staff (SickLeaveReceive
+    only) see just the certificates they handed in that are still waiting, never their content.
+*@
+@{
+    ViewData["Title"] = "Sick leave · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("sick-leave")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li>Sick leave</li></ol>
+            <h1 class="page-title">Sick-leave certificates</h1>
+            <p class="page-sub">Received certificates are reviewed by the clinic. An accepted certificate asks Attendance for an excuse; nothing is excused automatically.</p>
+        </div>
+        @if (Model.CanReceive) { <div class="page-head__actions"><a class="btn btn--primary" href="/clinic/pick/sick-leave">@Ui.Icon("upload")Receive a certificate</a></div> }
+    </div>
+
+    @if (Model.IntakeOnly)
+    {
+        <p class="hc-banner" role="status">@Ui.Icon("info")<span>You can see the certificates you received that are still waiting for review.</span></p>
+    }
+    <section class="card">
+        @if (Model.Rows.Count == 0)
+        {
+            <div class="empty"><span class="empty__icon">@Ui.Icon("inbox")</span><p class="empty__title">No certificates</p></div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table table--stack hc-table">
+                    <thead><tr><th scope="col">Certificate</th><th scope="col">Student</th><th scope="col">Received</th>@if (!Model.IntakeOnly) { <th scope="col">Days</th> }<th scope="col">Status</th></tr></thead>
+                    <tbody>
+                        @foreach (var c in Model.Rows)
+                        {
+                            <tr>
+                                <td data-label="Certificate">@if (Model.IntakeOnly) { @c.Number } else { <a href="/clinic/sick-leave/@c.Id">@c.Number</a> }</td>
+                                <td data-label="Student"><span dir="auto">@c.StudentName</span><div class="person__meta">@(c.ClassName ?? HealthLabels.NotRecorded)</div></td>
+                                <td data-label="Received" class="nowrap">@ClinicVisitLabels.DateTime(c.ReceivedAt)</td>
+                                @if (!Model.IntakeOnly) { <td data-label="Days" class="nowrap">@c.FromDate?.ToString("d MMM") – @c.ToDate?.ToString("d MMM yyyy")@if (c.Late == true) { <span class="hc-pill hc-pill--warn">Late</span> }</td> }
+                                <td data-label="Status"><span class="hc-pill">@SickLeaveStatusLabels.Status(c.Status)</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>

@@ -1,0 +1,124 @@
+@model StudentDocumentsPage
+@*
+    One student's file: one row per document type (latest copy), with verify / reject / not applicable / remove, and the
+    enrolment certificates issued for the student. Files are kept outside the website folder and opened through this page.
+*@
+@{
+    var s = Model.Student;
+    ViewData["Title"] = $"Documents · {s.FullName}";
+    ViewData["Nav"] = "StudentAffairs";
+    var active = s.Status == StudentStatus.Active;
+}
+@section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+
+<div class="saf-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/student-affairs">Student Affairs</a></li><li><a href="/student-affairs/documents">Documents</a></li><li dir="auto">@s.FullName</li></ol>
+        </div>
+    </div>
+
+    <section class="saf-hero">
+        <span class="saf-hero__avatar" aria-hidden="true">@Ui.Initials(s.FullName)</span>
+        <div class="saf-hero__text">
+            <h1 class="saf-hero__name"><a href="/student-affairs/records/@s.Id" dir="auto" style="color:inherit">@s.FullName</a></h1>
+            <div class="saf-hero__meta"><span class="badge badge--class">@s.ClassName</span><span>@Model.Lines.Count(l => l.State is ItemState.Verified or ItemState.NotApplicable) of @Model.Lines.Count document types settled</span></div>
+        </div>
+        @if (Model.CanIssue && active)
+        {
+            <div class="saf-hero__actions"><a class="btn btn--primary" href="/student-affairs/documents/certificate/@s.Id" data-modal>@Ui.Icon("file-text")Enrolment certificate</a></div>
+        }
+    </section>
+    <partial name="~/Views/StudentAffairs/_Nav.cshtml" model="@("documents")" />
+
+    <div class="saf-grid">
+        <section class="card" aria-labelledby="docs-title">
+            <div class="card__head"><div><h2 class="card__title" id="docs-title">@Ui.Icon("folder")Documents</h2><p class="card__sub">PDF, PNG or JPG up to 15 MB, or a paper copy kept in the student's folder.</p></div></div>
+            <div class="card__body">
+                <ul class="saf-checklist">
+                    @foreach (var d in Model.Lines)
+                    {
+                        var css = d.State switch
+                        {
+                            ItemState.Verified or ItemState.NotApplicable => "saf-check saf-check--ok",
+                            ItemState.Rejected or ItemState.Expired => "saf-check saf-check--bad",
+                            ItemState.MissingDocument or ItemState.NotProvided or ItemState.Pending => "saf-check saf-check--wait",
+                            _ => "saf-check",
+                        };
+                        var today = SchoolTime.Current.Today;
+                        <li class="@css">
+                            <span class="saf-check__icon">@Ui.Icon(d.Status is null ? "file" : d.Status == StudentDocumentStatus.Rejected ? "file-x" : "file-check", "icon--sm")</span>
+                            <div>
+                                <div class="saf-check__title">@d.TypeName @if (d.Level != CompletenessLevel.Optional) { <span class="badge badge--neutral">@StudentCompleteness.Label(d.Level)</span> }</div>
+                                <div class="saf-check__meta">
+                                    <span class="@SaUi.Badge(StudentCompleteness.Tone(d.State))">@StudentCompleteness.Label(d.State)</span>
+                                    @if (d.OriginalSeen) { <text> · original seen</text> }
+                                    @if (d.DocumentNumber is not null) { <text> · No. @d.DocumentNumber</text> }
+                                    @if (d.ExpiryDate is { } exp) { <text> · expires @SaUi.Day(exp)</text> }
+                                    @if (d.UploadedAt is { } at) { <text> · @Ui.Date(at)@(d.UploadedBy is null ? "" : $" by {d.UploadedBy}")</text> }
+                                </div>
+                                @if (d.NotApplicableBecause is not null) { <div class="saf-check__meta">@d.NotApplicableBecause@if (d.ApplicabilityNote is not null) { <text> </text><span dir="auto">(@d.ApplicabilityNote)</span> }</div> }
+                                @if (d.RecordsComputerIssued && d.DocumentId is not null) { <div class="saf-check__meta">Computer-issued: @(d.IsComputerIssued switch { true => "yes", false => "no", _ => SaLabels.NotRecorded })</div> }
+                                @if (d.FileName is not null) { <div class="saf-check__meta"><span dir="auto">@d.FileName</span>@(d.SizeBytes is { } size ? " · " + TaskAttachmentRules.SizeLabel(size) : "")@(d.UploadedAt is { } up ? " · " + Ui.Date(up) : "")</div> }
+                                @if (d.KeptByClinic || (d.ContentProtected && d.HasFile)) { <div class="saf-check__meta saf-protected">@Ui.Icon("lock", "icon--sm")@(d.KeptByClinic ? "Kept by the clinic: opens only in Health & Clinic" : "Health or not yet classified: opens only in Health & Clinic")</div> }
+                                @if (d.StatusNote is not null) { <div class="saf-check__meta" dir="auto">@d.StatusNote</div> }
+                                else if (d.Note is not null) { <div class="saf-check__meta" dir="auto">@d.Note</div> }
+                                @if (d.FollowUp is { } f && d.State is not (ItemState.Verified or ItemState.AwaitingVerification or ItemState.NotApplicable))
+                                {
+                                    <div class="saf-check__meta saf-followup">
+                                        Follow-up: <strong>@SaLabels.FollowUp(f.Status)</strong>
+                                        @if (f.MissingReason is not null) { <text> · </text><span dir="auto">@f.MissingReason</span> }
+                                        @if (f.StaffName is not null || f.Department is not null) { <text> · </text><span dir="auto">@(f.StaffName ?? f.Department)</span> }
+                                        @if (f.DueOn is { } due) { <text> · due </text><span class="@(f.Overdue(today) ? "saf-overdue" : "")">@SaUi.Day(due)@(f.Overdue(today) ? " (overdue)" : "")</span> }
+                                    </div>
+                                }
+                                else if (d.FollowUp is null && d.ResponsibleDepartment is not null && d.State is ItemState.MissingDocument or ItemState.NotRecorded or ItemState.Rejected or ItemState.Expired) { <div class="saf-check__meta">Collected by <span dir="auto">@d.ResponsibleDepartment</span></div> }
+                            </div>
+                            <div class="saf-check__actions">
+                                @if (d.DocumentId is { } did && d.HasFile && !d.ContentProtected) { <a class="btn btn--ghost btn--sm" href="/student-affairs/documents/@did/file" target="_blank" rel="noopener">@Ui.Icon("eye", "icon--sm")View</a> }
+                                @if (Model.CanVerify && d.DocumentId is { } vid && d.Status == StudentDocumentStatus.Submitted)
+                                {
+                                    <a class="btn btn--secondary btn--sm" href="/student-affairs/documents/@vid/status/Verified" data-modal>@Ui.Icon("check", "icon--sm")Verify</a>
+                                    <a class="btn btn--ghost btn--sm" href="/student-affairs/documents/@vid/status/Rejected" data-modal>Reject</a>
+                                }
+                                @if (Model.CanManage && active && d.Status is null or StudentDocumentStatus.Rejected)
+                                {
+                                    <a class="btn btn--secondary btn--sm" href="/student-affairs/documents/upload?studentId=@s.Id&typeId=@d.TypeId" data-modal>@Ui.Icon("upload", "icon--sm")Add</a>
+                                }
+                                @if (Model.CanManage && active && d.State is ItemState.MissingDocument or ItemState.NotProvided or ItemState.Pending or ItemState.Rejected or ItemState.Expired or ItemState.NotRecorded)
+                                {
+                                    <a class="btn btn--ghost btn--sm" href="/student-affairs/documents/follow-up/@s.Id/@d.TypeId" data-modal>@Ui.Icon("clock", "icon--sm")Follow up</a>
+                                }
+                                @if (Model.CanVerify && d.Status is null) { <a class="btn btn--ghost btn--sm" href="/student-affairs/documents/waive/@s.Id/@d.TypeId" data-modal>Not applicable</a> }
+                                @if (Model.CanManage && d.DocumentId is { } rid && d.Status is not null) { <a class="btn btn--ghost btn--sm" href="/student-affairs/documents/@rid/remove" data-modal aria-label="Remove @d.TypeName">@Ui.Icon("trash", "icon--sm")</a> }
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </section>
+
+        <section class="card" aria-labelledby="cert-title">
+            <div class="card__head"><div><h2 class="card__title" id="cert-title">@Ui.Icon("file-text")Certificates issued</h2><p class="card__sub">Each print is recorded; a voided certificate prints with VOID across it.</p></div></div>
+            <div class="card__body">
+                @if (Model.Certificates.Count == 0) { <p class="saf-empty">@Ui.Icon("file-text")<span>No certificate has been issued for this student yet.</span></p> }
+                else
+                {
+                    <ul class="saf-rows">
+                        @foreach (var c in Model.Certificates)
+                        {
+                            <li class="saf-row">
+                                <div class="saf-row__main"><span class="saf-row__title num">@c.Serial</span><span class="saf-row__meta">@Ui.DateTime(c.IssuedAt)@(c.IssuedBy is null ? "" : $" · {c.IssuedBy}")</span></div>
+                                <span class="saf-row__end">
+                                    @if (c.Voided) { <span class="badge badge--neutral">Void</span> }
+                                    <a class="btn btn--ghost btn--sm" href="/student-affairs/documents/certificates/@(c.Id).pdf?print=true" target="_blank" rel="noopener">@Ui.Icon("file-pdf", "icon--sm")Print</a>
+                                    @if (!c.Voided && Model.CanIssue) { <a class="btn btn--ghost btn--sm" href="/student-affairs/documents/certificates/@c.Id/void" data-modal>Void</a> }
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </section>
+    </div>
+</div>

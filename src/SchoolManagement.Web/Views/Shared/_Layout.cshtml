@@ -1,7 +1,7 @@
 ﻿@*
     Application shell: grouped sidebar (brand + navigation) next to the workspace (glass topbar + page).
     Below 1024px the sidebar sits above the page as a compact strip (brand + one scrollable row of the same links).
-    Planned modules (Daily Operations, School QA) are shown muted with "Soon": no link, no route.
+    Planned modules (School Administration: Inventory & Assets, Finance) are shown muted with "Soon": no link, no route.
 *@
 @inject ISettingsService Settings
 @inject IDashboardService Dashboard
@@ -9,6 +9,7 @@
 @inject SchoolManagement.Web.Services.Ptc.IPtcOperationsService PtcOperations
 @inject SchoolManagement.Web.Services.Accounts.IStaffAccessEvaluator StaffAccess
 @inject Microsoft.Extensions.Options.IOptionsMonitor<SchoolManagement.Web.Services.Accounts.AccountOptions> AccountSettings
+@inject SchoolManagement.Web.Services.HealthClinic.IClinicAccess Clinic
 @{
     var operatorName = CurrentUser.Name;
     // Super Admin (Administration mode: no "Working as" identity) — full access, "Working as" optional.
@@ -32,6 +33,12 @@
     // its cards), Duty Audit, Staff Duty Records and staff duty profiles / evaluations all highlight it.
     if (current is "StaffDuty" or "MorningDuty" or "PE") current = "DutyAudit";
     var title = ViewData["Title"] as string ?? "Dashboard";
+    // Health & Clinic is a built module: switched on and with a verified sign-in, the entry opens the overview (every clinic page
+    // still checks the clinic permission itself; the Super Admin role holds only Overview, Access log, Setup and Permissions).
+    // Otherwise it is muted, never "Soon": "Off" while HealthClinic:Enabled is false (the module has no address at all, 404) and
+    // "Sign-in" in the sign-in-off / "Working as" mode, which the clinic always refuses.
+    var clinicHref = Clinic.Enabled && Clinic.Verified ? "/clinic" : null;
+    var clinicMuted = !Clinic.Enabled ? ("Off", "switched off on this server") : ("Sign-in", "requires a verified sign-in");
 
     // "Staff" and "Students" are one entry each: their landing pages lead to every submodule, so the
     // sidebar does not list them all.
@@ -43,8 +50,7 @@
             ("Students", "/students/hub", "Students", "graduation-cap", counts.Students),
             // HR: one entry, no submenu. Its landing page's section cards lead to every HR page.
             ("HR", "/hr", "HR", "briefcase", null),
-            // Discipline Policy: the Ministry's discipline regulation in English (read-only reference).
-            ("DisciplinePolicy", "/discipline-policy", "Discipline Policy", "scale", null),
+            // Discipline Policy has no entry of its own here: it opens from Students → Behavioural / Discipline → Discipline.
         }),
         ("Academics", new (string, string?, string, string, int?)[]
         {
@@ -62,15 +68,20 @@
             ("FloorAudit", "/floor-management", "Floor Management", "school", null),
             ("Tasks", "/tasks", "Tasks", "list-checks", null),
         }),
+        // School Administration: the active modules first (Health & Clinic, Student Affairs, School Policies), then the two not
+        // built yet, which have no route and show muted with "Soon" below a divider. Health & Clinic is muted only while switched
+        // off or without sign-in. Admission lives inside Student Affairs.
+        ("School Administration", new (string, string?, string, string, int?)[]
+        {
+            ("HealthClinic", clinicHref, "Health & Clinic", "activity", null),
+            ("StudentAffairs", "/student-affairs", "Student Affairs", "folder", null),
+            ("SchoolPolicies", "/school-policies", "School Policies", "file-text", null),
+            ("InventoryAssets", null, "Inventory & Assets", "layers", null),
+            ("Finance", null, "Finance", "chart", null),
+        }),
         ("Data", new (string, string?, string, string, int?)[]
         {
             ("ImportExport", "/import-export", "Import / Export", "sheet", null),
-        }),
-        ("Coming next", new (string, string?, string, string, int?)[]
-        {
-            ("SchoolQA", null, "School QA", "clipboard-check", null),
-            // Upcoming (no page or route yet): shown disabled with a "Soon" badge, like School QA.
-            ("Admission", null, "Admission", "user-plus", null),
         }),
         ("System", new (string, string?, string, string, int?)[]
         {
@@ -87,16 +98,23 @@
         if (myPtc) mine.Add(("MyPtc", "/ptc/my", "My PTC interviews", "clock", null));
         // The discipline regulation applies to every member of staff: a read-only reference, no school records.
         mine.Add(("DisciplinePolicy", "/discipline-policy", "Discipline Policy", "scale", null));
+        // The school's published policies apply to every member of staff too; managing them needs a School Policies permission.
+        mine.Add(("SchoolPolicies", "/school-policies", "School Policies", "file-text", null));
         var modules = new List<(string, string?, string, string, int?)>();
         if (access!.FloorTeam) modules.Add(("FloorAudit", "/floor-management", "Floor Management", "school", null));
         if (access.DutyAudit) modules.Add(("DutyAudit", "/duties", "Duties", "shield-check", null));
         if (access.OrgStructure) modules.Add(("Management", "/management", "Management", "briefcase", null));
         if (access.Hr) modules.Add(("HR", "/hr", "HR", "briefcase", null));
         if (access.StudentRecords) { modules.Add(("Students", "/students/hub", "Students", "graduation-cap", null)); modules.Add(("Classes", "/classes", "Classes", "door", null)); }
+        if (access.HealthClinic) modules.Add(("HealthClinic", "/clinic", "Health & Clinic", "activity", null));
+        if (access.StudentAffairs) modules.Add(("StudentAffairs", "/student-affairs", "Student Affairs", "folder", null));
         groups = modules.Count == 0
             ? [("You", mine.ToArray())]
             : [("You", mine.ToArray()), ("Modules", modules.ToArray())];
     }
+    // The Discipline Policy page highlights Students (it opens from Students → Behavioural / Discipline → Discipline), unless
+    // the sidebar lists it itself: a signed-in staff member keeps it under "You" (the regulation applies to all staff).
+    if (current == "DisciplinePolicy" && !groups.Any(g => g.Items.Any(i => i.Key == current))) current = "Students";
     var group = current == "Dashboard" ? "Overview"
         : groups.FirstOrDefault(g => g.Items.Any(i => i.Key == current)).Title ?? "";
     var flash = TempData[SchoolManagement.Web.Controllers.AppController.ToastKey] as string;
@@ -128,6 +146,7 @@
     <link rel="stylesheet" href="~/css/staff-profile.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/floor-management.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/skeleton.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/health-notices.css" asp-append-version="true" />
     <link rel="icon" type="image/png" href="~/img/logo-mark.png" asp-append-version="true" />
     @await RenderSectionAsync("Head", required: false)
     @* Shared design system: after the module stylesheets, so landing cards, headers, tabs, tiles and panels match everywhere. *@
@@ -162,10 +181,21 @@
                     <details class="nav__section" open>
                         <summary class="nav__summary" id="@id"><span>@groupTitle</span>@Ui.Icon("chevron-down")</summary>
                         <ul class="nav__list" aria-labelledby="@id">
+                            @{ var plannedStarted = false; }
                             @foreach (var (key, href, label, icon, count) in items)
                             {
-                                <li>
-                                    @if (href is null)
+                                // The modules not built yet sit together below a divider (School Administration: Inventory & Assets, Finance).
+                                var firstPlanned = href is null && key != "HealthClinic" && !plannedStarted && items.Any(i => i.Href is not null);
+                                if (href is null && key != "HealthClinic") plannedStarted = true;
+                                <li class="@(firstPlanned ? "nav__planned-start" : null)">
+                                    @if (href is null && key == "HealthClinic")
+                                    {
+                                        <span class="nav__link nav__link--planned" aria-disabled="true" title="Health &amp; Clinic @clinicMuted.Item2">
+                                            @Ui.Icon(icon)<span>@label</span>
+                                            <span class="nav__soon">@clinicMuted.Item1<span class="visually-hidden"> — @clinicMuted.Item2</span></span>
+                                        </span>
+                                    }
+                                    else if (href is null)
                                     {
                                         <span class="nav__link nav__link--planned" aria-disabled="true">
                                             @Ui.Icon(icon)<span>@label</span>
@@ -214,7 +244,7 @@
                     <p class="trail">
                         <span class="trail__group">@group</span>
                         <span class="trail__sep" aria-hidden="true">/</span>
-                        <span class="trail__page">@title</span>
+                        <span class="trail__page" title="@title">@title</span>
                     </p>
                 </div>
                 <div class="topbar__actions">
@@ -320,6 +350,7 @@
     <script src="~/js/staff.js" asp-append-version="true"></script>
     <script src="~/js/tasks.js" asp-append-version="true"></script>
     <script src="~/js/app.js" asp-append-version="true"></script>
+    <script src="~/js/health-notices.js" asp-append-version="true"></script>
     <script src="~/js/student-photo.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

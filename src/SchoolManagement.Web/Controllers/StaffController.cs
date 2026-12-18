@@ -10,9 +10,9 @@ namespace SchoolManagement.Web.Controllers;
 /// <summary>Staff & Departments management, duty history and supervisor evaluations.</summary>
 [Route("staff")]
 public class StaffController(IStaffDutyService staffDuty, IDutyService duties, IWorkloadService workload, ITeacherService teachers, ICurrentUser currentUser,
-    IDepartmentService departments, IManagementService management, IManagementTaskService tasks, ITimetableService timetable, IClassTeamService classTeams,
+    IDepartmentService departments, IManagementService management, IManagementTaskService tasks, ITimetableService timetable,
     IStaffDirectoryService directory, IStaffEmploymentService employment, IDutyAuditAccess dutyAudit,
-    Services.OrgStructure.IOrgStructureService org, Services.OrgStructure.IOrgStructureAccess orgAccess) : AppController
+    Services.OrgStructure.IOrgStructureAccess orgAccess) : AppController
 {
     /// <summary>
     /// Staff landing page: choose Academic Staff or Management Team. ?view=duties (the old Staff Duty Records

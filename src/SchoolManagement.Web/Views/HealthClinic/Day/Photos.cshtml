@@ -1,0 +1,96 @@
+@model SchoolManagement.Web.Services.HealthClinic.VisitPhotosPage
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → medical photos of a visit. Separate permissions (capture, view, manage). Saved encrypted outside the web
+    root after location and camera data are removed; never public, never in messages or exports; every view and download is
+    logged. Without photo consent, a photo can be taken only in a declared emergency, with a reason.
+*@
+@{
+    ViewData["Title"] = $"Photos · {Model.Visit.Number}";
+    ViewData["Nav"] = "HealthClinic";
+    var v = Model.Visit;
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("care")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/queue">Queue</a></li><li>Photos</li></ol>
+            <h1 class="page-title">Medical photos</h1>
+            <p class="page-sub">Kept @Model.RetentionYears years after capture unless under a legal hold. Photo consent: @Model.ConsentText.</p>
+        </div>
+    </div>
+    <partial name="~/Views/HealthClinic/Day/_Care.cshtml" model="@((v, "photos"))" />
+    <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
+
+    @if (Model.CanCapture)
+    {
+        <section class="card hc-form-card" aria-labelledby="ph-new">
+            <div class="card__head"><h2 class="card__title" id="ph-new">@Ui.Icon("camera")Take or add a photo</h2></div>
+            @if (!Model.ConsentCoversPhotos)
+            {
+                <p class="hc-banner hc-banner--warn">@Ui.Icon("lock")<span>The guardian's consent does not cover medical photographs. A photo can be taken only during a declared emergency, with the reason.</span></p>
+            }
+            <form method="post" action="/clinic/visits/@v.VisitId/photos" enctype="multipart/form-data" class="hc-form" data-hc-photo data-loading>
+                @Html.AntiForgeryToken()
+                <div class="form-grid form-grid--2">
+                    <div class="field"><label class="label" for="ph-cat">What it shows</label><select class="select" id="ph-cat" name="Category">@foreach (var c in Enum.GetValues<ClinicAttachmentCategory>()) { <option value="@c">@ClinicDayLabels.Attachment(c)</option> }</select></div>
+                    @if (Model.Injuries.Count > 0)
+                    {
+                        <div class="field"><label class="label" for="ph-inj">Injury report</label><select class="select" id="ph-inj" name="InjuryReportId"><option value="">Not linked</option>@foreach (var (id, num) in Model.Injuries) { <option value="@id">@num</option> }</select></div>
+                    }
+                    <div class="field hc-span"><label class="label" for="ph-desc">Description</label><input class="input" id="ph-desc" name="Description" maxlength="500" dir="auto" /></div>
+                    @if (!Model.ConsentCoversPhotos)
+                    {
+                        <div class="field hc-span"><label class="label" for="ph-er">Emergency reason</label><input class="input" id="ph-er" name="EmergencyReason" maxlength="500" dir="auto" /></div>
+                    }
+                    <div class="field hc-span">
+                        <label class="label" for="ph-file">Photo (camera or file, JPG or PNG)</label>
+                        <input class="input" id="ph-file" name="file" type="file" accept="image/jpeg,image/png" capture="environment" required />
+                        <p class="hint">On a phone or tablet this opens the camera. Check the preview; choose again to retake.</p>
+                        <img class="hc-photo-preview" alt="Preview of the chosen photo" hidden />
+                    </div>
+                </div>
+                <div class="hc-form__foot"><button class="btn btn--primary" type="submit">@Ui.Icon("check")Save photo</button></div>
+            </form>
+        </section>
+    }
+
+    <section class="card" aria-labelledby="ph-list">
+        <div class="card__head"><h2 class="card__title" id="ph-list">@Ui.Icon("image")Photos on this visit</h2></div>
+        <div class="card__body">
+            @if (Model.Photos.Count == 0) { <p class="hc-muted">No photo.</p> }
+            else
+            {
+                <ul class="hc-photos">
+                    @foreach (var p in Model.Photos)
+                    {
+                        var gone = p.RemovedAt is not null || p.DestroyedAt is not null;
+                        <li class="hc-photo">
+                            @if (Model.CanView && !gone)
+                            {
+                                <details><summary class="btn btn--secondary btn--sm">View (logged)</summary><img src="/clinic/photos/@p.Id" alt="@ClinicDayLabels.Attachment(p.Category) photo" loading="lazy" class="hc-photo__img" /></details>
+                                <a class="btn btn--ghost btn--sm" href="/clinic/photos/@p.Id?download=true" rel="nofollow">Download (logged)</a>
+                            }
+                            <p><strong>@ClinicDayLabels.Attachment(p.Category)</strong> · @ClinicDayKit.DateTimeText(p.CapturedAt) · @p.By</p>
+                            @if (p.Description is { } d) { <p dir="auto">@d</p> }
+                            <p class="hc-muted">Keep until @p.RetainUntil.ToString("d MMM yyyy")@(p.LegalHold ? " · legal hold" : "")@(p.EmergencyBasis ? " · taken under the emergency basis" : "")</p>
+                            @if (p.DestroyedAt is { } dd) { <p class="hc-muted">File securely deleted @ClinicDayKit.DateTimeText(dd)</p> }
+                            else if (p.RemovedAt is { } rm) { <p class="hc-muted">Removed @ClinicDayKit.DateTimeText(rm): @p.RemovedReason</p> }
+                            @if (Model.CanManage && p.DestroyedAt is null)
+                            {
+                                <form method="post" action="/clinic/photos/@p.Id/hold" class="hc-inline">@Html.AntiForgeryToken()<input type="hidden" name="visitId" value="@v.VisitId" /><input type="hidden" name="hold" value="@((!p.LegalHold).ToString().ToLowerInvariant())" /><input class="input" name="reason" maxlength="300" required aria-label="Reason" placeholder="Reason" dir="auto" /><button class="btn btn--ghost btn--sm" type="submit">@(p.LegalHold ? "Release hold" : "Legal hold")</button></form>
+                                @if (!gone && !p.LegalHold)
+                                {
+                                    <form method="post" action="/clinic/photos/@p.Id/remove" class="hc-inline">@Html.AntiForgeryToken()<input type="hidden" name="visitId" value="@v.VisitId" /><input class="input" name="reason" maxlength="300" required aria-label="Reason for removal" placeholder="Reason" dir="auto" /><button class="btn btn--ghost btn--sm" type="submit">Remove</button></form>
+                                }
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </section>
+</div>
+@section Scripts { <script src="~/js/clinic-day.js" asp-append-version="true"></script> }

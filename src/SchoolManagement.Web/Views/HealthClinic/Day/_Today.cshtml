@@ -1,0 +1,214 @@
+@model SchoolManagement.Web.Services.HealthClinic.ClinicDashboard
+@using SchoolManagement.Web.Services.HealthClinic
+@inject IClinicAccess Clinic
+@*
+    The live part of Health & Clinic → Today (refreshed in place). Same layout system as the Overview: the status strip, alerts, then
+    rows of two equal panels, each with the same anatomy (head with a total, four figures, foot with a note and a link):
+    care | urgency, then who is where and the beds (names only with the board permission, full width), guardians | medication,
+    staff | outcomes and follow-ups. Every figure is a count of recorded data; nothing is estimated.
+*@
+@{
+    var c = Model.Clinic;
+    var p = c.Profile;
+    var canBoard = Model.ShowNames;
+    var canMessages = await Clinic.HasAnyAsync(default, ClinicPermission.NotificationsView, ClinicPermission.NotificationsSend);
+    var canStock = await Clinic.HasAnyAsync(default, ClinicPermission.StockView, ClinicPermission.StockManage);
+    var canFollow = await Clinic.HasAsync(ClinicPermission.FollowUpsManage);
+    var canRegister = await Clinic.HasAsync(ClinicPermission.ReportsView);
+    var canSetup = await Clinic.HasAsync(ClinicPermission.SetupManage);
+    var canStaff = await Clinic.HasAnyAsync(default, ClinicPermission.StaffManage, ClinicPermission.DutyCheckIn, ClinicPermission.CredentialsVerify);
+    var canErrors = await Clinic.HasAnyAsync(default, ClinicPermission.MedicationErrorsReport, ClinicPermission.MedicationErrorsReview);
+    string? Link(string href, bool allowed) => allowed ? href : null;
+    var statusActions = new List<ClinicStatusAction>();
+    if (canBoard) { statusActions.Add(new("/clinic/queue", "list-checks", "Queue")); statusActions.Add(new("/clinic/board", "grid", "Clinic board")); }
+    var statusCard = ClinicStatusCard.From(Model, "t-status", canSetup, statusActions, null,
+        new(Beds: Link("/clinic/observation", await Clinic.HasAnyAsync(default, ClinicPermission.ObservationManage, ClinicPermission.BoardView)),
+            Staff: Link("/clinic/staff", canStaff), InClinic: Link("/clinic/queue", canBoard)));
+    var nurses = Model.OnDuty.Count(x => x.Role == ClinicStaffRole.Nurse);
+    var doctors = Model.OnDuty.Count(x => x.Role == ClinicStaffRole.Doctor);
+    var others = Model.OnDuty.Count - nurses - doctors;
+    var unverified = Model.OnDuty.Count(x => x.Role == ClinicStaffRole.Doctor && !x.Verified);
+    var open = c.Status == ClinicOperatingStatus.Open;
+}
+
+@* Current clinic status *@
+<partial name="~/Views/HealthClinic/_ClinicStatus.cshtml" model="@statusCard" />
+
+@if (Model.NoDoctorOnDuty)
+{
+    <p class="hc-banner hc-banner--warn" role="status">@Ui.Icon("user-x")<span>No doctor is checked in. Prescriptions and consultations need a doctor; in an emergency call @(p.AmbulanceNumber ?? "emergency services") without waiting.</span></p>
+}
+@if (Model.NoNurseOnDuty)
+{
+    <p class="hc-banner hc-banner--warn" role="status">@Ui.Icon("user-x")<span>No nurse is checked in.</span></p>
+}
+@if (Model.Overdue.Count > 0)
+{
+    <section class="hc-panel hc-panel--alert" aria-labelledby="t-overdue">
+        <div class="hc-panel__head"><h2 class="hc-panel__title" id="t-overdue">@Ui.Icon("clock")Needs attention now</h2><span class="hc-panel__total"><strong>@Model.Overdue.Count</strong> overdue</span></div>
+        <ul class="hc-list hc-list--alerts">@foreach (var o in Model.Overdue) { <li dir="auto">@o</li> }</ul>
+    </section>
+}
+
+@* Row 1: clinical overview *@
+<div class="hc-row">
+    <section class="hc-panel" aria-labelledby="t-flow">
+        <div class="hc-panel__head">
+            <h2 class="hc-panel__title" id="t-flow">@Ui.Icon("stethoscope")Students in care</h2>
+            <span class="hc-panel__total"><strong>@Model.InClinicNow</strong> in the clinic now</span>
+        </div>
+        <div class="hc-kpis">
+            @ClinicUi.Kpi("Waiting", Model.Waiting, Link("/clinic/queue", canBoard), Model.Waiting > 0 ? "warn" : "")
+            @ClinicUi.Kpi("With the nurse", Model.WithNurse, Link("/clinic/queue", canBoard))
+            @ClinicUi.Kpi("With the doctor", Model.WithDoctor + Model.WaitingForDoctor, Link("/clinic/queue", canBoard))
+            @ClinicUi.Kpi("Under observation", Model.InObservation, Link("/clinic/observation", canBoard))
+        </div>
+        <div class="hc-panel__foot">
+            <span>@(Model.WaitingForDoctor > 0 ? $"{Model.WaitingForDoctor} waiting for the doctor" : "Nobody waiting for the doctor")@(Model.AverageWait is { } w ? $" · average wait {w}" : "")</span>
+            @if (canBoard) { <a href="/clinic/queue">Open the queue</a> }
+        </div>
+    </section>
+    <section class="hc-panel @(Model.Emergencies > 0 ? "hc-panel--alert" : "")" aria-labelledby="t-urg">
+        <div class="hc-panel__head">
+            <h2 class="hc-panel__title" id="t-urg">@Ui.Icon("siren")Urgency &amp; emergencies</h2>
+            <span class="hc-panel__total"><strong>@Model.VisitsToday</strong> visit@(Model.VisitsToday == 1 ? "" : "s") today</span>
+        </div>
+        <div class="hc-kpis">
+            @ClinicUi.Kpi("Emergencies now", Model.Emergencies, Link("/clinic/queue", canBoard), Model.Emergencies > 0 ? "bad" : "")
+            @ClinicUi.Kpi("Urgent now", Model.Urgent, Link("/clinic/queue", canBoard), Model.Urgent > 0 ? "warn" : "")
+            @ClinicUi.Kpi("Overdue checks", Model.Overdue.Count, Link("/clinic/queue", canBoard), Model.Overdue.Count > 0 ? "warn" : "")
+            @ClinicUi.Kpi("Essential equipment out", Model.EssentialOutOfService, Link("/clinic/setup#facilities", canSetup), Model.EssentialOutOfService > 0 ? "bad" : "")
+        </div>
+        <div class="hc-panel__foot">
+            <span>Ambulance @(p.AmbulanceNumber is { Length: > 0 } amb ? amb : "number not set")</span>
+            @if (canRegister) { <a href="/clinic/register">Clinic register</a> }
+        </div>
+    </section>
+</div>
+
+@if (Model.ShowNames)
+{
+    <section class="card" aria-labelledby="t-who">
+        <div class="card__head"><h2 class="card__title" id="t-who">@Ui.Icon("activity")Who is where</h2><span class="hc-count">@Model.Queue.Count</span></div>
+        @if (Model.Queue.Count == 0)
+        {
+            <div class="card__body"><p class="hc-empty hc-empty--ok">@Ui.Icon("check")<span><strong>No student is in the clinic.</strong>Students received at reception appear here.</span></p></div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table hc-table">
+                    <thead><tr><th scope="col">Student</th><th scope="col">Urgency</th><th scope="col">Step</th><th scope="col">Waiting</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in Model.Queue)
+                        {
+                            <tr class="@(r.Urgency == ClinicUrgency.Emergency ? "hc-row--emergency" : "")">
+                                <td><a href="/clinic/visits/@r.VisitId" dir="auto">@r.StudentName</a><span class="hc-muted"> · @(r.ClassName ?? "")</span></td>
+                                <td><span class="hc-urg @ClinicDayLabels.UrgencyCss(r.Urgency)">@ClinicDayLabels.Urgency(r.Urgency)</span></td>
+                                <td>@ClinicDayLabels.Stage(r.Stage)@(r.Bed is { } b ? $" · bed {b}" : "")</td>
+                                <td>@r.Waiting @if (r.WaitingTooLong) { <span class="hc-pill hc-pill--warn">Long wait</span> }</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+    <section class="card" aria-labelledby="t-beds">
+        <div class="card__head"><h2 class="card__title" id="t-beds">@Ui.Icon("bed")Observation beds</h2><a class="btn btn--ghost btn--sm" href="/clinic/observation">Observation</a></div>
+        <div class="card__body">
+            @if (Model.Beds.Count == 0)
+            {
+                <p class="hc-empty">@Ui.Icon("bed")<span><strong>No observation bed is set up.</strong>Beds are added on Clinic setup.</span></p>
+            }
+            else
+            {
+                <ul class="hc-beds">
+                    @foreach (var b in Model.Beds)
+                    {
+                        <li class="hc-bed hc-bed--@b.Status.ToString().ToLowerInvariant()"><strong>@b.Label</strong><span class="hc-muted">@ClinicDayLabels.Bed(b.Status)</span>@if (b.Occupant is { } o) { <span dir="auto">@o</span> }</li>
+                    }
+                </ul>
+            }
+        </div>
+    </section>
+}
+
+@* Row 2: operational coordination *@
+<div class="hc-row">
+    <section class="hc-panel" aria-labelledby="t-guard">
+        <div class="hc-panel__head">
+            <h2 class="hc-panel__title" id="t-guard">@Ui.Icon("log-out")Guardians &amp; referrals</h2>
+            <span class="hc-panel__total"><strong>@(Model.AwaitingGuardian + Model.NotificationsPending)</strong> to follow up</span>
+        </div>
+        <div class="hc-kpis">
+            @ClinicUi.Kpi("Waiting for a guardian", Model.AwaitingGuardian, Link("/clinic/queue", canBoard), Model.AwaitingGuardian > 0 ? "warn" : "")
+            @ClinicUi.Kpi("Guardians to call", Model.NotificationsPending, Link("/clinic/notifications?filter=pending", canMessages), Model.NotificationsPending > 0 ? "warn" : "")
+            @ClinicUi.Kpi("Messages failed", Model.NotificationsFailed, Link("/clinic/notifications?filter=failed", canMessages), Model.NotificationsFailed > 0 ? "bad" : "")
+            @ClinicUi.Kpi("Referrals pending", Model.ReferralsPending, Link("/clinic/queue", canBoard), Model.ReferralsPending > 0 ? "warn" : "")
+        </div>
+        <div class="hc-panel__foot">
+            <span>Delivered only when the provider confirms it</span>
+            @if (canMessages) { <a href="/clinic/notifications">Guardian messages</a> }
+        </div>
+    </section>
+    <section class="hc-panel" aria-labelledby="t-stock">
+        <div class="hc-panel__head">
+            <h2 class="hc-panel__title" id="t-stock">@Ui.Icon("pill")Medication &amp; stock</h2>
+            <span class="hc-panel__total"><strong>@Model.MedicationAlerts</strong> medication event@(Model.MedicationAlerts == 1 ? "" : "s") today</span>
+        </div>
+        <div class="hc-kpis">
+            @ClinicUi.Kpi("Reactions and error reports", Model.MedicationAlerts, Link("/clinic/medications/errors", canErrors), Model.MedicationAlerts > 0 ? "warn" : "")
+            @ClinicUi.Kpi("Low stock", Model.LowStock, Link("/clinic/stock", canStock), Model.LowStock > 0 ? "warn" : "")
+            @ClinicUi.Kpi("Expiring in 30 days", Model.ExpiringStock, Link("/clinic/stock", canStock), Model.ExpiringStock > 0 ? "warn" : "")
+            @ClinicUi.Kpi("Expired in stock", Model.ExpiredStock, Link("/clinic/stock", canStock), Model.ExpiredStock > 0 ? "bad" : "")
+        </div>
+        <div class="hc-panel__foot">
+            <span>Medication events recorded today</span>
+            @if (canStock) { <a href="/clinic/stock">Medicine stock</a> }
+        </div>
+    </section>
+</div>
+
+@* Row 3: staff, outcomes and follow-ups *@
+<div class="hc-row">
+    <section class="hc-panel" aria-labelledby="t-duty">
+        <div class="hc-panel__head">
+            <h2 class="hc-panel__title" id="t-duty">@Ui.Icon("users")Medical staff on duty</h2>
+            <span class="hc-panel__total"><strong>@Model.OnDuty.Count</strong> checked in</span>
+        </div>
+        <div class="hc-kpis">
+            @ClinicUi.Kpi("Nurses", nurses, Link("/clinic/staff", canStaff), nurses == 0 && open ? "warn" : "")
+            @ClinicUi.Kpi("Doctors", doctors, Link("/clinic/staff", canStaff), doctors == 0 && open ? "warn" : "")
+            @ClinicUi.Kpi("Other clinic staff", others, Link("/clinic/staff", canStaff))
+            @ClinicUi.Kpi("Licences not verified", unverified, Link("/clinic/staff", canStaff), unverified > 0 ? "warn" : "")
+        </div>
+        <div class="hc-panel__foot">
+            @if (Model.OnDuty.Count == 0)
+            {
+                <span>Nobody is checked in</span>
+            }
+            else
+            {
+                <span class="hc-panel__people">@foreach (var s in Model.OnDuty) { <span><strong dir="auto">@s.Name</strong> @ClinicDayLabels.Role(s.Role), since @ClinicDayKit.Time(s.CheckedInAt)</span> }</span>
+            }
+            @if (canStaff) { <a href="/clinic/staff">Staff &amp; duty</a> }
+        </div>
+    </section>
+    <section class="hc-panel" aria-labelledby="t-follow">
+        <div class="hc-panel__head">
+            <h2 class="hc-panel__title" id="t-follow">@Ui.Icon("clipboard-check")Outcomes &amp; follow-ups</h2>
+            <span class="hc-panel__total"><strong>@(Model.ReturnedToClassToday + Model.SentHomeToday + Model.ReferredToday)</strong> discharged today</span>
+        </div>
+        <div class="hc-kpis">
+            @ClinicUi.Kpi("Returned to class", Model.ReturnedToClassToday, Link("/clinic/register", canRegister))
+            @ClinicUi.Kpi("Sent home", Model.SentHomeToday, Link("/clinic/register", canRegister))
+            @ClinicUi.Kpi("Referred to hospital", Model.ReferredToday, Link("/clinic/register", canRegister))
+            @ClinicUi.Kpi("Follow-ups due", Model.FollowUpsDue, Link("/clinic/follow-ups", canFollow), Model.FollowUpsDue > 0 ? "warn" : "")
+        </div>
+        <div class="hc-panel__foot">
+            <span>From discharges recorded today</span>
+            @if (canFollow) { <a href="/clinic/follow-ups">All follow-ups</a> }
+        </div>
+    </section>
+</div>

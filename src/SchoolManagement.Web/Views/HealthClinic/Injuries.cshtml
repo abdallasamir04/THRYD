@@ -1,0 +1,50 @@
+@model IReadOnlyList<SchoolManagement.Web.Services.HealthClinic.InjuryRow>
+@using SchoolManagement.Web.Services.HealthClinic
+@inject IClinicAccess Clinic
+@* Health & Clinic → injury reports (InjuriesReport or InjuriesReview). Only operational facts are listed. *@
+@{
+    ViewData["Title"] = "Injuries · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    var canReport = await Clinic.HasAsync(ClinicPermission.InjuriesReport);
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("injuries")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li>Injuries</li></ol>
+            <h1 class="page-title">Injury reports</h1>
+            <p class="page-sub">Injuries seen by the clinic. A report can be linked to an incident recorded in Behaviour; nothing is copied either way.</p>
+        </div>
+        @if (canReport) { <div class="page-head__actions"><a class="btn btn--primary" href="/clinic/pick/injury">@Ui.Icon("plus")New report</a></div> }
+    </div>
+
+    <section class="card">
+        @if (Model.Count == 0)
+        {
+            <div class="empty"><span class="empty__icon">@Ui.Icon("inbox")</span><p class="empty__title">No injury reports</p></div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table table--stack hc-table">
+                    <thead><tr><th scope="col">Report</th><th scope="col">Student</th><th scope="col">When</th><th scope="col">Where</th><th scope="col">Status</th><th scope="col">Incident</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in Model)
+                        {
+                            <tr>
+                                <td data-label="Report"><a href="/clinic/injuries/@r.Id">@r.Number</a></td>
+                                <td data-label="Student"><span dir="auto">@r.StudentName</span><div class="person__meta">@(r.ClassName ?? HealthLabels.NotRecorded)</div></td>
+                                <td data-label="When" class="nowrap">@ClinicVisitLabels.DateTime(r.OccurredAt)</td>
+                                <td data-label="Where">@InjuryLabels.Location(r.Location)</td>
+                                <td data-label="Status"><span class="hc-pill">@InjuryLabels.Status(r.Status)</span></td>
+                                <td data-label="Incident">@(r.IncidentReference ?? "—")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>

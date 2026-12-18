@@ -1,0 +1,174 @@
+@model AdmissionForm
+@*
+    New inquiry / application, or its edit. Only the child's name, grade, year and one guardian with a phone are required;
+    everything else stays "Not recorded" until the family provides it.
+*@
+@{
+    var modal = Context.Request.IsAjax();
+    var heading = Model.Id is not null ? "Edit application" : Model.AsApplication ? "New application" : "Record an inquiry";
+    if (modal) { Layout = null; }
+    else { ViewData["Title"] = heading; ViewData["Nav"] = "StudentAffairs"; }
+}
+@if (!modal)
+{
+    @section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+}
+@if (!modal)
+{
+    <div class="page-head"><div class="page-head__text">
+        <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/student-affairs">Student Affairs</a></li><li><a href="/student-affairs/admissions">Admissions</a></li><li>@heading</li></ol>
+        <h1 class="page-title">@heading</h1></div></div>
+}
+<div class="@(modal ? "modal__content saf-form" : "card form-page saf-form")" data-modal-wide>
+    <form action="/student-affairs/admissions/save" method="post" asp-antiforgery="true" data-ajax-form="@(modal ? "" : null)" data-loading autocomplete="off" style="display:contents">
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon(Model.AsApplication ? "user-plus" : "phone", "icon--lg")</span>
+            <div>
+                <h2 class="modal__title">@heading</h2>
+                <p class="modal__sub">@(Model.AsApplication ? "A family applies for a place. Documents and the assessment follow on the application." : "A family asks about a place. It can become an application later.")</p>
+            </div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body">
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px"></div>
+            <input type="hidden" asp-for="Id" />
+            <input type="hidden" asp-for="AsApplication" />
+            <div class="form-grid">
+                <fieldset class="saf-fieldset">
+                    <legend>Place applied for</legend>
+                    <div class="form-grid form-grid--2">
+                        <div class="field">
+                            <label class="label" asp-for="AcademicYearId">Academic year <span class="req" aria-hidden="true">*</span></label>
+                            <select class="select" asp-for="AcademicYearId">
+                                <option value="">Choose…</option>
+                                @foreach (var (id, name) in Model.Years) { <option value="@id">@name</option> }
+                            </select>
+                            <span asp-validation-for="AcademicYearId" class="field-validation-error"></span>
+                            @if (Model.Years.Count == 0) { <p class="hint">No academic year exists yet. Add one in the academic calendar first.</p> }
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="TargetGrade">Grade <span class="req" aria-hidden="true">*</span></label>
+                            <select class="select" asp-for="TargetGrade">
+                                <option value="">Choose…</option>
+                                @foreach (var (code, label) in Model.Grades) { <option value="@code">@label</option> }
+                            </select>
+                            <span asp-validation-for="TargetGrade" class="field-validation-error"></span>
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="AdmissionPeriodId">Admission period</label>
+                            <select class="select" asp-for="AdmissionPeriodId">
+                                <option value="">None</option>
+                                @foreach (var (id, name, _) in Model.Periods) { <option value="@id">@name</option> }
+                            </select>
+                            <span asp-validation-for="AdmissionPeriodId" class="field-validation-error"></span>
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="Source">How they came to us</label>
+                            <select class="select" asp-for="Source">
+                                @foreach (var src in Enum.GetValues<AdmissionSource>()) { <option value="@src">@SaLabels.Source(src)</option> }
+                            </select>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <fieldset class="saf-fieldset">
+                    <legend>Child</legend>
+                    <div class="form-grid form-grid--2">
+                        <div class="field">
+                            <label class="label" asp-for="ApplicantName">Full name <span class="req" aria-hidden="true">*</span></label>
+                            <input class="input" asp-for="ApplicantName" dir="auto" maxlength="150" data-autofocus />
+                            <span asp-validation-for="ApplicantName" class="field-validation-error"></span>
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="ApplicantNameAr">Full name in Arabic</label>
+                            <input class="input" asp-for="ApplicantNameAr" dir="rtl" maxlength="150" />
+                        </div>
+                        <div class="field">
+                            <label class="label" for="BirthDate">Date of birth</label>
+                            <input class="input picker" type="date" id="BirthDate" name="BirthDate" value="@SaUi.Iso(Model.BirthDate)" />
+                            <span asp-validation-for="BirthDate" class="field-validation-error"></span>
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="Gender">Gender</label>
+                            <select class="select" asp-for="Gender"><option value="">Not recorded</option><option value="Male">Male</option><option value="Female">Female</option></select>
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="Nationality">Nationality</label>
+                            <input class="input" asp-for="Nationality" maxlength="60" />
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="NationalId">National ID</label>
+                            <input class="input" asp-for="NationalId" inputmode="numeric" maxlength="20" />
+                            <span asp-validation-for="NationalId" class="field-validation-error"></span>
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="PreviousSchool">Previous school</label>
+                            <input class="input" asp-for="PreviousSchool" dir="auto" maxlength="150" />
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="PreviousGrade">Grade there</label>
+                            <input class="input" asp-for="PreviousGrade" maxlength="30" />
+                        </div>
+                    </div>
+                </fieldset>
+
+                <fieldset class="saf-fieldset">
+                    <legend>Guardians</legend>
+                    <div class="form-grid form-grid--2">
+                        <div class="field">
+                            <label class="label" asp-for="Guardian1Name">Guardian name <span class="req" aria-hidden="true">*</span></label>
+                            <input class="input" asp-for="Guardian1Name" dir="auto" maxlength="150" />
+                            <span asp-validation-for="Guardian1Name" class="field-validation-error"></span>
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="Guardian1Relationship">Relationship</label>
+                            <select class="select" asp-for="Guardian1Relationship">
+                                @foreach (var r in Enum.GetValues<GuardianRelationship>()) { <option value="@r">@SaLabels.Relationship(r)</option> }
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="Guardian1Phone">Phone <span class="req" aria-hidden="true">*</span></label>
+                            <input class="input" asp-for="Guardian1Phone" type="tel" inputmode="tel" maxlength="30" />
+                            <span asp-validation-for="Guardian1Phone" class="field-validation-error"></span>
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="Guardian1Email">E-mail</label>
+                            <input class="input" asp-for="Guardian1Email" type="email" maxlength="150" />
+                            <span asp-validation-for="Guardian1Email" class="field-validation-error"></span>
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="Guardian2Name">Second guardian</label>
+                            <input class="input" asp-for="Guardian2Name" dir="auto" maxlength="150" />
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="Guardian2Relationship">Relationship</label>
+                            <select class="select" asp-for="Guardian2Relationship">
+                                <option value="">Not recorded</option>
+                                @foreach (var r in Enum.GetValues<GuardianRelationship>()) { <option value="@r">@SaLabels.Relationship(r)</option> }
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="Guardian2Phone">Phone</label>
+                            <input class="input" asp-for="Guardian2Phone" type="tel" inputmode="tel" maxlength="30" />
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="Guardian2Email">E-mail</label>
+                            <input class="input" asp-for="Guardian2Email" type="email" maxlength="150" />
+                            <span asp-validation-for="Guardian2Email" class="field-validation-error"></span>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <div class="field">
+                    <label class="label" asp-for="Notes">Notes</label>
+                    <textarea class="input" asp-for="Notes" rows="3" maxlength="2000" dir="auto"></textarea>
+                </div>
+            </div>
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Cancel</button> }
+            else { <a class="btn btn--secondary" href="/student-affairs/admissions">Cancel</a> }
+            <button class="btn btn--primary" type="submit">@Ui.Icon("check")@(Model.Id is null ? "Save" : "Save changes")</button>
+        </div>
+    </form>
+</div>

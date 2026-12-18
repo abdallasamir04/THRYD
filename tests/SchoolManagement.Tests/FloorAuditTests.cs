@@ -718,6 +718,24 @@ public class FloorAuditTests(DbFixture fx) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_full_page_inspection_form_is_sent_by_the_ajax_path_that_adds_the_pressed_button()
+    {
+        // Razor renders data-ajax-form="" on this form also outside the modal, so app.js posts it itself (submitAjax), adding
+        // the pressed button (submit=save-stay / save / complete / correct) to the request: the data-loading busy state never
+        // dropped that value here (FormSubmitterTests, 17 Dec 2026).
+        var (cls, slot, _) = await ClassWithLessonAsync(new TimeOnly(8, 0));
+        var area = await RoomAsync(cls, 1);
+        var inspector = await StaffWithAsync(FloorAuditRole.Inspector, 1);
+        var client = await ClientAsync(inspector.Id);
+        var html = await client.GetStringAsync($"/floor-audit/inspect?area={area}&date={SchoolWeek.Iso(Day)}&slot={slot}&round=1");
+        var form = Regex.Match(html, "<form action=\"/floor-audit/inspect\"[^>]*>").Value;
+        Assert.Contains("data-ajax-form=\"\"", form);
+        Assert.Contains("data-loading", form);
+        Assert.Contains("enctype=\"multipart/form-data\"", form);
+        // (The test day lies ahead, so this form is read-only here; its buttons are pinned in the view by FormSubmitterTests.)
+    }
+
+    [Fact]
     public async Task Only_managers_change_the_configuration()
     {
         var inspector = await StaffWithAsync(FloorAuditRole.Inspector, 1);

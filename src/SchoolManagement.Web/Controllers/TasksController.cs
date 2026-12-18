@@ -14,7 +14,8 @@ namespace SchoolManagement.Web.Controllers;
 [Route("tasks")]
 public class TasksController(IManagementTaskService tasks, ICurrentUser currentUser) : AppController
 {
-    public const string Url = "/tasks";
+    /// <summary>This page's address. Deliberately hides <see cref="ControllerBase.Url"/>: this controller builds no URLs with the URL helper.</summary>
+    public new const string Url = "/tasks";
 
     [HttpGet("")]
     public async Task<IActionResult> Index([FromQuery] TaskListQuery query, CancellationToken ct)

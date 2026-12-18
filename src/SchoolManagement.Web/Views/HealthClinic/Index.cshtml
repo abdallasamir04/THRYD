@@ -1,0 +1,303 @@
+@model SchoolManagement.Web.Controllers.ClinicOverviewPage
+@using SchoolManagement.Web.Services.HealthClinic
+@inject IClinicWorkflowStore Workflow
+@inject IClinicAccess Clinic
+@*
+    Health & Clinic → Overview: the clinic's home. Ordered by operational importance: the clinic's status, what needs attention now,
+    then "Today in the clinic" in three rows of two equal panels (care | urgency, guardians | medication, staff | follow-ups), then
+    shortcuts and security | module state. Every panel has the same anatomy (head with a total, four figures in one shared component,
+    a foot with a note and a link), so paired panels line up top and bottom. Counts only (S0): no student is named here. Every figure
+    comes from recorded data; links go to the pages that hold the details, for those allowed to open them.
+*@
+@{
+    ViewData["Title"] = "Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    var d = Model.Dashboard;
+    var o = Model.Counts;
+    var c = d.Clinic;
+    var p = c.Profile;
+    var canBoard = await Clinic.HasAsync(ClinicPermission.BoardView);
+    var canLog = await Clinic.HasAsync(ClinicPermission.VisitsLog);
+    var canStock = await Clinic.HasAnyAsync(default, ClinicPermission.StockView, ClinicPermission.StockManage);
+    var canMessages = await Clinic.HasAnyAsync(default, ClinicPermission.NotificationsView, ClinicPermission.NotificationsSend);
+    var canFollow = await Clinic.HasAsync(ClinicPermission.FollowUpsManage);
+    var canStaff = await Clinic.HasAnyAsync(default, ClinicPermission.StaffManage, ClinicPermission.DutyCheckIn, ClinicPermission.CredentialsVerify);
+    var canSetup = await Clinic.HasAsync(ClinicPermission.SetupManage);
+    var canRegister = await Clinic.HasAsync(ClinicPermission.ReportsView);
+    var canAdminister = await Clinic.HasAsync(ClinicPermission.MedicationsAdminister);
+    var canErrors = await Clinic.HasAnyAsync(default, ClinicPermission.MedicationErrorsReport, ClinicPermission.MedicationErrorsReview);
+    var canInjuries = await Clinic.HasAnyAsync(default, ClinicPermission.InjuriesReport, ClinicPermission.InjuriesReview);
+    var canSickLeave = await Clinic.HasAnyAsync(default, ClinicPermission.SickLeaveReceive, ClinicPermission.SickLeaveReview);
+    string? Link(string href, bool allowed) => allowed ? href : null;
+
+    // In-app notices (Settings → Workflows): counts only, each shown to the people who can act on it.
+    var wf = await Workflow.GetAsync();
+    var attention = new List<(string Href, int Count, string Label, bool Bad)>();
+    if (d.Emergencies > 0 && canBoard) attention.Add(("/clinic/queue", d.Emergencies, d.Emergencies == 1 ? "emergency in the clinic now" : "emergencies in the clinic now", true));
+    if (d.NotificationsFailed > 0 && canMessages) attention.Add(("/clinic/notifications?filter=failed", d.NotificationsFailed, "guardian messages failed: call instead", true));
+    if (d.EssentialOutOfService > 0 && canSetup) attention.Add(("/clinic/setup#facilities", d.EssentialOutOfService, "essential equipment out of service", true));
+    if (wf.AlertOn(ClinicAlert.AwaitingPickup) && o.AwaitingPickup > 0 && canBoard) attention.Add(("/clinic/board", o.AwaitingPickup, "waiting for collection", false));
+    if (wf.AlertOn(ClinicAlert.DosesDue) && o.DosesDue > o.DosesRecorded && canAdminister)
+        attention.Add(("/clinic/medications", o.DosesDue - o.DosesRecorded, "scheduled doses not yet recorded", false));
+    if (wf.AlertOn(ClinicAlert.MedicationErrorsOpen) && o.ErrorsOpen > 0 && await Clinic.HasAsync(ClinicPermission.MedicationErrorsReview))
+        attention.Add(("/clinic/medications/errors", o.ErrorsOpen, "medication errors open", false));
+    if (wf.AlertOn(ClinicAlert.InjuriesToReview) && o.InjuriesToReview > 0 && await Clinic.HasAsync(ClinicPermission.InjuriesReview))
+        attention.Add(("/clinic/injuries", o.InjuriesToReview, "injury reports to review", false));
+    if (wf.AlertOn(ClinicAlert.CertificatesToReview) && o.CertificatesToReview > 0 && await Clinic.HasAsync(ClinicPermission.SickLeaveReview))
+        attention.Add(("/clinic/sick-leave", o.CertificatesToReview, "certificates to review", false));
+    if (wf.AlertOn(ClinicAlert.ExcusesWaiting) && Model.ExcusesWaiting > 0)
+        attention.Add(("/attendance/excuses?status=Pending", Model.ExcusesWaiting, "attendance excuses waiting for you", false));
+    if (d.FollowUpsDue > 0 && canFollow) attention.Add(("/clinic/follow-ups", d.FollowUpsDue, "follow-ups due", false));
+    attention = attention.OrderByDescending(a => a.Bad).ToList();
+    var attentionWidths = ClinicUi.Widths(attention.Count);
+
+    var statusActions = new List<ClinicStatusAction> { new("/clinic/today", "activity", "Clinic today") };
+    if (canBoard) statusActions.Add(new("/clinic/queue", "list-checks", "Queue"));
+    var statusCard = ClinicStatusCard.From(d, "ov-status", canSetup, statusActions, canLog ? new("/clinic/visits/new", "plus", "Receive a student") : null,
+        new(Beds: Link("/clinic/observation", await Clinic.HasAnyAsync(default, ClinicPermission.ObservationManage, ClinicPermission.BoardView)),
+            Staff: Link("/clinic/staff", canStaff), InClinic: Link("/clinic/queue", canBoard)));
+    var nurses = d.OnDuty.Count(x => x.Role == ClinicStaffRole.Nurse);
+    var doctors = d.OnDuty.Count(x => x.Role == ClinicStaffRole.Doctor);
+    var others = d.OnDuty.Count - nurses - doctors;
+    var unverified = d.OnDuty.Count(x => x.Role == ClinicStaffRole.Doctor && !x.Verified);
+    var pendingReviews = Model.Notices.Count(n => n.Status == SchoolManagement.Web.Entities.BreakGlassReviewStatus.Pending);
+
+    var shortcuts = new List<(string Href, string Icon, string Title, string Sub, bool Show)>
+    {
+        ("/clinic/visits/new", "log-in", "Receive a student", "Reception: start a visit", canLog),
+        ("/clinic/queue", "list-checks", "Queue", "Move visits through care", canBoard),
+        ("/clinic/students", "heart-pulse", "Health profiles", "Conditions, allergies and consents", await Clinic.HasAsync(ClinicPermission.ProfilesView)),
+        ("/clinic/medications", "pill", "Medication", "Doses due and authorisations", canAdminister),
+        ("/clinic/injuries/new", "flag", "Report an injury", "Record an injury report", await Clinic.HasAsync(ClinicPermission.InjuriesReport)),
+        ("/clinic/reports", "chart", "Reports", "Clinic figures without names", canRegister),
+    }.Where(s => s.Show).ToList();
+    var shortcutWidths = ClinicUi.Widths(shortcuts.Count);
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page hc-overview">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("overview")" />
+    @* The module header above names the page; the heading is kept for screen readers only. *@
+    <h1 class="visually-hidden">Health &amp; Clinic overview</h1>
+
+    @* 1. The School Clinic card: identity and status, four figures, the emergency number and the actions *@
+    <partial name="~/Views/HealthClinic/_ClinicStatus.cshtml" model="@statusCard" />
+
+    @if (d.NoDoctorOnDuty && c.Status == ClinicOperatingStatus.Open)
+    {
+        <p class="hc-banner hc-banner--warn" role="status">@Ui.Icon("user-x")<span>No doctor is checked in. Prescriptions and consultations need a doctor; in an emergency call @(p.AmbulanceNumber ?? "emergency services") without waiting.</span></p>
+    }
+
+    @* 2. What needs attention: a balanced grid, every row full *@
+    <section class="hc-section" aria-labelledby="ov-attention">
+        <div class="hc-section__head"><h2 class="hc-section__title" id="ov-attention">@Ui.Icon("alert-triangle")Needs attention</h2></div>
+        @if (attention.Count == 0)
+        {
+            <p class="hc-empty hc-empty--ok">@Ui.Icon("check")<span><strong>Nothing needs attention.</strong>No emergency, failed message, overdue dose or open review for you right now.</span></p>
+        }
+        else
+        {
+            <nav aria-label="Needs attention">
+                <ul class="hc-balanced hc-attention" role="list">
+                    @for (var i = 0; i < attention.Count; i++)
+                    {
+                        var (href, count, label, bad) = attention[i];
+                        <li class="@attentionWidths[i] @(bad ? "hc-attention--bad" : "")"><a href="@href">@Ui.Icon(bad ? "alert-circle" : "alert-triangle")<strong>@count</strong><span>@label</span></a></li>
+                    }
+                </ul>
+            </nav>
+        }
+    </section>
+
+    @* 3. Today in the clinic: three rows of two equal panels *@
+    <section class="hc-section" aria-labelledby="ov-now">
+        <div class="hc-section__head">
+            <h2 class="hc-section__title" id="ov-now">@Ui.Icon("heart-pulse")Today in the clinic</h2>
+            <a class="hc-section__link" href="/clinic/today">Open the live view</a>
+        </div>
+
+        @* Row 1: clinical overview *@
+        <div class="hc-row">
+            <section class="hc-panel" aria-labelledby="ov-care">
+                <div class="hc-panel__head">
+                    <h3 class="hc-panel__title" id="ov-care">@Ui.Icon("stethoscope")Students in care</h3>
+                    <span class="hc-panel__total"><strong>@d.InClinicNow</strong> in the clinic now</span>
+                </div>
+                <div class="hc-kpis">
+                    @ClinicUi.Kpi("Waiting", d.Waiting, Link("/clinic/queue", canBoard), d.Waiting > 0 ? "warn" : "")
+                    @ClinicUi.Kpi("With the nurse", d.WithNurse, Link("/clinic/queue", canBoard))
+                    @ClinicUi.Kpi("With the doctor", d.WithDoctor + d.WaitingForDoctor, Link("/clinic/queue", canBoard))
+                    @ClinicUi.Kpi("Under observation", d.InObservation, Link("/clinic/observation", canBoard))
+                </div>
+                <div class="hc-panel__foot">
+                    <span>@(d.WaitingForDoctor > 0 ? $"{d.WaitingForDoctor} waiting for the doctor" : "Nobody waiting for the doctor")@(d.AverageWait is { } w ? $" · average wait {w}" : "")</span>
+                    @if (canBoard) { <a href="/clinic/board">Clinic board</a> }
+                </div>
+            </section>
+            <section class="hc-panel @(d.Emergencies > 0 ? "hc-panel--alert" : "")" aria-labelledby="ov-urgency">
+                <div class="hc-panel__head">
+                    <h3 class="hc-panel__title" id="ov-urgency">@Ui.Icon("siren")Urgency &amp; emergencies</h3>
+                    <span class="hc-panel__total"><strong>@o.VisitsToday</strong> visit@(o.VisitsToday == 1 ? "" : "s") today</span>
+                </div>
+                <div class="hc-kpis">
+                    @ClinicUi.Kpi("Emergencies now", d.Emergencies, Link("/clinic/queue", canBoard), d.Emergencies > 0 ? "bad" : "")
+                    @ClinicUi.Kpi("Urgent now", d.Urgent, Link("/clinic/queue", canBoard), d.Urgent > 0 ? "warn" : "")
+                    @ClinicUi.Kpi("Overdue checks", d.Overdue.Count, Link("/clinic/queue", canBoard), d.Overdue.Count > 0 ? "warn" : "")
+                    @ClinicUi.Kpi("Essential equipment out", d.EssentialOutOfService, Link("/clinic/setup#facilities", canSetup), d.EssentialOutOfService > 0 ? "bad" : "")
+                </div>
+                <div class="hc-panel__foot">
+                    <span>Ambulance @(p.AmbulanceNumber is { Length: > 0 } amb ? amb : "number not set")</span>
+                    @if (canRegister) { <a href="/clinic/register">Clinic register</a> }
+                </div>
+            </section>
+        </div>
+
+        @* Row 2: operational coordination *@
+        <div class="hc-row">
+            <section class="hc-panel" aria-labelledby="ov-guardian">
+                <div class="hc-panel__head">
+                    <h3 class="hc-panel__title" id="ov-guardian">@Ui.Icon("log-out")Guardians &amp; referrals</h3>
+                    <span class="hc-panel__total"><strong>@(d.AwaitingGuardian + d.NotificationsPending)</strong> to follow up</span>
+                </div>
+                <div class="hc-kpis">
+                    @ClinicUi.Kpi("Waiting for collection", d.AwaitingGuardian, Link("/clinic/board", canBoard), d.AwaitingGuardian > 0 ? "warn" : "")
+                    @ClinicUi.Kpi("Guardians to call", d.NotificationsPending, Link("/clinic/notifications?filter=pending", canMessages), d.NotificationsPending > 0 ? "warn" : "")
+                    @ClinicUi.Kpi("Messages failed", d.NotificationsFailed, Link("/clinic/notifications?filter=failed", canMessages), d.NotificationsFailed > 0 ? "bad" : "")
+                    @ClinicUi.Kpi("Referrals pending", d.ReferralsPending, Link("/clinic/queue", canBoard), d.ReferralsPending > 0 ? "warn" : "")
+                </div>
+                <div class="hc-panel__foot">
+                    <span>Delivered only when the provider confirms it</span>
+                    @if (canMessages) { <a href="/clinic/notifications">Guardian messages</a> }
+                </div>
+            </section>
+            <section class="hc-panel" aria-labelledby="ov-meds">
+                <div class="hc-panel__head">
+                    <h3 class="hc-panel__title" id="ov-meds">@Ui.Icon("pill")Medication &amp; stock</h3>
+                    <span class="hc-panel__total"><strong>@o.DosesRecorded</strong> of @o.DosesDue doses recorded</span>
+                </div>
+                <div class="hc-kpis">
+                    @ClinicUi.Kpi("Doses not yet recorded", Math.Max(0, o.DosesDue - o.DosesRecorded), Link("/clinic/medications", canAdminister), o.DosesDue > o.DosesRecorded ? "warn" : "")
+                    @ClinicUi.Kpi("Low stock", d.LowStock, Link("/clinic/stock", canStock), d.LowStock > 0 ? "warn" : "")
+                    @ClinicUi.Kpi("Expiring in 30 days", d.ExpiringStock, Link("/clinic/stock", canStock), d.ExpiringStock > 0 ? "warn" : "")
+                    @ClinicUi.Kpi("Expired in stock", d.ExpiredStock, Link("/clinic/stock", canStock), d.ExpiredStock > 0 ? "bad" : "")
+                </div>
+                <div class="hc-panel__foot">
+                    <span>Scheduled doses for today</span>
+                    @if (canStock) { <a href="/clinic/stock">Medicine stock</a> }
+                </div>
+            </section>
+        </div>
+
+        @* Row 3: staff and follow-ups *@
+        <div class="hc-row">
+            <section class="hc-panel" aria-labelledby="ov-staff">
+                <div class="hc-panel__head">
+                    <h3 class="hc-panel__title" id="ov-staff">@Ui.Icon("users")Medical staff on duty</h3>
+                    <span class="hc-panel__total"><strong>@d.OnDuty.Count</strong> checked in</span>
+                </div>
+                <div class="hc-kpis">
+                    @ClinicUi.Kpi("Nurses", nurses, Link("/clinic/staff", canStaff), nurses == 0 && c.Status == ClinicOperatingStatus.Open ? "warn" : "")
+                    @ClinicUi.Kpi("Doctors", doctors, Link("/clinic/staff", canStaff), doctors == 0 && c.Status == ClinicOperatingStatus.Open ? "warn" : "")
+                    @ClinicUi.Kpi("Other clinic staff", others, Link("/clinic/staff", canStaff))
+                    @ClinicUi.Kpi("Licences not verified", unverified, Link("/clinic/staff", canStaff), unverified > 0 ? "warn" : "")
+                </div>
+                <div class="hc-panel__foot">
+                    @if (d.OnDuty.Count == 0)
+                    {
+                        <span>Nobody is checked in</span>
+                    }
+                    else
+                    {
+                        <span class="hc-panel__people">@foreach (var s in d.OnDuty) { <span><strong dir="auto">@s.Name</strong> @ClinicDayLabels.Role(s.Role), since @ClinicDayKit.Time(s.CheckedInAt)</span> }</span>
+                    }
+                    @if (canStaff) { <a href="/clinic/staff">Staff &amp; duty</a> }
+                </div>
+            </section>
+            <section class="hc-panel" aria-labelledby="ov-follow">
+                <div class="hc-panel__head">
+                    <h3 class="hc-panel__title" id="ov-follow">@Ui.Icon("clipboard-check")Follow-ups &amp; reviews</h3>
+                    <span class="hc-panel__total"><strong>@(d.FollowUpsDue + o.InjuriesToReview + o.CertificatesToReview + o.ErrorsOpen)</strong> open</span>
+                </div>
+                <div class="hc-kpis">
+                    @ClinicUi.Kpi("Follow-ups due", d.FollowUpsDue, Link("/clinic/follow-ups", canFollow), d.FollowUpsDue > 0 ? "warn" : "")
+                    @ClinicUi.Kpi("Injury reports to review", o.InjuriesToReview, Link("/clinic/injuries", canInjuries), o.InjuriesToReview > 0 ? "warn" : "")
+                    @ClinicUi.Kpi("Certificates to review", o.CertificatesToReview, Link("/clinic/sick-leave", canSickLeave), o.CertificatesToReview > 0 ? "warn" : "")
+                    @ClinicUi.Kpi("Medication errors open", o.ErrorsOpen, Link("/clinic/medications/errors", canErrors), o.ErrorsOpen > 0 ? "warn" : "")
+                </div>
+                <div class="hc-panel__foot">
+                    <span>Each review opens on its own page</span>
+                    @if (canFollow) { <a href="/clinic/follow-ups">All follow-ups</a> }
+                </div>
+            </section>
+        </div>
+    </section>
+
+    @* 4. Shortcuts: a balanced grid, every row full *@
+    @if (shortcuts.Count > 0)
+    {
+        <section class="hc-section" aria-labelledby="ov-short">
+            <div class="hc-section__head"><h2 class="hc-section__title" id="ov-short">@Ui.Icon("arrow-right")Shortcuts</h2></div>
+            <ul class="hc-balanced hc-shortcuts" role="list">
+                @for (var i = 0; i < shortcuts.Count; i++)
+                {
+                    var s = shortcuts[i];
+                    <li class="@shortcutWidths[i]"><a class="hc-shortcut" href="@s.Href">@Ui.Icon(s.Icon)<span class="hc-shortcut__text"><span class="hc-shortcut__title">@s.Title</span><small>@s.Sub</small></span></a></li>
+                }
+            </ul>
+        </section>
+    }
+
+    @* 5. Security and the module's state *@
+    <section class="hc-section" aria-labelledby="ov-security">
+        <div class="hc-section__head"><h2 class="hc-section__title" id="ov-security">@Ui.Icon("lock")Security &amp; module state</h2></div>
+        <div class="hc-row">
+            <section class="hc-panel" aria-labelledby="notices-title">
+                <div class="hc-panel__head">
+                    <h3 class="hc-panel__title" id="notices-title">@Ui.Icon("shield-check")Security notices</h3>
+                    <span class="hc-panel__total"><strong>@pendingReviews</strong> waiting for review</span>
+                </div>
+                <dl class="hc-facts hc-facts--panel">
+                    <div><dt>Break-glass reviews</dt><dd>@(pendingReviews == 0 ? "None waiting" : $"{pendingReviews} waiting")</dd></div>
+                    <div><dt>Break-glass sessions</dt><dd>@(Model.RecordsLocked ? "Unavailable while locked" : $"{Model.BreakGlassMinutes} minutes per session")</dd></div>
+                    <div><dt>Record openings</dt><dd>Every opening is logged</dd></div>
+                    <div><dt>Sign-in</dt><dd>Required on every page</dd></div>
+                </dl>
+                @if (Model.Notices.Count > 0)
+                {
+                    <ul class="hc-notice-list" role="list">
+                        @foreach (var n in Model.Notices)
+                        {
+                            <li><span>@n.Text</span>
+                                <span class="hc-pill @(n.Status == SchoolManagement.Web.Entities.BreakGlassReviewStatus.Pending ? "hc-pill--warn" : "hc-pill--ok")">@(n.Status == SchoolManagement.Web.Entities.BreakGlassReviewStatus.Pending ? "Pending review" : "Reviewed")</span></li>
+                        }
+                    </ul>
+                }
+                <div class="hc-panel__foot">
+                    <span>Sessions to review, and your own</span>
+                    @if (Model.CanSeeAccessLog) { <a href="/clinic/access-log">Access log</a> }
+                </div>
+            </section>
+
+            <section class="hc-panel" aria-labelledby="state-title">
+                <div class="hc-panel__head">
+                    <h3 class="hc-panel__title" id="state-title">@Ui.Icon("lock")Module state</h3>
+                    <span class="hc-panel__total">@(Model.RecordsLocked ? "Records locked" : "Records open")</span>
+                </div>
+                <dl class="hc-facts hc-facts--panel">
+                    <div><dt>Real medical records</dt><dd>@(Model.RealDataApproved ? "Approved" : "Not authorised")</dd></div>
+                    <div><dt>Clinical records</dt><dd>@(Model.RecordsLocked ? "Locked until real medical data is approved: setup only" : Model.RealDataApproved ? "Open to permitted staff" : "Synthetic test data only")</dd></div>
+                    <div><dt>Permissions</dt><dd>Given by the Super Admin</dd></div>
+                    <div><dt>Your access</dt><dd>@(Model.IsSuperAdmin ? "Every permission (Super Admin)" : "Permissions given to you")</dd></div>
+                </dl>
+                @if (Model.RecordsLocked)
+                {
+                    <p class="hc-muted">Open now: this overview, @if (canSetup) { <a href="/clinic/settings">clinic settings</a> } else { <span>clinic settings</span> } (clinic area, lists, emergency numbers, health document types), @if (Model.CanSeeAccessLog) { <a href="/clinic/access-log">the access log</a> } else { <span>the access log</span> } and, for the Super Admin, Permissions. Visits, health profiles, consents, medicines, injuries, sick notes, emergency cards and reports open only after the legal, security and governance approvals.</p>
+                }
+                <div class="hc-panel__foot">
+                    <span>The records lock applies to everyone</span>
+                    @if (Model.IsSuperAdmin) { <a href="/clinic/permissions">Manage other accounts</a> }
+                </div>
+            </section>
+        </div>
+    </section>
+</div>

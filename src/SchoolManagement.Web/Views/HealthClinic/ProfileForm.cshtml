@@ -1,0 +1,88 @@
+@model SchoolManagement.Web.Services.HealthClinic.HealthProfileForm
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    The health profile form (ProfilesManage). Empty fields stay "Not recorded"; nothing is pre-filled. The two clinical notes
+    are encrypted and can be saved only with a valid consent covering clinic records.
+*@
+@{
+    ViewData["Title"] = $"{Model.StudentName} · Health profile";
+    ViewData["Nav"] = "HealthClinic";
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("students")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/students/@Model.StudentId" dir="auto">@Model.StudentName</a></li><li>Health profile</li></ol>
+            <h1 class="page-title">@(Model.Exists ? "Edit health profile" : "Record health profile")</h1>
+            <p class="page-sub">Record only what the guardian or a medical document states. Leave a field empty when it is not known.</p>
+        </div>
+    </div>
+    <section class="card hc-form-card">
+        <form method="post" action="/clinic/students/@Model.StudentId/profile" class="hc-form" data-loading>
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" role="alert"></div>
+            <input type="hidden" asp-for="Version" />
+            <input type="hidden" asp-for="StudentName" />
+            <fieldset class="hc-fieldset">
+                <legend>Blood group</legend>
+                <div class="form-grid form-grid--2">
+                    <div class="field">
+                        <label class="label" asp-for="BloodGroup">Group</label>
+                        <select class="select" asp-for="BloodGroup">
+                            <option value="">Not recorded</option>
+                            @foreach (var g in Enum.GetValues<BloodGroup>()) { <option value="@g" selected="@(Model.BloodGroup == g)">@HealthLabels.Blood(g, null)</option> }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label class="label" asp-for="Rh">Rh factor</label>
+                        <select class="select" asp-for="Rh">
+                            <option value="">Not recorded</option>
+                            <option value="@RhFactor.Positive" selected="@(Model.Rh == RhFactor.Positive)">Positive</option>
+                            <option value="@RhFactor.Negative" selected="@(Model.Rh == RhFactor.Negative)">Negative</option>
+                            <option value="@RhFactor.Unknown" selected="@(Model.Rh == RhFactor.Unknown)">Unknown</option>
+                        </select>
+                        <span asp-validation-for="Rh" class="field-validation-error"></span>
+                    </div>
+                </div>
+            </fieldset>
+            <fieldset class="hc-fieldset">
+                <legend>Family doctor and insurance</legend>
+                <div class="form-grid form-grid--2">
+                    <div class="field"><label class="label" asp-for="FamilyDoctorName">Family doctor</label><input class="input" asp-for="FamilyDoctorName" dir="auto" /><span asp-validation-for="FamilyDoctorName" class="field-validation-error"></span></div>
+                    <div class="field"><label class="label" asp-for="FamilyDoctorPhone">Doctor's phone</label><input class="input" asp-for="FamilyDoctorPhone" inputmode="tel" dir="ltr" /><span asp-validation-for="FamilyDoctorPhone" class="field-validation-error"></span></div>
+                    <div class="field">
+                        <label class="label" asp-for="InsuranceType">Insurance</label>
+                        <select class="select" asp-for="InsuranceType">
+                            <option value="">Not recorded</option>
+                            @foreach (var t in Enum.GetValues<HealthInsuranceType>()) { <option value="@t" selected="@(Model.InsuranceType == t)">@HealthLabels.Insurance(t)</option> }
+                        </select>
+                    </div>
+                    <div class="field"><label class="label" asp-for="InsuranceProvider">Provider</label><input class="input" asp-for="InsuranceProvider" dir="auto" /><span asp-validation-for="InsuranceProvider" class="field-validation-error"></span></div>
+                    <div class="field"><label class="label" asp-for="InsuranceNumber">Insurance number</label><input class="input" asp-for="InsuranceNumber" dir="ltr" /><span asp-validation-for="InsuranceNumber" class="field-validation-error"></span></div>
+                </div>
+            </fieldset>
+            <fieldset class="hc-fieldset">
+                <legend>Notes</legend>
+                <div class="form-grid">
+                    <div class="field"><label class="label" asp-for="DietaryNotes">Dietary notes</label><textarea class="input" asp-for="DietaryNotes" rows="2" dir="auto"></textarea><span asp-validation-for="DietaryNotes" class="field-validation-error"></span></div>
+                    @if (Model.ClinicRecordsConsent)
+                    {
+                        <div class="field"><label class="label" asp-for="RegularMedicationsNote">Regular medicines (clinic only, encrypted)</label><textarea class="input" asp-for="RegularMedicationsNote" rows="3" dir="auto"></textarea><span asp-validation-for="RegularMedicationsNote" class="field-validation-error"></span></div>
+                        <div class="field"><label class="label" asp-for="HistoryNote">History (clinic only, encrypted)</label><textarea class="input" asp-for="HistoryNote" rows="3" dir="auto"></textarea><span asp-validation-for="HistoryNote" class="field-validation-error"></span></div>
+                    }
+                    else
+                    {
+                        <p class="hc-banner hc-banner--warn">@Ui.Icon("lock")<span>Regular medicines and history can be recorded only with a valid health data consent covering clinic records.</span></p>
+                    }
+                </div>
+            </fieldset>
+            <label class="hc-check"><input type="checkbox" name="Reviewed" value="true" checked="@Model.Reviewed" /><span>The yearly review was done with this save</span></label>
+            <div class="hc-form__foot">
+                <a class="btn btn--secondary" href="/clinic/students/@Model.StudentId">Cancel</a>
+                <button class="btn btn--primary" type="submit">@Ui.Icon("check")Save</button>
+            </div>
+        </form>
+    </section>
+</div>

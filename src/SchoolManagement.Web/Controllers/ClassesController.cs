@@ -11,7 +11,8 @@ namespace SchoolManagement.Web.Controllers;
 /// classes, and the full class list (/classes/all). Every page reads the same Classes table.
 /// </summary>
 [StaffAccess(StaffAccessRule.StudentRecords)]
-public class ClassesController(IClassService classes, IClassTeamService teams, IStudentService studentList, IStudentRecordsAccess studentAccess) : AppController
+public class ClassesController(IClassService classes, IClassTeamService teams, IStudentService studentList, IStudentRecordsAccess studentAccess,
+    IGradeService gradeStates) : AppController
 {
     // ---------- class details / KG Class Teaching Team ----------
 
@@ -158,16 +159,8 @@ public class ClassesController(IClassService classes, IClassTeamService teams, I
             $"{g.Grades}: {GradeList(g)} classes.", ClassStats.Of(rows), grades);
     }
 
-    /// <summary>"Pre-K – KG2", "Grades 1–6", "Grades 7–9", "Grade 10 onward": the stage's grades in a few characters.</summary>
-    private static string StageRange(ClassStages.Stage s)
-    {
-        var first = s.Groups[0];
-        var last = s.Groups[^1];
-        string Label(ClassStages.Group g, int n) => new ClassGrade(g.Code, n).Label;
-        if (last.MaxGrade is null) return first == last ? first.Grades : $"{Label(first, first.MinGrade)} onward";
-        if (first.Code != last.Code) return $"{Label(first, first.MinGrade)} – {Label(last, last.MaxGrade.Value)}";
-        return first.Code == "G" ? $"Grades {first.MinGrade}–{last.MaxGrade}" : $"{Label(first, first.MinGrade)} – {Label(last, last.MaxGrade.Value)}";
-    }
+    /// <summary>"Pre-K – KG2", "Grades 1–6", "Grades 7–9", "Grade 10 onward" (<see cref="ClassStages.Stage.Range"/>, shared with Class Timetables).</summary>
+    private static string StageRange(ClassStages.Stage s) => s.Range;
 
     /// <summary>The four stages as tabs, with their class counts; <paramref name="current"/> is marked.</summary>
     private static IReadOnlyList<ClassStageTab> StageTabs(ClassStages.Stage? current, IReadOnlyList<ClassRow> all) =>
@@ -219,7 +212,7 @@ public class ClassesController(IClassService classes, IClassTeamService teams, I
         switch (s.Layout)
         {
             case StageLayout.Single:
-                return View("Stage", GroupPage(s, s.Groups[0], all));
+                return View("Stage", GroupPage(s, s.Groups[0], all, await gradeStates.ListAsync(ct)));
             case StageLayout.Cards:
                 return View("Groups", new ClassesHubViewModel
                 {
@@ -252,7 +245,72 @@ public class ClassesController(IClassService classes, IClassTeamService teams, I
         var g = s?.Groups.FirstOrDefault(x => string.Equals(x.Slug, group, StringComparison.OrdinalIgnoreCase));
         if (s is null || g is null) return NotFound();
         if (s.Layout == StageLayout.Single) return Redirect(s.Href);
-        return View("Stage", GroupPage(s, g, await classes.ListAsync(null, null, ct)));
+        return View("Stage", GroupPage(s, g, await classes.ListAsync(null, null, ct), await gradeStates.ListAsync(ct)));
+    }
+
+    // ---------- grades (Grade 11, Grade 12 … opened by the school) ----------
+
+    /// <summary>
+    /// A grade's own page (/classes/grades/g11). An active grade shows its classes with Add class; a grade that is not
+    /// activated shows its locked state and, for whoever manages classes, Activate. Unknown grades are 404.
+    /// </summary>
+    [HttpGet("/classes/grades/{grade}")]
+    public async Task<IActionResult> Grade(string grade, CancellationToken ct)
+    {
+        var state = await gradeStates.FindAsync(grade, ct);
+        if (state is null) return NotFound();
+        return View("Stage", GradePage(state, await classes.ListAsync(null, null, ct), await studentAccess.CanEditAsync(ct)));
+    }
+
+    /// <summary>
+    /// Activate Grade 11 (the page's confirmed form): opens the grade for classes. Needs the class-management permission
+    /// (Super Admin, or the Student Records grant — the same as Add class); creates no class. Repeating it changes nothing.
+    /// </summary>
+    [HttpPost("/classes/grades/{grade}/activate"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> ActivateGrade(string grade, CancellationToken ct)
+    {
+        var state = await gradeStates.FindAsync(grade, ct);
+        if (state is null) return NotFound();
+        if (!await studentAccess.CanEditAsync(ct))
+        {
+            if (IsAjax) return AjaxFailure(GradeDeniedMessage, StatusCodes.Status403Forbidden);
+            Response.StatusCode = StatusCodes.Status403Forbidden;
+            Toast(GradeDeniedMessage, "error");
+            return View("Stage", GradePage(state, await classes.ListAsync(null, null, ct), canActivate: false));
+        }
+        var result = await gradeStates.ActivateAsync(state.Key, ct);
+        var message = result == GradeActivation.Activated
+            ? $"{state.Title} is activated. Add its classes with Add class."
+            : $"{state.Title} is already active.";
+        if (IsAjax) return AjaxSuccess(message);
+        Toast(message, result == GradeActivation.Activated ? "success" : "info");
+        return Redirect(state.Href);
+    }
+
+    public const string GradeDeniedMessage = "Only the Super Admin and staff authorized for student records can activate a grade.";
+
+    /// <summary>The grade page: one block with the grade's classes, or (not activated) the locked panel with Activate.</summary>
+    private static ClassStagePageViewModel GradePage(GradeState state, IReadOnlyList<ClassRow> all, bool canActivate)
+    {
+        var (s, g) = (state.Stage, state.Group);
+        var crumbs = new List<(string, string?)> { ("Dashboard", "/"), ("Classes", "/classes"), (s.Title, s.Href) };
+        if (s.Layout == StageLayout.Cards) crumbs.Add((g.Title, s.GroupHref(g)));
+        crumbs.Add((state.Title, null));
+        var rows = all.Where(c => ClassStages.GradeOf(c.Name) == state.Grade).ToList();
+        return new ClassStagePageViewModel
+        {
+            Title = state.Title,
+            Subtitle = state.IsActive
+                ? $"{state.Grade.Label} classes in {s.Title}. Open a class to see its students."
+                : $"Part of {s.Title}.",
+            Crumbs = crumbs,
+            Blocks = state.IsActive ? [new ClassBlock(state.Grade.Label, state.Title, g.CanAdd ? AddHref(g, state.Grade.Number) : null, null, rows)] : [],
+            AddHref = state.IsActive && g.CanAdd ? AddHref(g, state.Grade.Number) : null,
+            Tone = s.Tone,
+            Tabs = StageTabs(s, all),
+            SubTabs = GroupTabs(s, s.Layout == StageLayout.Cards ? g : null, all),
+            Grade = new ClassGradePanel(state, canActivate),
+        };
     }
 
     /// <summary>
@@ -371,7 +429,14 @@ public class ClassesController(IClassService classes, IClassTeamService teams, I
         model.GradeLevel = group.Code;
         await FillGroupAsync(model, stage, group, ct);
         if (model.GradeNumber is not { } grade || !model.GradeOptions.Any(o => o.Number == grade))
-            ModelState.AddModelError(allGrades ? nameof(ClassFormModel.GradeKey) : nameof(ClassFormModel.GradeNumber), allGrades ? "Choose a grade." : $"Choose a grade of {group.Title}.");
+        {
+            // A grade of the group that the school has not activated (G11, G12) says so; anything else is not a choice.
+            var locked = model.GradeNumber is { } n && group.Contains(new ClassGrade(group.Code, n))
+                ? (await gradeStates.ListAsync(ct)).FirstOrDefault(x => x.Grade == new ClassGrade(group.Code, n) && !x.IsActive)
+                : null;
+            ModelState.AddModelError(allGrades ? nameof(ClassFormModel.GradeKey) : nameof(ClassFormModel.GradeNumber),
+                locked is not null ? GradeService.LockedMessage(locked.Grade) : allGrades ? "Choose a grade." : $"Choose a grade of {group.Title}.");
+        }
         if (ModelState.IsValid)
         {
             // No section is passed: the service takes the grade's next letter under its numbering lock and refuses duplicates.
@@ -395,12 +460,13 @@ public class ClassesController(IClassService classes, IClassTeamService teams, I
     private async Task FillAllGradesAsync(ClassFormModel model, CancellationToken ct)
     {
         var names = (await classes.ListAsync(null, null, ct)).Select(c => c.Name).ToList();
+        var open = await OpenGradesAsync(ct);
         var stages = new List<(string, IReadOnlyList<(string, string)>)>();
         foreach (var stage in ClassStages.All)
         {
             var grades = new List<(string, string)>();
             foreach (var group in stage.Groups.Where(g => g.CanAdd))
-                foreach (var n in ClassStages.AddableGrades(group, names))
+                foreach (var n in ClassStages.AddableGrades(group, names).Where(n => open.Contains(new ClassGrade(group.Code, n))))
                 {
                     var grade = new ClassGrade(group.Code, n);
                     var isNew = group.IsOpenEnded && !names.Any(x => ClassStages.GradeOf(x) == grade);
@@ -415,8 +481,9 @@ public class ClassesController(IClassService classes, IClassTeamService teams, I
     private async Task FillGroupAsync(ClassFormModel model, ClassStages.Stage stage, ClassStages.Group group, CancellationToken ct)
     {
         var names = (await classes.ListAsync(null, null, ct)).Select(c => c.Name).ToList();
+        var open = await OpenGradesAsync(ct);
         var options = new List<(int, string, string?)>();
-        foreach (var n in ClassStages.AddableGrades(group, names))
+        foreach (var n in ClassStages.AddableGrades(group, names).Where(n => open.Contains(new ClassGrade(group.Code, n))))
         {
             var isNew = group.IsOpenEnded && !names.Any(x => ClassStages.GradeOf(x) == new ClassGrade(group.Code, n));
             options.Add((n, $"{new ClassGrade(group.Code, n).Label}{(isNew ? " (new grade)" : "")}", await classes.NextNameInGradeAsync(group.Code, n, ct)));
@@ -425,6 +492,10 @@ public class ClassesController(IClassService classes, IClassTeamService teams, I
         model.StageLink = stage.Layout == StageLayout.Single ? null : (stage.Title, stage.Href);
         model.GroupLink = (group.Title, stage.GroupHref(group));
     }
+
+    /// <summary>Grades Add class offers: the activated ones (a grade that is not activated takes no classes; see GradeService).</summary>
+    private async Task<HashSet<ClassGrade>> OpenGradesAsync(CancellationToken ct) =>
+        (await gradeStates.ListAsync(ct)).Where(g => g.IsActive).Select(g => g.Grade).ToHashSet();
 
     [HttpGet]
     public async Task<IActionResult> Edit(int id, CancellationToken ct)
@@ -524,8 +595,21 @@ public class ClassesController(IClassService classes, IClassTeamService teams, I
         return grades.Count == 1 ? grades[0] : $"{string.Join(", ", grades[..^1])} and {grades[^1]}";
     }
 
+    /// <summary>
+    /// One grade's block on its group page. A grade that is not activated is a locked block (no Add class, no figures) that
+    /// opens the grade's page; in a group whose grades the school opens itself (High School) every block links to its grade page.
+    /// </summary>
+    private static ClassBlock GradeBlock(ClassStages.Group g, int n, List<ClassRow> rows, IReadOnlyList<GradeState> grades)
+    {
+        var grade = new ClassGrade(g.Code, n);
+        var state = grades.FirstOrDefault(x => x.Grade == grade);
+        var linked = grades.Any(x => x.Group == g && x.IsManaged);
+        if (state is { IsActive: false }) return new ClassBlock(grade.Label, grade.Title, null, state.Href, rows, Locked: true);
+        return new ClassBlock(grade.Label, grade.Title, AddHref(g, n), linked ? state?.Href : null, rows);
+    }
+
     /// <summary>A group's page: one block of class cards per grade (Pre-K is a single block; Add class is in the page head).</summary>
-    private static ClassStagePageViewModel GroupPage(ClassStages.Stage s, ClassStages.Group g, IReadOnlyList<ClassRow> all)
+    private static ClassStagePageViewModel GroupPage(ClassStages.Stage s, ClassStages.Group g, IReadOnlyList<ClassRow> all, IReadOnlyList<GradeState> grades)
     {
         var rows = InGroup(all, g);
         var crumbs = new List<(string, string?)> { ("Dashboard", "/"), ("Classes", "/classes") };
@@ -535,8 +619,7 @@ public class ClassesController(IClassService classes, IClassTeamService teams, I
         IReadOnlyList<ClassBlock> blocks = g.IsPreK
             ? [new ClassBlock("Pre-K", "Pre-Kindergarten", null, null, rows)]
             : ClassStages.ShownGrades(g, rows.Select(r => r.Name))
-                .Select(n => new ClassBlock($"{g.Code}{n}", g.Code == "KG" ? $"Kindergarten {n}" : $"Grade {n}", AddHref(g, n), null,
-                    rows.Where(r => ClassStages.GradeOf(r.Name)?.Number == n).ToList()))
+                .Select(n => GradeBlock(g, n, rows.Where(r => ClassStages.GradeOf(r.Name)?.Number == n).ToList(), grades))
                 .ToList();
 
         return new ClassStagePageViewModel

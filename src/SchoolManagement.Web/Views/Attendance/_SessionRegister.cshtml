@@ -1,4 +1,6 @@
 @model SessionClassViewModel
+@inject SchoolManagement.Web.Services.HealthClinic.IHealthNoticeService HealthNotices
+@inject SchoolManagement.Web.Services.HealthClinic.IClinicPresenceService ClinicPresence
 @*
     The register of the lesson shown. One click per student: Present / Late / Absent (saved at once, attendance.js).
     School Attendance decides first: a student absent from school is locked ("School Absent"); a student with no school
@@ -60,6 +62,10 @@
             {
                 <div class="empty">@Ui.Icon("users")<p>No students in @l.ClassName on this date.</p></div>
             }
+            @{ var healthNotices = await HealthNotices.ForStudentsAsync(r.Rows.Select(x => x.StudentId), SchoolManagement.Web.Services.HealthClinic.HealthNoticeLocation.LessonRegister); }
+            <partial name="~/Views/HealthClinic/_HealthNoticeHost.cshtml" model="healthNotices" />
+            @* Clinic presence (Health & Clinic, blueprint §7 E): times only, never a complaint; empty while the module is off. It changes no mark. *@
+            @{ var clinicPresence = await ClinicPresence.ForStudentsAsync(r.Rows.Select(x => x.StudentId), Model.Day.Date); }
             <ol class="ses-list">
                 @foreach (var row in r.Rows)
                 {
@@ -68,7 +74,7 @@
                         <div class="ses-row__who">
                             <span class="ses-avatar" aria-hidden="true">@Initials(row.Name)</span>
                             <span class="ses-row__name">
-                                <a href="/attendance/sessions/reports?mode=student&studentId=@row.StudentId" dir="auto"><strong>@row.Name</strong></a>
+                                <a href="/attendance/sessions/reports?mode=student&studentId=@row.StudentId" dir="auto"><strong>@row.Name</strong></a>@SchoolManagement.Web.Services.HealthClinic.HealthNoticeUi.Icon(healthNotices, row.StudentId, row.Name)
                                 <span class="ses-row__meta">ID @row.StudentId</span>
                             </span>
                         </div>
@@ -87,6 +93,28 @@
                                 default:
                                     <span class="ses-school ses-school--none" title="No School Attendance record for this day — not treated as absent">@Ui.Icon("info", "icon--sm")School: Not Recorded</span>
                                     break;
+                            }
+                            @if (clinicPresence.TryGetValue(row.StudentId, out var cp))
+                            {
+                                string At(DateTime utc) => SchoolTime.Current.ToLocal(utc).ToString("h:mm tt", c);
+                                if (cp.Current is { } now)
+                                {
+                                    <span class="ses-school ses-school--clinic" data-clinic-presence>@Ui.Icon("activity", "icon--sm")In clinic since @At(now.ArrivedAt)</span>
+                                }
+                                else if (cp.OnTheWaySince is { } since)
+                                {
+                                    <span class="ses-school ses-school--clinic" data-clinic-presence>@Ui.Icon("activity", "icon--sm")On the way to the clinic · left @At(since)</span>
+                                }
+                                foreach (var v in cp.Visits.Where(v => !v.InClinicNow))
+                                {
+                                    @* Blueprint §7 D.6: a lesson that starts after the clinic released the student home. A label only: the mark is the teacher's. *@
+                                    if (v.SentHome && v.LeftAt is { } home && l.Start is { } begins && SchoolTime.Current.ToLocal(home) <= l.Date.ToDateTime(begins))
+                                    {
+                                        <span class="ses-school ses-school--clinic-was" data-clinic-presence>@Ui.Icon("activity", "icon--sm")Left early (clinic) · @At(home)</span>
+                                        continue;
+                                    }
+                                    <span class="ses-school ses-school--clinic-was" data-clinic-presence>@Ui.Icon("activity", "icon--sm")Was at the clinic @At(v.ArrivedAt)–@(v.LeftAt is { } left ? At(left) : "?")</span>
+                                }
                             }
                         </div>
                         <div class="ses-row__marks">

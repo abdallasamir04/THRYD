@@ -125,7 +125,9 @@ public sealed class DashboardCapacityTests(DbFixture fx)
                 // Active classes, plus inactive classes that still have students — one point each, in the Classes order.
                 var shown = await db.Classes.AsNoTracking().Where(c => c.IsActive || c.Students.Any()).OrderBy(c => c.SortOrder).ThenBy(c => c.Name)
                     .Select(c => new ClassDistribution(c.Id, c.Name, c.IsActive, c.Students.Count, c.Capacity)).ToListAsync();
-                Assert.Equal(shown.Count, Regex.Matches(html, "<li class=\"cap-pt ").Count);
+                // One column per class; then the grades the school has not activated (G11, G12): a column each, no point.
+                Assert.Equal(shown.Count, Regex.Matches(html, "<li class=\"cap-pt (?!cap-slot)").Count);
+                Assert.Equal(2, Regex.Matches(html, "<li class=\"cap-pt cap-slot cap-slot--locked\"").Count);
                 Assert.Equal(shown.Count, Regex.Matches(html, "<span class=\"cap-pt__dot\"").Count);
                 var order = Regex.Matches(html, "class=\"cap-pt__link\" href=\"/students\\?classId=(\\d+)\"").Select(m => int.Parse(m.Groups[1].Value)).ToList();
                 Assert.Equal(shown.Select(c => c.ClassId), order);

@@ -86,7 +86,7 @@ public sealed partial class ExcelExportService : IExcelExportService
             r++;
         }
         FinishTable(ws, rows.Count, 6);
-        ws.Range(2, 5, Math.Max(2, r - 1), 6).Style.DateFormat.Format = "yyyy-mm-dd hh:mm";
+        ws.Range(2, 5, Math.Max(2, r - 1), 6).Style.DateFormat.Format = "yyyy-mm-dd h:mm AM/PM";
         AddInfoSheet(wb, "Students export", rows.Count, filterSummary);
         return Save(wb);
     }
@@ -109,7 +109,7 @@ public sealed partial class ExcelExportService : IExcelExportService
             r++;
         }
         FinishTable(ws, rows.Count, 6);
-        ws.Range(2, 5, Math.Max(2, r - 1), 6).Style.DateFormat.Format = "yyyy-mm-dd hh:mm";
+        ws.Range(2, 5, Math.Max(2, r - 1), 6).Style.DateFormat.Format = "yyyy-mm-dd h:mm AM/PM";
         AddInfoSheet(wb, "Teachers export", rows.Count, filterSummary);
         return Save(wb);
     }
@@ -246,7 +246,7 @@ public sealed partial class ExcelExportService : IExcelExportService
             r++;
         }
         FinishTable(detail, assignments.Count, 7);
-        detail.Range(2, 7, Math.Max(2, r - 1), 7).Style.DateFormat.Format = "yyyy-mm-dd hh:mm";
+        detail.Range(2, 7, Math.Max(2, r - 1), 7).Style.DateFormat.Format = "yyyy-mm-dd h:mm AM/PM";
 
         AddInfoSheet(wb, $"Teacher workload — week of {Common.SchoolWeek.Label(weekStart)}", teachers.Count,
             $"Maximum {WorkloadRules.Max} periods per teacher per week (Class + Substitution + Duty + Office).");
@@ -487,7 +487,7 @@ public sealed partial class ExcelExportService : IExcelExportService
         info.Cell(4, 2).Value = filterSummary;
         info.Cell(5, 1).Value = "Exported";
         info.Cell(5, 2).Value = SchoolTime.Now;
-        info.Cell(5, 2).Style.DateFormat.Format = "yyyy-mm-dd hh:mm";
+        info.Cell(5, 2).Style.DateFormat.Format = "yyyy-mm-dd h:mm AM/PM";
         info.Range(3, 1, 5, 1).Style.Font.Bold = true;
         info.Column(1).Width = 14;
         info.Column(2).Width = 60;

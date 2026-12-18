@@ -1,0 +1,88 @@
+@model IReadOnlyList<PolicyCategoryRow>
+@*
+    School Policies → Categories (Add and edit policies): the categories policies are organised by, with how many policies use
+    each. Add, rename, and remove a category no policy uses (archived policies count).
+*@
+@{
+    ViewData["Title"] = "Policy categories";
+    ViewData["Nav"] = "SchoolPolicies";
+    var rights = (SchoolPolicyRights)ViewData["Rights"]!;
+}
+@section Head { <link rel="stylesheet" href="~/css/school-policies.css" asp-append-version="true" /> }
+
+<div class="pol-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/school-policies">School Policies</a></li><li><span aria-current="page">Categories</span></li></ol>
+            <h1 class="page-title">Policy categories</h1>
+            <p class="page-sub">How policies are organised. A category can be removed only while no policy uses it.</p>
+        </div>
+    </div>
+    <partial name="~/Views/SchoolPolicies/_Nav.cshtml" model="@(("categories", rights))" />
+
+    <div class="pol-cat-layout">
+        <section class="card table-card" aria-labelledby="pc-title">
+            <div class="card__head"><div><h2 class="card__title" id="pc-title">@Ui.Icon("folder")@Ui.Plural(Model.Count, "category", "categories")</h2></div></div>
+            @if (Model.Count == 0)
+            {
+                <div class="empty">
+                    <span class="empty__icon">@Ui.Icon("folder")</span>
+                    <p class="empty__title">No categories yet</p>
+                    <p class="empty__text">Add the first one here, or type a new category when you add a policy.</p>
+                </div>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="table table--stack pol-cat-table">
+                        <thead><tr><th scope="col">Category</th><th scope="col">Policies</th><th scope="col">Published</th><th scope="col" class="col-actions"><span class="visually-hidden">Actions</span></th></tr></thead>
+                        <tbody>
+                            @foreach (var c in Model)
+                            {
+                                <tr>
+                                    <td data-label="Category">
+                                        <form class="pol-rename" method="post" action="/school-policies/categories/@c.Id/rename" data-loading>
+                                            @Html.AntiForgeryToken()
+                                            <input class="input" name="name" value="@c.Name" maxlength="@SchoolPolicyCategory.NameMaxLength" aria-label="Name of @c.Name" dir="auto" required />
+                                            <button class="btn btn--ghost btn--sm" type="submit">@Ui.Icon("check", "icon--sm")Rename</button>
+                                        </form>
+                                    </td>
+                                    <td data-label="Policies" class="num"><a href="/school-policies?category=@c.Id">@c.Policies</a></td>
+                                    <td data-label="Published" class="num">@c.Published</td>
+                                    <td class="col-actions">
+                                        @if (c.Policies == 0)
+                                        {
+                                            <form method="post" action="/school-policies/categories/@c.Id/remove" data-loading
+                                                  data-confirm="“@c.Name” will be removed. No policy uses it." data-confirm-title="Remove this category?" data-confirm-button="Remove">
+                                                @Html.AntiForgeryToken()
+                                                <button class="btn btn--soft-danger btn--sm" type="submit">@Ui.Icon("trash", "icon--sm")Remove</button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <span class="faint" title="Used by @Ui.Plural(c.Policies, "policy", "policies")">In use</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+
+        <section class="card" aria-labelledby="pc-add">
+            <div class="card__head"><div><h2 class="card__title" id="pc-add">@Ui.Icon("plus")Add a category</h2></div></div>
+            <div class="card__body">
+                <form method="post" action="/school-policies/categories/add" data-loading class="form-grid">
+                    @Html.AntiForgeryToken()
+                    <div class="field">
+                        <label class="label" for="pc-name">Name</label>
+                        <input class="input" id="pc-name" name="name" maxlength="@SchoolPolicyCategory.NameMaxLength" dir="auto" required placeholder="e.g. Health &amp; Safety" />
+                    </div>
+                    <button class="btn btn--primary" type="submit">@Ui.Icon("plus")Add category</button>
+                </form>
+            </div>
+        </section>
+    </div>
+</div>

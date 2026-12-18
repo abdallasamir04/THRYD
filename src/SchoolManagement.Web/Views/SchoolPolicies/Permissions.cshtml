@@ -1,0 +1,106 @@
+@model ModulePermissionsPage
+@*
+    School Policies → Permissions (Super Admin only). The four permissions with who holds each; access is given to a named staff
+    member, a position (whoever holds it) or every holder of a role type, always for the whole school. Nobody holds anything
+    until it is given here; the Super Admin holds all of it. Reading published policies needs no permission.
+*@
+@{
+    ViewData["Title"] = "School Policies permissions";
+    ViewData["Nav"] = "SchoolPolicies";
+    var rights = (SchoolPolicyRights)ViewData["Rights"]!;
+    var c = Model.Catalog;
+    var byPermission = Model.Active.ToLookup(g => g.Permission);
+    string KindLabel(HrGranteeKind k) => k switch { HrGranteeKind.Position => "Position", HrGranteeKind.RoleType => "Role type", _ => "Staff member" };
+}
+@section Head { <link rel="stylesheet" href="~/css/school-policies.css" asp-append-version="true" /> }
+@section Scripts { <script src="~/js/school-policies.js" asp-append-version="true"></script> }
+
+<div class="pol-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/school-policies">School Policies</a></li><li><span aria-current="page">Permissions</span></li></ol>
+            <h1 class="page-title">School Policies permissions</h1>
+            <p class="page-sub">Who may manage policies. Every staff member can read published policies; everything else is given here. The Super Admin has all of it.</p>
+        </div>
+    </div>
+    <partial name="~/Views/SchoolPolicies/_Nav.cshtml" model="@(("permissions", rights))" />
+
+    <div class="pol-perm-layout">
+        <section class="card" aria-labelledby="pp-title">
+            <div class="card__head"><div><h2 class="card__title" id="pp-title">@Ui.Icon("lock")Permissions</h2>
+                <p class="card__sub">Tick the permissions to give, then choose who receives them.</p></div></div>
+            <ul class="pol-perms">
+                @foreach (var p in c.Permissions)
+                {
+                    var holders = byPermission[p.Value].ToList();
+                    var id = $"perm-{p.Value}";
+                    <li class="pol-perm">
+                        <input type="checkbox" id="@id" name="Permissions" value="@p.Value" form="grant-form" aria-describedby="@id-desc" />
+                        <div class="pol-perm__main">
+                            <label class="pol-perm__name" for="@id">@p.Name</label>
+                            <span class="pol-perm__desc" id="@id-desc">@p.Description</span>
+                            @if (holders.Count > 0)
+                            {
+                                <ul class="pol-holders" aria-label="Who holds @p.Name">
+                                    @foreach (var g in holders)
+                                    {
+                                        <li>
+                                            <span class="pol-holders__kind">@KindLabel(g.Kind)</span>
+                                            <span class="pol-holders__who" dir="auto">@g.Grantee</span>
+                                            <form method="post" action="/school-policies/permissions/@g.Id/revoke" data-loading
+                                                  data-confirm="@g.Grantee loses “@p.Name”. The record of the permission is kept." data-confirm-title="Take this permission away?" data-confirm-button="Take away">
+                                                @Html.AntiForgeryToken()
+                                                <button class="btn btn--ghost btn--sm" type="submit">@Ui.Icon("x", "icon--sm")Take away</button>
+                                            </form>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        </div>
+                        <span class="pol-perm__state">@if (holders.Count == 0) { <span class="faint">Not given</span> } else { <span class="badge badge--primary">Given · @holders.Count</span> }</span>
+                    </li>
+                }
+            </ul>
+        </section>
+
+        <section class="card pol-give" aria-labelledby="pg-title">
+            <div class="card__head"><div><h2 class="card__title" id="pg-title">@Ui.Icon("user-plus")Give access</h2></div></div>
+            <div class="card__body">
+                <form method="post" action="/school-policies/permissions/grant" id="grant-form" class="form-grid" data-loading>
+                    @Html.AntiForgeryToken()
+                    <div class="field">
+                        <label class="label" for="g-kind">Give to</label>
+                        <select class="select" id="g-kind" name="GranteeKind" data-pol-kind>
+                            <option value="StaffMember">A named staff member</option>
+                            <option value="Position">A position (whoever holds it)</option>
+                            <option value="RoleType">Every holder of a role type</option>
+                        </select>
+                    </div>
+                    <div class="field" data-pol-for="StaffMember">
+                        <label class="label" for="g-staff">Staff member</label>
+                        <select class="select" id="g-staff" name="StaffMemberId" data-searchable>
+                            <option value="">Choose…</option>
+                            @foreach (var s in Model.Staff) { <option value="@s.Id">@s.Label</option> }
+                        </select>
+                    </div>
+                    <div class="field" data-pol-for="Position">
+                        <label class="label" for="g-position">Position</label>
+                        <select class="select" id="g-position" name="StaffPositionId" data-searchable>
+                            <option value="">Choose…</option>
+                            @foreach (var p in Model.Positions) { <option value="@p.Id">@p.Label</option> }
+                        </select>
+                    </div>
+                    <div class="field" data-pol-for="RoleType">
+                        <label class="label" for="g-role">Role type</label>
+                        <select class="select" id="g-role" name="RoleType">
+                            <option value="">Choose…</option>
+                            @foreach (var r in Enum.GetValues<LeadershipRoleType>()) { <option value="@r">@OrgLabels.RoleType(r)</option> }
+                        </select>
+                    </div>
+                    <button class="btn btn--primary btn--block" type="submit">@Ui.Icon("check")Give the ticked permissions</button>
+                    <p class="hint">Applies to the whole school. Taking a permission away keeps the record of who held it.</p>
+                </form>
+            </div>
+        </section>
+    </div>
+</div>

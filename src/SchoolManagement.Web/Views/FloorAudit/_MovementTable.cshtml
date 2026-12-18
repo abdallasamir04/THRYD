@@ -1,4 +1,6 @@
 @model (IReadOnlyList<MovementRow> Rows, FloorAuditUser User, string Back, string Mode)
+@inject SchoolManagement.Web.Services.HealthClinic.IHealthNoticeService HealthNotices
+@inject SchoolManagement.Web.Services.HealthClinic.IClinicPresenceService ClinicPresence
 @*
     Student movements in three layouts: "live" (students outside now: from, to, destination floor, departure, time outside
     ticking in the browser, status, recorded by, Mark Returned), "history" (closed movements: departure, return, total
@@ -21,6 +23,12 @@
 }
 else
 {
+    @* Staff-notice icons on the current-day views (live and a floor's day), not on the movement history. *@
+    var healthNotices = history ? SchoolManagement.Web.Services.HealthClinic.HealthNoticeBatch.None
+        : await HealthNotices.ForStudentsAsync(rows.Select(x => x.StudentId), SchoolManagement.Web.Services.HealthClinic.HealthNoticeLocation.FloorClassView);
+    <partial name="~/Views/HealthClinic/_HealthNoticeHost.cshtml" model="healthNotices" />
+    @* Clinic presence (Health & Clinic S1): arrival and departure times only, never a complaint or an outcome. Empty while the clinic is off. *@
+    var presence = await ClinicPresence.ForMovementsAsync(rows.Select(x => x.Id));
     <div class="table-wrap">
         <table class="table table--stack fa-moves fa-moves--@mode">
             <thead>
@@ -41,9 +49,9 @@ else
                 {
                     var canReturn = m.IsOpen && user.HasIdentity && user.CanRecordMovements(m.FromFloorId);
                     <tr class="@(m.State == MovementState.Overdue ? "is-overdue" : "") @(m.State == MovementState.Voided ? "is-voided" : "")">
-                        <td data-label="Student"><strong dir="auto">@m.StudentName</strong><div class="person__meta">Class @m.ClassName@(m.Date != SchoolWeek.Today ? $" · {m.Date:d MMM}" : "")</div></td>
+                        <td data-label="Student"><strong dir="auto">@m.StudentName</strong>@SchoolManagement.Web.Services.HealthClinic.HealthNoticeUi.Icon(healthNotices, m.StudentId, m.StudentName)<div class="person__meta">Class @m.ClassName@(m.Date != SchoolWeek.Today ? $" · {m.Date:d MMM}" : "")</div></td>
                         <td data-label="From"><span dir="auto">@From(m)</span>@if (m.FromFloor is { } ff) { <div class="person__meta">@ff</div> }</td>
-                        <td data-label="To"><span dir="auto">@m.ToName</span><div class="person__meta">@(m.Custom ? "Custom destination" : m.ToFloor is { } tf ? $"Floor: {tf}" : "")</div></td>
+                        <td data-label="To"><span dir="auto">@m.ToName</span><div class="person__meta">@(m.Custom ? "Custom destination" : m.ToFloor is { } tf ? $"Floor: {tf}" : "")</div>@if (presence.TryGetValue(m.Id, out var cp)) { <div class="person__meta fa-clinic-presence">@(cp.InClinicNow ? $"In the clinic since {FloorAuditLabels.Time(cp.ArrivedAt)}" : cp.LeftAt is { } left ? $"Left the clinic {FloorAuditLabels.Time(left)}" : $"Seen in the clinic {FloorAuditLabels.Time(cp.ArrivedAt)}")</div> }</td>
                         <td data-label="Departure" class="num nowrap">@FloorAuditLabels.Time(m.ExitAt)@if (m.Notes is { } n) { <div class="person__meta fa-reason" dir="auto" title="@n">@n</div> }</td>
                         @if (!live)
                         {

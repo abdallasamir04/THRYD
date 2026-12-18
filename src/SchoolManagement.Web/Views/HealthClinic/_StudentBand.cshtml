@@ -1,0 +1,7 @@
+@model SchoolManagement.Web.Services.HealthClinic.ClinicStudent
+@using SchoolManagement.Web.Services.HealthClinic
+@* The student a clinic page is about: name and class only. *@
+<section class="hc-student" aria-label="Student">
+    <span class="hc-student__avatar avatar--@Ui.Tone(Model.FullName)" aria-hidden="true">@Ui.Initials(Model.FullName)</span>
+    <div class="hc-student__text"><h2 class="hc-student__name" dir="auto">@Model.FullName</h2><p class="hc-muted">@(Model.ClassName ?? HealthLabels.NotRecorded)</p></div>
+</section>

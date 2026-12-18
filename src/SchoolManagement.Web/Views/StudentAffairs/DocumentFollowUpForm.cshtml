@@ -1,0 +1,85 @@
+@model DocumentFollowUpForm
+@*
+    The office's follow-up of a document that is not on file: why it is missing (not provided / requested from the family),
+    who follows it up and by when. The document itself is still added through "Add" on the student's file.
+*@
+@{
+    var modal = Context.Request.IsAjax();
+    if (modal) { Layout = null; }
+    else { ViewData["Title"] = "Document follow-up"; ViewData["Nav"] = "StudentAffairs"; }
+}
+@if (!modal)
+{
+    @section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+}
+<div class="@(modal ? "modal__content saf-form" : "card form-page saf-form")">
+    <form action="/student-affairs/documents/follow-up" method="post" asp-antiforgery="true" data-ajax-form="@(modal ? "" : null)" data-loading autocomplete="off" style="display:contents">
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon("clock", "icon--lg")</span>
+            <div><h2 class="modal__title">Follow up: @Model.TypeName</h2><p class="modal__sub" dir="auto">@Model.StudentName</p></div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body">
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px"></div>
+            <input type="hidden" asp-for="StudentId" />
+            <input type="hidden" asp-for="TypeId" />
+            <input type="hidden" asp-for="StudentName" />
+            <input type="hidden" asp-for="TypeName" />
+            <input type="hidden" asp-for="Version" />
+            <div class="form-grid">
+                <div class="form-grid form-grid--2">
+                    <div class="field">
+                        <label class="label" asp-for="State">Why it is missing</label>
+                        <select class="select" asp-for="State">
+                            @foreach (var st in Enum.GetValues<DocumentMissingState>()) { <option value="@st">@SaLabels.MissingState(st)</option> }
+                        </select>
+                        <span asp-validation-for="State" class="field-validation-error"></span>
+                    </div>
+                    <div class="field">
+                        <label class="label" asp-for="FollowUpStatus">Follow-up status</label>
+                        <select class="select" asp-for="FollowUpStatus">
+                            @foreach (var st in Enum.GetValues<DocumentFollowUpStatus>()) { <option value="@st">@SaLabels.FollowUp(st)</option> }
+                        </select>
+                        <span class="hint">Closed stops the reminder; the document still counts as missing until it is added.</span>
+                    </div>
+                </div>
+                <div class="field">
+                    <label class="label" asp-for="MissingReason">Reason given (optional)</label>
+                    <input class="input" asp-for="MissingReason" maxlength="300" dir="auto" />
+                </div>
+                <div class="form-grid form-grid--2">
+                    <div class="field">
+                        <label class="label" asp-for="ResponsibleDepartment">Responsible department</label>
+                        <input class="input" asp-for="ResponsibleDepartment" maxlength="100" dir="auto" />
+                    </div>
+                    <div class="field">
+                        <label class="label" asp-for="ResponsibleStaffId">Responsible staff member</label>
+                        <select class="select" asp-for="ResponsibleStaffId">
+                            <option value="">Not assigned</option>
+                            @foreach (var st in Model.Staff) { <option value="@st.Id">@st.Name</option> }
+                        </select>
+                        <span asp-validation-for="ResponsibleStaffId" class="field-validation-error"></span>
+                    </div>
+                    <div class="field">
+                        <label class="label" asp-for="DueOn">Follow up by</label>
+                        <input class="input" asp-for="DueOn" type="date" />
+                    </div>
+                    <div class="field">
+                        <label class="label" asp-for="LastContactOn">Family last contacted</label>
+                        <input class="input" asp-for="LastContactOn" type="date" />
+                        <span asp-validation-for="LastContactOn" class="field-validation-error"></span>
+                    </div>
+                </div>
+                <div class="field">
+                    <label class="label" asp-for="Notes">Notes</label>
+                    <textarea class="input" asp-for="Notes" rows="2" maxlength="500" dir="auto"></textarea>
+                </div>
+            </div>
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Cancel</button> }
+            else { <a class="btn btn--secondary" href="/student-affairs/documents/student/@Model.StudentId">Cancel</a> }
+            <button class="btn btn--primary" type="submit">@Ui.Icon("check")Save follow-up</button>
+        </div>
+    </form>
+</div>

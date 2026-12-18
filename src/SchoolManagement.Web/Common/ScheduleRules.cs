@@ -33,26 +33,20 @@ public static class ScheduleRules
     public static bool Overlaps(int slotA, TimeOnly? startA, TimeOnly? endA, int slotB, TimeOnly? startB, TimeOnly? endB) =>
         slotA == slotB || (startA is { } sa && endA is { } ea && startB is { } sb && endB is { } eb && sa < eb && sb < ea);
 
-    /// <summary>"10:00–10:45 AM", "11:30 AM–12:15 PM" (12-hour), or "time not set".</summary>
-    public static string Times12(TimeOnly? start, TimeOnly? end)
-    {
-        if (start is not { } s || end is not { } e) return "time not set";
-        static string T(TimeOnly t, bool suffix) => t.ToString(suffix ? "h:mm tt" : "h:mm", CultureInfo.InvariantCulture);
-        return s.Hour < 12 == e.Hour < 12 ? $"{T(s, false)}–{T(e, true)}" : $"{T(s, true)}–{T(e, true)}";
-    }
+    /// <summary>"10:00 AM – 10:45 AM", "11:30 AM – 12:15 PM" (12-hour, <see cref="TimeText"/>), or "time not set".</summary>
+    public static string Times12(TimeOnly? start, TimeOnly? end) => TimeText.Range(start, end, "time not set");
 
     /// <summary>
-    /// The timetable's time display, 12-hour with AM/PM on both ends: "08:00 AM – 09:00 AM", "12:30 PM – 01:15 PM";
+    /// The timetable's time display, 12-hour with AM/PM on both ends: "8:00 AM – 9:00 AM", "12:30 PM – 1:15 PM";
     /// noon is 12:00 PM and midnight 12:00 AM. Display only — times are stored and compared as <see cref="TimeOnly"/>.
     /// </summary>
-    public static string TimesAmPm(TimeOnly? start, TimeOnly? end) =>
-        start is { } s && end is { } e ? $"{TimeAmPm(s)} – {TimeAmPm(e)}" : "time not set";
+    public static string TimesAmPm(TimeOnly? start, TimeOnly? end) => TimeText.Range(start, end, "time not set");
 
-    /// <summary>"08:00 AM", "12:00 PM" (noon), "12:00 AM" (midnight), "02:45 PM".</summary>
-    public static string TimeAmPm(TimeOnly t) => t.ToString("hh:mm tt", CultureInfo.InvariantCulture);
+    /// <summary>"8:00 AM", "12:00 PM" (noon), "12:00 AM" (midnight), "2:45 PM".</summary>
+    public static string TimeAmPm(TimeOnly t) => TimeText.Of(t);
 
-    public static string Times(TimeOnly? start, TimeOnly? end) =>
-        start is { } s && end is { } e ? $"{s.ToString("HH:mm", CultureInfo.InvariantCulture)}–{e.ToString("HH:mm", CultureInfo.InvariantCulture)}" : "time not set";
+    /// <summary>Same display as <see cref="Times12"/>: every time THRYD shows is 12-hour.</summary>
+    public static string Times(TimeOnly? start, TimeOnly? end) => TimeText.Range(start, end, "time not set");
 
     /// <summary>
     /// The first thing that keeps a teacher busy in this day + slot, or null. <paramref name="week"/> = a single

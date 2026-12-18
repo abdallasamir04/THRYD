@@ -1,0 +1,135 @@
+@model string
+@using SchoolManagement.Web.Services.HealthClinic
+@inject IClinicAccess Clinic
+@inject IClinicSetupService ClinicSetup
+@inject Microsoft.Extensions.Options.IOptionsMonitor<HealthClinicOptions> ClinicOptions
+@*
+    Health & Clinic: the clinic header (identity, operating status from the configured hours, records state) and the module's
+    grouped navigation: four groups, each with its pages. Every entry follows the permissions (the Super Admin holds them all);
+    every page still checks its own permission on the server. Model = the current page's key.
+*@
+@{
+    var key = Model;
+    var canOverview = await Clinic.HasAsync(ClinicPermission.OverviewView);
+    var canBoard = await Clinic.HasAsync(ClinicPermission.BoardView);
+    var canMeds = await Clinic.HasAnyAsync(default, ClinicPermission.MedicationsAdminister, ClinicPermission.MedicationsAuthorize);
+    var canErrors = await Clinic.HasAnyAsync(default, ClinicPermission.MedicationErrorsReport, ClinicPermission.MedicationErrorsReview);
+    var canSetup = await Clinic.HasAsync(ClinicPermission.SetupManage);
+    var groups = new List<(string Key, string Title, string Short, string Icon, List<(string Key, string Href, string Label, string Icon, bool Show)> Items)>
+    {
+        ("ops", "Clinical operations", "Operations", "activity", new()
+        {
+            ("overview", "/clinic", "Overview", "dashboard", canOverview),
+            ("today", "/clinic/today", "Today", "activity", canOverview),
+            ("reception", "/clinic/visits/new", "Reception", "log-in", await Clinic.HasAsync(ClinicPermission.VisitsLog)),
+            ("queue", "/clinic/queue", "Queue", "list-checks", canBoard),
+            ("board", "/clinic/board", "Clinic board", "grid", canBoard),
+            ("visits", "/clinic/visits", "Visits", "clipboard-check", await Clinic.HasAsync(ClinicPermission.VisitsView)),
+            ("observation", "/clinic/observation", "Observation", "bed", await Clinic.HasAnyAsync(default, ClinicPermission.ObservationManage, ClinicPermission.BoardView)),
+        }),
+        ("care", "Medical care", "Care", "stethoscope", new()
+        {
+            ("students", "/clinic/students", "Health profiles", "heart-pulse", await Clinic.HasAsync(ClinicPermission.ProfilesView)),
+            ("medications", canMeds ? "/clinic/medications" : "/clinic/medications/errors", "Medication", "pill", canMeds || canErrors),
+            ("injuries", "/clinic/injuries", "Injuries", "flag", await Clinic.HasAnyAsync(default, ClinicPermission.InjuriesReport, ClinicPermission.InjuriesReview)),
+            ("sick-leave", "/clinic/sick-leave", "Sick leave", "file-check", await Clinic.HasAnyAsync(default, ClinicPermission.SickLeaveReceive, ClinicPermission.SickLeaveReview)),
+            ("follow-ups", "/clinic/follow-ups", "Follow-ups", "clock", await Clinic.HasAsync(ClinicPermission.FollowUpsManage)),
+            ("notifications", "/clinic/notifications", "Guardian messages", "bell", await Clinic.HasAnyAsync(default, ClinicPermission.NotificationsView, ClinicPermission.NotificationsSend)),
+            ("documents", "/clinic/documents", "Documents", "file-text", await Clinic.HasAsync(ClinicPermission.HealthDocumentsOpen)),
+        }),
+        ("admin", "Administration", "Admin", "settings", new()
+        {
+            ("staff", "/clinic/staff", "Staff & duty", "users", await Clinic.HasAnyAsync(default, ClinicPermission.StaffManage, ClinicPermission.DutyCheckIn, ClinicPermission.CredentialsVerify)),
+            ("stock", "/clinic/stock", "Medicine stock", "package", await Clinic.HasAnyAsync(default, ClinicPermission.StockView, ClinicPermission.StockManage)),
+            ("medicines", "/clinic/settings/medicines", "Medicine catalogue", "pill", await Clinic.HasAnyAsync(default, ClinicPermission.SetupManage, ClinicPermission.StandingOrdersManage, ClinicPermission.MedicationsAuthorize, ClinicPermission.MedicationsAdminister)),
+            ("setup", "/clinic/setup", "Clinic setup", "home", canSetup),
+            ("settings", "/clinic/settings", "Settings", "settings", canSetup),
+            ("reports", "/clinic/reports", "Reports", "chart", await Clinic.HasAsync(ClinicPermission.ReportsView)),
+            ("daily-log", "/clinic/daily-log", "Daily log", "calendar-days", await Clinic.HasAsync(ClinicPermission.VisitsView)),
+            ("register", "/clinic/register", "Clinic register", "table", await Clinic.HasAsync(ClinicPermission.ReportsView)),
+        }),
+        ("security", "Security & access", "Access", "shield-check", new()
+        {
+            ("permissions", "/clinic/permissions", "Permissions", "lock", Clinic.IsVerifiedSuperAdmin),
+            ("access-log", "/clinic/access-log", "Access log", "shield-check", await Clinic.HasAsync(ClinicPermission.AccessLogView)),
+        }),
+    };
+    // Pages that are not menu entries light up their parent entry.
+    var active = key switch
+    {
+        "break-glass" => "access-log",
+        "care" => "visits",
+        _ => key,
+    };
+    var visibleGroups = groups.Select(g => (g.Key, g.Title, g.Short, g.Icon, Items: g.Items.Where(i => i.Show).ToList())).Where(g => g.Items.Count > 0).ToList();
+    var current = visibleGroups.FirstOrDefault(g => g.Items.Any(i => i.Key == active));
+    if (current.Key is null && visibleGroups.Count > 0) current = visibleGroups[0];
+
+    var profile = await ClinicSetup.ProfileAsync();
+    var p = profile.Profile;
+    var statusTone = profile.Status switch
+    {
+        ClinicOperatingStatus.Open => "ok",
+        ClinicOperatingStatus.Limited => "warn",
+        ClinicOperatingStatus.Closed => "",
+        _ => "warn",
+    };
+    var hours = p.OpensAt is { } o && p.ClosesAt is { } c ? TimeText.Range(o, c) : null;
+    var locked = ClinicOptions.CurrentValue.RecordsLocked;
+    var synthetic = !ClinicOptions.CurrentValue.RealDataApproved && !locked;
+}
+<div class="hc-shell">
+    <header class="hc-identity">
+        <span class="hc-identity__mark" aria-hidden="true">@Ui.Icon("clinic")</span>
+        <div class="hc-identity__text">
+            <p class="hc-identity__name">@(profile.Saved && p.Name.Length > 0 ? p.Name : "School clinic")</p>
+            <p class="hc-identity__meta">Health &amp; Clinic@(profile.AreaName is { } area ? $" · {area}" : "")</p>
+        </div>
+        <div class="hc-identity__chips">
+            <span class="hc-chip @(statusTone.Length > 0 ? $"hc-chip--{statusTone}" : "")" title="From the clinic's configured days and hours"><span class="hc-chip__dot" aria-hidden="true"></span>@profile.StatusText@(hours is not null && profile.Status is not null ? $" · {hours}" : "")</span>
+            @if (locked)
+            {
+                <span class="hc-chip hc-chip--warn">@Ui.Icon("lock")Records locked</span>
+            }
+            else if (synthetic)
+            {
+                <span class="hc-chip hc-chip--warn">@Ui.Icon("alert-triangle")Synthetic test data</span>
+            }
+            else
+            {
+                <span class="hc-chip hc-chip--brand">@Ui.Icon("shield-check")Access logged</span>
+            }
+        </div>
+    </header>
+    @if (visibleGroups.Count > 0)
+    {
+        <nav class="hc-nav" aria-label="Health &amp; Clinic">
+            <ul class="hc-nav__groups" role="list">
+                @foreach (var g in visibleGroups)
+                {
+                    <li><a class="hc-nav__group" href="@g.Items[0].Href" aria-current="@(g.Key == current.Key ? "true" : null)">@Ui.Icon(g.Icon)<span class="hc-nav__long">@g.Title</span><span class="hc-nav__short">@g.Short</span></a></li>
+                }
+            </ul>
+            @if (current.Items is { Count: > 0 } items)
+            {
+                <ul class="hc-nav__items" role="list" aria-label="@current.Title">
+                    @foreach (var i in items)
+                    {
+                        <li><a class="hc-nav__item" href="@i.Href" aria-current="@(i.Key == active ? "page" : null)">@Ui.Icon(i.Icon)<span>@i.Label</span></a></li>
+                    }
+                </ul>
+                @* On phones the page links scroll sideways: bring the current one into view (the strip only, never the page). *@
+                <script>(function () { var s = document.currentScript.previousElementSibling, a = s && s.querySelector('[aria-current="page"]');
+                    if (a && s.scrollWidth > s.clientWidth) { var r = a.getBoundingClientRect(), b = s.getBoundingClientRect(); s.scrollLeft += (r.left + r.width / 2) - (b.left + b.width / 2); } })();</script>
+            }
+        </nav>
+    }
+</div>
+@if (locked)
+{
+    <p class="hc-banner hc-banner--dev" role="status">@Ui.Icon("lock")<span>@HealthClinicOptions.RecordsLockedBanner</span></p>
+}
+else if (synthetic)
+{
+    <p class="hc-banner hc-banner--dev" role="status">@Ui.Icon("alert-triangle")<span>@HealthClinicOptions.DevelopmentBanner</span></p>
+}

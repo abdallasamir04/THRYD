@@ -2,39 +2,90 @@
 using Microsoft.AspNetCore.Mvc;
 using SchoolManagement.Web.Common;
 using SchoolManagement.Web.Services;
+using SchoolManagement.Web.Services.Pdf;
 using SchoolManagement.Web.Services.Timetables;
+using SchoolManagement.Web.Services.Timetables.Revision;
 using SchoolManagement.Web.ViewModels;
 
 namespace SchoolManagement.Web.Controllers;
 
 /// <summary>
-/// Academics → Timetables: one place to find and download every timetable of the school (all registered
-/// <see cref="ITimetableSource"/>s), one at a time, by group, by category or the whole school as a ZIP.
+/// Academics → Timetables: a landing page (Class Timetables, Revision Timetables), then one place to find and download
+/// every timetable of the school (all registered <see cref="ITimetableSource"/>s), one at a time, by group, by category
+/// or the whole school as a ZIP.
 /// The existing timetable pages are unchanged; this center only reads their data, except Create Table, which gives a class
 /// without a timetable its own empty one through the period service (the same periods the class timetable uses).
 /// </summary>
 [Route("timetables")]
-public class TimetablesController(ITimetableCenter center, IBelongingsService calendar, IPeriodService periods) : AppController
+public class TimetablesController(ITimetableCenter center, IBelongingsService calendar, IPeriodService periods, ITimetableService timetable) : AppController
 {
     /// <summary>At most this many weeks in one date range.</summary>
     public const int MaxWeeks = 20;
 
+    /// <summary>
+    /// Without a category: the Timetables landing page (Class Timetables and Revision Timetables). With one
+    /// (<c>/timetables?category=…</c>, as the Timetable Categories cards, filters and downloads use): that category's
+    /// timetables — Class Timetables as cards in the Classes page's stages, the other categories as a list.
+    /// </summary>
     [HttpGet("")]
     public async Task<IActionResult> Index(string? category, int? yearId, string? from, string? to, string? day,
         int? departmentId, string? subject, int? teacherId, int? classId, CancellationToken ct)
     {
+        if (string.IsNullOrWhiteSpace(category)) return View("Home", await HomeAsync(ct));
+
         var (request, years, year, note) = await RequestAsync(category, yearId, from, to, day, departmentId, subject, teacherId, classId, ct);
         var source = center.Source(request.Category) ?? center.Sources[0];
         request = request with { Category = source.Key };
+        var items = await center.ItemsAsync(source, request, ct);
         return View(new TimetableCenterViewModel
         {
             Sources = center.Sources, Source = source, Request = request,
-            Items = await center.ItemsAsync(source, request, ct),
+            Items = items,
+            Stages = source is ClassTimetableSource ? ClassTimetableBoard.Build(items, await timetable.ClassesAsync(ct)) : [],
             Options = await center.OptionsAsync(request, ct),
             Years = years, Year = year, RangeNote = note,
             From = Iso(from) ?? SchoolWeek.Iso(request.FirstWeek), To = Iso(to) ?? SchoolWeek.Iso(SchoolWeek.LastSchoolDay(request.Weeks[^1])),
         });
     }
+
+    /// <summary>The landing page's figures: the class timetables the Class Timetables page lists this week, their stages and sessions.</summary>
+    private async Task<TimetablesHomeViewModel> HomeAsync(CancellationToken ct)
+    {
+        var classSource = center.Sources.OfType<ClassTimetableSource>().FirstOrDefault();
+        IReadOnlyList<TimetableItem> items = classSource is null ? [] : await classSource.ItemsAsync(new TimetableScope(SchoolWeek.Current), ct);
+        var stages = ClassTimetableBoard.Build(items, await timetable.ClassesAsync(ct));
+        var revision = RevisionBoardViewModel.Build(RevisionTimetables.All);
+        return new TimetablesHomeViewModel
+        {
+            ClassTimetables = items.Count,
+            Stages = stages.Count(s => s.Slug != ClassTimetableBoard.OtherSlug),
+            Sessions = stages.Sum(s => s.Cards.Sum(c => c.Sessions)),
+            RevisionTimetables = revision.Timetables,
+            RevisionExams = revision.Exams,
+            RevisionDates = revision.DateRange,
+        };
+    }
+
+    /// <summary>
+    /// Revision Timetables: the school's revision timetables (transcribed from its revision PDF, read-only reference data in
+    /// <see cref="RevisionTimetables"/>, kept apart from the class timetables), as cards in the Classes page's stages.
+    /// </summary>
+    [HttpGet("revision")]
+    public IActionResult Revision() => View(RevisionBoardViewModel.Build(RevisionTimetables.All));
+
+    /// <summary>Every revision timetable in one PDF, one A4 landscape page each (the school's PDF order).</summary>
+    [HttpGet("revision/pdf")]
+    public Task<IActionResult> RevisionPdfAll(CancellationToken ct) => PdfFile(RevisionTimetableReports.All(RevisionTimetables.All), ct);
+
+    /// <summary>One class's revision timetable: the printed table reproduced cell for cell, with its colour key and subjects.</summary>
+    [HttpGet("revision/{slug}")]
+    public IActionResult RevisionTimetable(string slug) =>
+        RevisionTimetables.Find(slug) is { } t ? View(t) : NotFound();
+
+    /// <summary>One class's revision timetable as a PDF (A4 landscape, the same table).</summary>
+    [HttpGet("revision/{slug}/pdf")]
+    public async Task<IActionResult> RevisionPdf(string slug, CancellationToken ct) =>
+        RevisionTimetables.Find(slug) is { } t ? await PdfFile(RevisionTimetableReports.One(t), ct) : NotFound();
 
     /// <summary>
     /// Timetable Categories: every category with its timetable count. Each card opens that category on the main page
@@ -46,13 +97,14 @@ public class TimetablesController(ITimetableCenter center, IBelongingsService ca
         int? departmentId, string? subject, int? teacherId, int? classId, CancellationToken ct)
     {
         var (request, years, year, _) = await RequestAsync(category, yearId, from, to, day, departmentId, subject, teacherId, classId, ct);
-        var source = center.Source(request.Category) ?? center.Sources[0];
+        var chosen = center.Source(request.Category);
+        var source = chosen ?? center.Sources[0];
         request = request with { Category = source.Key };
         var counts = new Dictionary<string, int>();
         foreach (var s in center.Sources) counts[s.Key] = (await s.ItemsAsync(new TimetableScope(request.FirstWeek), ct)).Count;
         return View(new TimetableCenterViewModel
         {
-            Sources = center.Sources, Source = source, Counts = counts, Request = request,
+            Sources = center.Sources, Source = source, Counts = counts, Request = request, HasCategory = chosen is not null,
             Items = [], Options = new TimetableFilterOptions([], [], [], []),
             Years = years, Year = year,
             From = Iso(from) ?? SchoolWeek.Iso(request.FirstWeek), To = Iso(to) ?? SchoolWeek.Iso(SchoolWeek.LastSchoolDay(request.Weeks[^1])),

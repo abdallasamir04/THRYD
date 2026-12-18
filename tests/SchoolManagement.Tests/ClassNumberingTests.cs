@@ -45,6 +45,14 @@ public class ClassNumberingTests(DbFixture fx)
         var firstC = await AddAsync("KG", "C");
         Assert.Equal("KG1C", firstC);
         Assert.Equal("KG2C", await AddAsync("KG", "C"));
+        // The next "G" class of section A would be G11A: refused while Grade 11 is not activated, numbered once it is.
+        var locked = await classes.CreateInSectionAsync("G", "A", 25, true);
+        Assert.False(locked.Succeeded);
+        Assert.StartsWith("Grade 11 is not activated.", locked.Errors.Single().Value);
+        Assert.False(await db.Classes.AnyAsync(c => c.Name == "G11A"));
+        await fx.SetGradeAsync("G11", true);
+        try
+        {
         Assert.Equal("G11A", await AddAsync("G", "A"));
 
         Assert.Equal(18, (await db.Classes.AsNoTracking().SingleAsync(c => c.Name == "KG3A")).Capacity);
@@ -62,6 +70,12 @@ public class ClassNumberingTests(DbFixture fx)
         // Existing classes are untouched.
         var after = await db.Classes.AsNoTracking().Select(c => new { c.Id, c.Name }).ToListAsync();
         Assert.All(before, b => Assert.Contains(after, a => a.Id == b.Id && a.Name == b.Name));
+        }
+        finally
+        {
+            await db.Classes.Where(c => c.Name == "G11A").ExecuteDeleteAsync();
+            await fx.SetGradeAsync("G11", false);
+        }
     }
 
     [Fact]

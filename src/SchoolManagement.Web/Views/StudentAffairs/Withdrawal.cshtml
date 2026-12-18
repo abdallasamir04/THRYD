@@ -1,0 +1,121 @@
+@model WithdrawalDetail
+@*
+    One withdrawal: the request, the clearance checklist (each department signs off its own row), the decision and
+    completion. A department marked "blocks approval" must clear, or the approver overrides it with a reason.
+    Completion is possible from the last day of attendance; it changes the student's status (Transferred / Left) through
+    the status history, which also disables the student's account.
+*@
+@{
+    var w = Model.Withdrawal;
+    var s = Model.Student;
+    ViewData["Title"] = $"{w.Number} · {s.FullName}";
+    ViewData["Nav"] = "StudentAffairs";
+    var open = w.Status is WithdrawalStatus.Requested or WithdrawalStatus.InClearance;
+}
+@section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+
+<div class="saf-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/student-affairs">Student Affairs</a></li><li><a href="/student-affairs/withdrawals">Transfers &amp; withdrawals</a></li><li>@w.Number</li></ol>
+        </div>
+    </div>
+
+    <section class="saf-hero">
+        <span class="saf-hero__avatar" aria-hidden="true">@Ui.Initials(s.FullName)</span>
+        <div class="saf-hero__text">
+            <h1 class="saf-hero__name"><a href="/student-affairs/records/@s.Id" dir="auto" style="color:inherit">@s.FullName</a></h1>
+            <div class="saf-hero__meta">
+                <span class="badge badge--class">@s.ClassName</span><span class="num">@w.Number</span><span>·</span><span>@SaLabels.WithdrawalType(w.Type)</span>
+                <span class="@SaUi.Badge(SaLabels.WithdrawalTone(w.Status))">@SaLabels.Withdrawal(w.Status)</span>
+            </div>
+        </div>
+        <div class="saf-hero__actions">
+            @if (Model.CanApprove && open)
+            {
+                <a class="btn btn--primary" href="/student-affairs/withdrawals/@w.Id/decide/true" data-modal>@Ui.Icon("check")Approve</a>
+                <a class="btn btn--ghost" href="/student-affairs/withdrawals/@w.Id/decide/false" data-modal>@Ui.Icon("x-circle")Reject</a>
+            }
+            @if (Model.CanComplete)
+            {
+                <form method="post" action="/student-affairs/withdrawals/@w.Id/complete" data-confirm="@s.FullName's status becomes @(w.Type == WithdrawalType.TransferToSchool ? "Transferred" : "Left") from @SaUi.Day(w.EffectiveDate), and their account is disabled." data-confirm-title="Complete the withdrawal?" data-confirm-button="Complete">
+                    @Html.AntiForgeryToken()
+                    <button class="btn btn--primary" type="submit">@Ui.Icon("check-circle")Complete</button>
+                </form>
+            }
+            @if (Model.CanManage && (open || w.Status == WithdrawalStatus.Approved))
+            {
+                <a class="btn btn--ghost" href="/student-affairs/withdrawals/@w.Id/cancel" data-modal>@Ui.Icon("x")Cancel</a>
+            }
+        </div>
+    </section>
+    <partial name="~/Views/StudentAffairs/_Nav.cshtml" model="@("withdrawals")" />
+
+    @if (open && Model.AuthorityBlocks)
+    {
+        <div class="saf-alert" role="alert">@Ui.Icon("shield-check")<div><strong>Approval waits for guardian authority.</strong> @Model.AuthorityExplanation
+            @if (Model.CanOverrideAuthority) { <a class="btn btn--secondary btn--sm" style="margin-top:8px" href="/student-affairs/withdrawals/@w.Id/authority-override" data-modal>Record an authority override</a> }</div></div>
+    }
+    @if (w.Status == WithdrawalStatus.Approved && Model.CompleteBlockedReason is not null)
+    {
+        <div class="notice" role="status">@Ui.Icon("clock")<div class="notice__body">@Model.CompleteBlockedReason</div></div>
+    }
+    @if (open && Model.BlockingOpen)
+    {
+        <div class="notice notice--warning" role="status">@Ui.Icon("alert-triangle")<div class="notice__body">A department that blocks approval has not cleared yet. Approving now overrides it and needs a reason.</div></div>
+    }
+
+    <div class="saf-grid">
+        <div class="saf-stack">
+            <section class="card" aria-labelledby="cl-title">
+                <div class="card__head"><div><h2 class="card__title" id="cl-title">@Ui.Icon("list-checks")Clearance</h2><p class="card__sub">Each department confirms nothing is outstanding (books, fees, clinic…).</p></div></div>
+                <div class="card__body">
+                    @if (Model.Clearances.Count == 0) { <p class="saf-empty">@Ui.Icon("list-checks")<span>No clearance department was active when this withdrawal was requested, so no sign-off is needed.</span></p> }
+                    else
+                    {
+                        <ul class="saf-checklist">
+                            @foreach (var c in Model.Clearances)
+                            {
+                                var css = c.Status switch { ClearanceStatus.Cleared or ClearanceStatus.Overridden => "saf-check saf-check--ok", ClearanceStatus.Blocked => "saf-check saf-check--bad", _ => "saf-check saf-check--wait" };
+                                <li class="@css">
+                                    <span class="saf-check__icon">@Ui.Icon(c.Status switch { ClearanceStatus.Cleared or ClearanceStatus.Overridden => "check", ClearanceStatus.Blocked => "alert-triangle", _ => "clock" }, "icon--sm")</span>
+                                    <div>
+                                        <div class="saf-check__title">@c.Department @if (c.BlocksApproval) { <span class="badge badge--neutral">Blocks approval</span> }</div>
+                                        <div class="saf-check__meta"><span class="@SaUi.Badge(SaLabels.ClearanceTone(c.Status))">@SaLabels.Clearance(c.Status)</span>@if (c.DecidedBy is not null) { <text> · @c.DecidedBy · @Ui.DateTime(c.DecidedAt!.Value)</text> }</div>
+                                        @if (c.Note is not null) { <div class="saf-check__meta" dir="auto">@c.Note</div> }
+                                    </div>
+                                    <div class="saf-check__actions">
+                                        @if (c.CanDecide)
+                                        {
+                                            if (c.Status != ClearanceStatus.Cleared) { <a class="btn btn--secondary btn--sm" href="/student-affairs/withdrawals/clearance/@c.Id/Cleared" data-modal>@Ui.Icon("check", "icon--sm")Cleared</a> }
+                                            if (c.Status != ClearanceStatus.Blocked) { <a class="btn btn--ghost btn--sm" href="/student-affairs/withdrawals/clearance/@c.Id/Blocked" data-modal>@Ui.Icon("alert-triangle", "icon--sm")Not cleared</a> }
+                                        }
+                                    </div>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </section>
+            <section class="card" aria-labelledby="req-title">
+                <div class="card__head"><div><h2 class="card__title" id="req-title">@Ui.Icon("file-text")Request</h2></div></div>
+                <div class="card__body">
+                    <dl class="saf-dl">
+                        <div><dt>Requested on</dt><dd>@SaUi.Day(w.RequestedOn)</dd></div>
+                        <div><dt>Last day of attendance</dt><dd>@SaUi.Day(w.EffectiveDate)</dd></div>
+                        <div><dt>Requested by</dt><dd dir="auto">@SaUi.Value(Model.RequestedByGuardian ?? w.RequestedByName)</dd></div>
+                        <div><dt>Educational authority today</dt><dd><span class="@SaUi.Badge(EducationalAuthority.Tone(Model.Authority))">@EducationalAuthority.Label(Model.Authority)</span></dd></div>
+                        @if (Model.AuthorityAtRequest is { } atRequest) { <div><dt>At the request</dt><dd>@EducationalAuthority.Label(atRequest)</dd></div> }
+                        <div style="grid-column:1/-1"><dt>Authority check</dt><dd>@Model.AuthorityExplanation</dd></div>
+                        @if (w.AuthorityOverrideAt is { } ovAt) { <div style="grid-column:1/-1"><dt>Authority override</dt><dd dir="auto">@(w.AuthorityOverrideBy ?? SaLabels.NotRecorded) · @Ui.DateTime(ovAt) · @w.AuthorityOverrideReason</dd></div> }
+                        <div><dt>Destination school</dt><dd dir="auto">@SaUi.Value(w.DestinationSchool)</dd></div>
+                        <div style="grid-column:1/-1"><dt>Reason</dt><dd dir="auto">@w.Reason</dd></div>
+                        @if (w.Notes is not null) { <div style="grid-column:1/-1"><dt>Notes</dt><dd dir="auto">@w.Notes</dd></div> }
+                        @if (w.DecidedBy is not null) { <div style="grid-column:1/-1"><dt>Decision</dt><dd dir="auto">@w.DecidedBy · @Ui.DateTime(w.DecidedAt!.Value)@(w.DecisionNote is null ? "" : $" · {w.DecisionNote}")</dd></div> }
+                    </dl>
+                </div>
+            </section>
+        </div>
+        <partial name="~/Views/StudentAffairs/_Timeline.cshtml" model="Model.Timeline" />
+    </div>
+</div>

@@ -1,0 +1,56 @@
+@model SchoolManagement.Web.Services.HealthClinic.ReferralPrint
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Printable hospital referral (ReferralManage; printing is logged). For the escort to hand over: identity, guardians,
+    allergies, readings and the clinician's summary (shown only with the consent or the emergency basis). No photos.
+*@
+@{
+    Layout = null;
+    var r = Model.Referral;
+    var c = Model.Clinic.Profile;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Referral @Model.Number</title>
+    <link rel="stylesheet" href="~/css/clinic-print.css" asp-append-version="true" />
+</head>
+<body class="hc-print">
+    <header class="hc-print__head">
+        <div>
+            <h1>Hospital referral</h1>
+            <p>@(c.Name.Length > 0 ? c.Name : "School clinic")@(c.Phone is { } p ? $" · {p}" : "")</p>
+        </div>
+        <button type="button" class="hc-print__btn" onclick="window.print()">Print</button>
+    </header>
+    <table class="hc-print__table">
+        <tr><th scope="row">Student</th><td dir="auto">@Model.StudentName</td><th scope="row">Class</th><td>@(Model.ClassName ?? "Not recorded")</td></tr>
+        <tr><th scope="row">Student ID</th><td>@(Model.StudentNumber ?? "Not recorded")</td><th scope="row">Age</th><td>@(Model.Age?.ToString() ?? "Not recorded")</td></tr>
+        <tr><th scope="row">Visit</th><td>@Model.Number</td><th scope="row">Referred</th><td>@ClinicDayKit.DateTimeText(r.ReferredAt)</td></tr>
+        <tr><th scope="row">To</th><td dir="auto">@r.Destination @(r.DestinationPhone ?? "")</td><th scope="row">Transport</th><td>@ClinicDayLabels.Transport(r.Transport)</td></tr>
+        <tr><th scope="row">Clinician</th><td>@r.Clinician</td><th scope="row">Escort</th><td>@(r.Escort ?? "Not recorded")</td></tr>
+        <tr><th scope="row">Status</th><td colspan="3">@ClinicDayLabels.ReferralStatus(r.Status)@(r.DepartedAt is { } d ? $" · departed {ClinicDayKit.DateTimeText(d)}" : "")</td></tr>
+    </table>
+    <h2>Allergies</h2>
+    <p>@(Model.Allergies.Count == 0 ? "None recorded, or not shown (no consent)." : string.Join(" · ", Model.Allergies))</p>
+    <h2>Readings</h2>
+    @if (Model.Vitals.Count == 0) { <p>None recorded, or not shown (no consent).</p> }
+    else
+    {
+        <table class="hc-print__table">
+            <thead><tr><th>Time</th><th>Temp</th><th>HR</th><th>RR</th><th>BP</th><th>SpO₂</th><th>Pain</th></tr></thead>
+            <tbody>@foreach (var v in Model.Vitals) { <tr><td>@ClinicDayKit.Time(v.RecordedAt)</td><td>@v.TemperatureC</td><td>@v.Pulse</td><td>@v.RespiratoryRate</td><td>@(v.Systolic is null ? "" : $"{v.Systolic}/{v.Diastolic}")</td><td>@v.SpO2</td><td>@v.PainScore</td></tr> }</tbody>
+        </table>
+    }
+    <h2>Reason and summary</h2>
+    <p dir="auto">@(r.Reason ?? "Not recorded")</p>
+    @if (r.EmergencyActions is { } ea) { <p dir="auto"><strong>Actions taken:</strong> @ea</p> }
+    @if (r.ClinicalSummary is { } sum) { <p dir="auto"><strong>Summary:</strong> @sum</p> }
+    <h2>Guardians</h2>
+    <ul>@foreach (var g in Model.Guardians) { <li dir="auto">@g.Name (@g.Relation) · @g.Phone</li> }</ul>
+    <footer class="hc-print__foot">Printed @ClinicDayKit.DateTimeText(Model.PrintedAt) by @Model.PrintedBy · Confidential medical information.</footer>
+</body>
+</html>

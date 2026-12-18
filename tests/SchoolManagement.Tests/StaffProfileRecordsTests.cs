@@ -267,6 +267,7 @@ public class StaffProfileRecordsTests(DbFixture fx)
                 await using (var db = fx.NewContext())
                     await new StaffQualificationCorrector(db).RunAsync(preview, apply: true);
 
+            int rewordQualification;
             await using (var db = fx.NewContext())
             {
                 var q = await db.StaffQualifications.SingleAsync(x => x.StaffMemberId == recover);       // one record, not two
@@ -274,6 +275,7 @@ public class StaffProfileRecordsTests(DbFixture fx)
                 Assert.Contains("row " + row, q.Source);
                 var e = await db.StaffQualifications.SingleAsync(x => x.StaffMemberId == reword);
                 Assert.Equal(("Bachelor of Education", "بكالوريوس تربية"), (e.Title, e.OriginalText!));
+                rewordQualification = e.Id;
                 Assert.Equal("Secondary school certificate", (await db.StaffQualifications.SingleAsync(x => x.StaffMemberId == differ)).Title);   // wording standardized; the differing column D is not adopted
                 Assert.False(await db.StaffQualifications.AnyAsync(x => x.StaffMemberId == unclear));
                 var values = await db.StaffSourceValues.Where(v => v.RowNumber >= row && v.RowNumber <= row + 2 && v.Column == "D" && v.Workbook == StaffSourceImporter.StaffListFile).ToDictionaryAsync(v => v.StaffMemberId!.Value);
@@ -285,7 +287,12 @@ public class StaffProfileRecordsTests(DbFixture fx)
             var client = fx.Factory.CreateClient();
             var page = WebUtility.HtmlDecode(await client.GetStringAsync($"/staff/{reword}/qualifications"));
             Assert.Contains("Bachelor of Education", page);
-            Assert.Contains("بكالوريوس تربية", page);                                                   // the original stays visible
+            // The list shows the English title; the original wording stays visible in the qualification's own dialog (the title
+            // links to it: "Show the original wording").
+            Assert.Contains($"/staff/{reword}/qualifications/{rewordQualification}/edit", page);
+            var dialog = WebUtility.HtmlDecode(await client.GetStringAsync($"/staff/{reword}/qualifications/{rewordQualification}/edit"));
+            Assert.Contains("Original wording", dialog);
+            Assert.Contains("بكالوريوس تربية", dialog);
             Assert.Contains("awaits review", WebUtility.HtmlDecode(await client.GetStringAsync($"/staff/{unclear}/qualifications")));
         }
         finally

@@ -1,0 +1,87 @@
+@model SchoolManagement.Web.Services.HealthClinic.StandingDosePage
+@using SchoolManagement.Web.Entities
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → a dose under a standing order (MedicationsAdminister). Needs the order valid today and the student's
+    standing-medication consent (purpose 7); without that consent the form is not offered and the service refuses.
+*@
+@{
+    var s = Model.Order;
+    ViewData["Title"] = $"{s.DrugName} (standing order) · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    var today = SchoolTime.Current.Today;
+    var valid = s.RevokedAt is null && s.ValidFrom <= today && s.ValidUntil >= today;
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("medications")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/medications">Medications</a></li><li>Standing order dose</li></ol>
+            <h1 class="page-title" dir="auto">@MedicationLabels.Order(s.DrugName, s.Strength, s.Dose, s.Route)</h1>
+            <p class="page-sub">Standing order approved by <span dir="auto">@s.ApprovedByName</span> · valid @s.ValidFrom.ToString("d MMM yyyy") – @s.ValidUntil.ToString("d MMM yyyy")</p>
+        </div>
+    </div>
+    <partial name="~/Views/HealthClinic/_StudentBand.cshtml" model="Model.Student" />
+    <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
+
+    @if (!valid)
+    {
+        <p class="hc-banner hc-banner--danger" role="alert">@Ui.Icon("x-circle")<span>This standing order is not valid today@(s.RevokedAt is not null ? $" (revoked: {s.RevokedReason})" : "").</span></p>
+    }
+    @if (!Model.Consent.IsValid)
+    {
+        <p class="hc-banner hc-banner--warn" role="status">@Ui.Icon("lock")<span>No dose can be given under a standing order: @HealthConsentGate.Describe(Model.Consent.State)</span></p>
+    }
+    @if (!Model.AllergyCheckAvailable)
+    {
+        <p class="hc-banner hc-banner--warn" role="status">@Ui.Icon("lock")<span>Allergy check unavailable: the student's clinic-records consent is not valid. Check with the guardian.</span></p>
+    }
+    else if (Model.AllergyConflict)
+    {
+        <p class="hc-banner hc-banner--danger" role="alert">@Ui.Icon("alert-circle")<span>This medicine's allergy class matches one of the student's recorded allergies.</span></p>
+    }
+
+    <div class="hc-grid hc-grid--visit">
+        <section class="card" aria-labelledby="sd-title">
+            <div class="card__head"><h2 class="card__title" id="sd-title">@Ui.Icon("file-check")When it may be given</h2></div>
+            <div class="card__body">
+                <p class="hc-pre" dir="auto">@s.Indication</p>
+                <dl class="hc-facts hc-facts--compact">
+                    <div><dt>Minimum interval</dt><dd>@(s.MinIntervalMinutes is { } mi ? $"{mi} minutes" : HealthLabels.NotRecorded)</dd></div>
+                    <div><dt>Maximum a day</dt><dd>@(s.MaxPerDay?.ToString() ?? HealthLabels.NotRecorded)</dd></div>
+                </dl>
+                <h3 class="hc-subtitle">Today</h3>
+                @if (Model.Today.Count == 0) { <p class="hc-muted">Nothing recorded today under this standing order.</p> }
+                else
+                {
+                    <ul class="hc-list">@foreach (var m in Model.Today) { <li>@ClinicVisitLabels.Time(m.GivenAt) · @MedicationLabels.Outcome(m.Outcome)@(m.CorrectedLater ? " (corrected)" : "")</li> }</ul>
+                }
+            </div>
+        </section>
+        @if (valid && Model.Consent.IsValid)
+        {
+            <section class="card" aria-labelledby="give-title">
+                <div class="card__head"><h2 class="card__title" id="give-title">@Ui.Icon("check-circle")Record a dose</h2></div>
+                <div class="card__body">
+                    @if (Model.HasPhoto) { <img class="hc-photo" src="/clinic/students/@Model.Student.Id/photo" alt="Photo of @Model.Student.FullName" width="96" height="96" /> }
+                    else { <p class="hint">No photo on file: confirm the student another way.</p> }
+                    <form method="post" action="/clinic/medications/doses" class="hc-form form-grid" data-loading>
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="SubmissionKey" value="@Model.NewSubmissionKey" />
+                        <input type="hidden" name="StandingOrderId" value="@s.Id" />
+                        <input type="hidden" name="StudentId" value="@Model.Student.Id" />
+                        <input type="hidden" name="back" value="/clinic/medications/standing/@s.Id/give?studentId=@Model.Student.Id" />
+                        <partial name="~/Views/HealthClinic/_DoseFields.cshtml" model="@("sd")" />
+                        <label class="hc-check"><input type="checkbox" name="LabelRechecked" value="true" /><span>Label checked</span></label>
+                        <label class="hc-check"><input type="checkbox" name="PhotoShown" value="true" /><span>Photo compared</span></label>
+                        <label class="hc-check hc-span"><input type="checkbox" name="GuardianNotified" value="true" /><span>The guardian was told (recorded as a statement; THRYD sends no message)</span></label>
+                        <div class="field hc-span"><label class="label" for="sd-ovr">Reason, if a warning is shown</label><input class="input" id="sd-ovr" name="OverrideReason" maxlength="@MedicationAdministration.ReasonMaxLength" dir="auto" /></div>
+                        <div class="hc-form__foot hc-span"><button class="btn btn--primary" type="submit">@Ui.Icon("check")Record</button></div>
+                    </form>
+                </div>
+            </section>
+        }
+    </div>
+</div>

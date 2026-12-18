@@ -537,7 +537,7 @@ public sealed class WorkloadService(SchoolDbContext db, ICurrentUser currentUser
     }
 
     internal static string DutyLabel(DateOnly date, DutyComponent component, TimeOnly start, TimeOnly end) =>
-        $"{date.ToString("ddd d MMM", CultureInfo.InvariantCulture)} · {DutyComponents.Name(component)} · {start:HH\\:mm}–{end:HH\\:mm}";
+        $"{date.ToString("ddd d MMM", CultureInfo.InvariantCulture)} · {DutyComponents.Name(component)} · {TimeText.Range(start, end)}";
 
     private sealed record RawRow(
         int Id, int TeacherId, string TeacherName, DateOnly WeekStart, WorkloadCategory Category, int Periods,

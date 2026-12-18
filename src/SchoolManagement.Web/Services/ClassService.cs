@@ -164,6 +164,8 @@ public sealed class ClassService(SchoolDbContext db) : IClassService
     {
         var check = await ValidateAsync(name, null, ct);
         if (!check.Succeeded) return check;
+        // A grade that is not activated (G11, G12 until the school opens them) takes no classes.
+        if (await GradeService.LockedGradeOfAsync(db, name, ct) is { } locked) return ServiceResult.Fail("Name", GradeService.LockedMessage(locked));
 
         var order = sortOrder ?? await CalculateSortOrderAsync(name, ct);
         var entity = new SchoolClass
@@ -287,6 +289,7 @@ public sealed class ClassService(SchoolDbContext db) : IClassService
     /// <summary>Inserts a class whose name was calculated under the numbering lock, then commits.</summary>
     private async Task<ServiceResult> AddNumberedClassAsync(Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction tx, string name, int capacity, bool isActive, CancellationToken ct)
     {
+        if (await GradeService.LockedGradeOfAsync(db, name, ct) is { } locked) return ServiceResult.Fail("GradeNumber", GradeService.LockedMessage(locked));
         if (await NameExistsAsync(name, null, ct)) return DuplicateName(name);
 
         var entity = new SchoolClass
@@ -314,6 +317,9 @@ public sealed class ClassService(SchoolDbContext db) : IClassService
 
         var check = await ValidateAsync(name, id, ct);
         if (!check.Succeeded) return check;
+        // Renaming into another grade that is not activated would place a class there; edits within the class's own grade are not affected.
+        if (ClassStages.GradeOf(name) != ClassStages.GradeOf(entity.Name) && await GradeService.LockedGradeOfAsync(db, name, ct) is { } locked)
+            return ServiceResult.Fail("Name", GradeService.LockedMessage(locked));
 
         entity.Name = TextNormalizer.CleanText(name);
         entity.NormalizedName = TextNormalizer.ClassKey(name);

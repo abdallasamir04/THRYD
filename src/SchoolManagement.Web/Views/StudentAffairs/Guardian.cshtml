@@ -1,0 +1,131 @@
+@model GuardianDetail
+@using Microsoft.AspNetCore.Html
+@*
+    One guardian: contact details and every student they are (or were) linked to, with the rights for each. A guardian
+    can be linked to several students (one family), and a student can have several guardians.
+*@
+@{
+    var g = Model.Guardian;
+    ViewData["Title"] = g.FullName;
+    ViewData["Nav"] = "StudentAffairs";
+    var nr = SaLabels.NotRecorded;
+    IHtmlContent Val(string? v) => v is null ? new HtmlString($"<span class=\"saf-missing\">{nr}</span>") : new HtmlString(System.Net.WebUtility.HtmlEncode(v));
+}
+@section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+
+<div class="saf-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/student-affairs">Student Affairs</a></li><li><a href="/student-affairs/guardians">Guardians</a></li><li dir="auto">@g.FullName</li></ol>
+        </div>
+    </div>
+
+    <section class="saf-hero">
+        <span class="saf-hero__avatar" aria-hidden="true">@Ui.Initials(g.FullName)</span>
+        <div class="saf-hero__text">
+            <h1 class="saf-hero__name" dir="auto">@g.FullName</h1>
+            <div class="saf-hero__meta">@Ui.Phone(g.Phone)@if (g.FullNameAr is not null) { <span dir="rtl">@g.FullNameAr</span> }@if (g.ArchivedAt is not null) { <span class="badge badge--neutral">Archived</span> }</div>
+        </div>
+        @if (Model.CanManage)
+        {
+            <div class="saf-hero__actions">
+                <a class="btn btn--secondary" href="/student-affairs/guardians/@g.Id/edit" data-modal>@Ui.Icon("pencil")Edit</a>
+                <form method="post" action="/student-affairs/guardians/@g.Id/archive" data-confirm="@(g.ArchivedAt is null ? "The guardian is hidden from new links. Their history is kept." : "The guardian can be linked to students again.")" data-confirm-title="@(g.ArchivedAt is null ? "Archive this guardian?" : "Restore this guardian?")" data-confirm-button="@(g.ArchivedAt is null ? "Archive" : "Restore")">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="archive" value="@(g.ArchivedAt is null ? "true" : "false")" />
+                    <button class="btn btn--ghost" type="submit">@Ui.Icon(g.ArchivedAt is null ? "inbox" : "refresh")@(g.ArchivedAt is null ? "Archive" : "Restore")</button>
+                </form>
+            </div>
+        }
+    </section>
+    <partial name="~/Views/StudentAffairs/_Nav.cshtml" model="@("guardians")" />
+
+    @if (Model.MergedInto is { } into)
+    {
+        <p class="notice" role="status">@Ui.Icon("info")<span>This record was merged into <a href="/student-affairs/guardians/@into.Id" dir="auto">@into.Name</a>@(g.MergedAt is { } m ? $" on {Ui.DateTime(m)}" : "")@(g.MergedBy is null ? "" : $" by {g.MergedBy}"). It is kept, archived, so older references can still be traced.</span></p>
+    }
+    @if (Model.PendingDuplicates > 0)
+    {
+        <p class="notice notice--warning" role="status">@Ui.Icon("alert-triangle")<span>@(Model.PendingDuplicates == 1 ? "One other record may be" : $"{Model.PendingDuplicates} other records may be") the same person. <a href="/student-affairs/guardians/duplicates">Review in Duplicate review</a>: nothing is merged without a person's decision.</span></p>
+    }
+
+    <div class="saf-grid">
+        <div class="saf-stack">
+            <section class="card" aria-labelledby="contact-title">
+                <div class="card__head"><div><h2 class="card__title" id="contact-title">@Ui.Icon("phone")Contact details</h2></div></div>
+                <div class="card__body">
+                    <dl class="saf-dl">
+                        <div><dt>Phone</dt><dd>@Ui.Phone(g.Phone, icon: false)</dd></div>
+                        <div><dt>Second phone</dt><dd>@(g.Phone2 is null ? Val(null) : Ui.Phone(g.Phone2, icon: false))</dd></div>
+                        <div><dt>E-mail</dt><dd>@Val(g.Email)</dd></div>
+                        <div><dt>National ID</dt><dd>@(g.NationalId is null ? Val(null) : new HtmlString(System.Net.WebUtility.HtmlEncode(g.NationalId)))</dd></div>
+                        <div><dt>Passport</dt><dd>@(g.PassportNumber is null ? Val(null) : new HtmlString(System.Net.WebUtility.HtmlEncode(g.PassportNumber)))</dd></div>
+                        <div><dt>Occupation</dt><dd dir="auto">@Val(g.Occupation)</dd></div>
+                        <div><dt>Address</dt><dd dir="auto">@Val(g.Address)</dd></div>
+                    </dl>
+                    @if (g.Notes is not null) { <p class="muted" style="margin:12px 0 0" dir="auto">@g.Notes</p> }
+                </div>
+            </section>
+            <section class="card" aria-labelledby="students-title">
+                <div class="card__head"><div><h2 class="card__title" id="students-title">@Ui.Icon("users")Students</h2><p class="card__sub">Rights are set per student.</p></div></div>
+                <div class="card__body">
+                    @if (Model.Students.Count == 0) { <p class="saf-empty">@Ui.Icon("users")<span>This guardian is not linked to any student you can see.</span></p> }
+                    else
+                    {
+                        <div class="saf-people">
+                            @foreach (var s in Model.Students)
+                            {
+                                <div class="saf-person @(s.PickupRestricted && !s.Ended ? "saf-person--restricted" : "")">
+                                    <div class="saf-person__head">
+                                        <a class="saf-person__name" href="/student-affairs/records/@s.StudentId" dir="auto">@s.StudentName</a>
+                                        @if (s.Ended) { <span class="badge badge--neutral">Link ended</span> }
+                                        else if (s.IsPrimary) { <span class="badge badge--primary">Primary</span> }
+                                    </div>
+                                    <span class="saf-person__meta">@s.ClassName · @SaLabels.Relationship(s.Relationship, s.RelationshipOther)@(s.Status != StudentStatus.Active ? $" · {s.Status}" : "")</span>
+                                    @if (!s.Ended)
+                                    {
+                                        <div class="saf-flags">
+                                            @if (s.PickupRestricted) { <span class="badge badge--error">Must not pick up</span> }
+                                            else if (s.CanPickUp) { <span class="badge badge--success">Can pick up</span> }
+                                            @if (s.IsEmergencyContact) { <span class="badge badge--warning">Emergency contact</span> }
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </section>
+        </div>
+        <div class="saf-stack">
+            @if (Model.CanSeeEvidence)
+            {
+                <section class="card" aria-labelledby="evidence-title" id="evidence">
+                    <div class="card__head">
+                        <div><h2 class="card__title" id="evidence-title">@Ui.Icon("scale")Legal evidence</h2><p class="card__sub">Custody, guardianship and court-order documents about this guardian. A review checks the copy; it is not a legal finding.</p></div>
+                        @if (Model.CanManageEvidence && Model.Students.Any(s => !s.Ended)) { <a class="btn btn--secondary btn--sm" href="/student-affairs/evidence/new/@g.Id" data-modal>@Ui.Icon("plus", "icon--sm")Record evidence</a> }
+                    </div>
+                    <div class="card__body">
+                        @if (Model.Evidence.Count == 0) { <p class="saf-empty">@Ui.Icon("scale")<span>No custody, guardianship or court-order document is recorded for this guardian.</span></p> }
+                        else
+                        {
+                            <ul class="saf-rows">
+                                @foreach (var e in Model.Evidence)
+                                {
+                                    <li class="saf-row">
+                                        <div class="saf-row__main">
+                                            <span class="saf-row__title"><a href="/student-affairs/evidence/@e.Id">@SaLabels.EvidenceKind(e.Kind)</a>@if (e.Description is not null) { <span class="faint" dir="auto"> · @e.Description</span> }</span>
+                                            <span class="saf-row__meta"><span dir="auto">@e.Students</span> · @(e.CaseNumber is null ? "No case number" : $"Case {e.CaseNumber}") · @(e.ExpiresOn is null ? "No expiry recorded" : $"Expires {SaUi.Day(e.ExpiresOn)}")@(e.HasCopy ? "" : " · no copy yet")</span>
+                                        </div>
+                                        <span class="saf-row__end"><span class="@SaUi.Badge(SaLabels.EvidenceTone(e.State))">@SaLabels.Evidence(e.State)</span></span>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </div>
+                </section>
+            }
+            <partial name="~/Views/StudentAffairs/_Timeline.cshtml" model="Model.Timeline" />
+        </div>
+    </div>
+</div>

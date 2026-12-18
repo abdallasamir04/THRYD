@@ -1,0 +1,220 @@
+@model StudentRecordPage
+@using Microsoft.AspNetCore.Html
+@*
+    One student's Student Affairs record: registration details (each missing value shows "Not recorded"), guardians with
+    their pickup rights, what is still missing, and the actions (early dismissal, withdrawal, certificate). Identity
+    numbers stay hidden until a person with Restricted details asks to see them; that view is logged.
+    The class, list number and status are managed in Students; transfers between classes keep their existing history.
+*@
+@{
+    var s = Model.Student;
+    var r = Model.Registration;
+    ViewData["Title"] = s.FullName;
+    ViewData["Nav"] = "StudentAffairs";
+    var nr = SaLabels.NotRecorded;
+    IHtmlContent Val(string? v) => v is null ? new HtmlString($"<span class=\"saf-missing\">{nr}</span>") : new HtmlString(System.Net.WebUtility.HtmlEncode(v));
+    var active = s.Status == StudentStatus.Active;
+}
+@section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+
+<div class="saf-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/student-affairs">Student Affairs</a></li><li><a href="/student-affairs/records">Student records</a></li><li dir="auto">@s.FullName</li></ol>
+        </div>
+    </div>
+
+    <section class="saf-hero">
+        <span class="saf-hero__avatar" aria-hidden="true">@Ui.Initials(s.FullName)</span>
+        <div class="saf-hero__text">
+            <h1 class="saf-hero__name" dir="auto">@s.FullName</h1>
+            <div class="saf-hero__meta">
+                <span class="badge badge--class">@s.ClassName</span>
+                @if (s.ListNumber is { } n) { <span>List no. <span class="num">@n</span></span> }
+                @if (r?.FullNameAr is not null) { <span dir="rtl">@r.FullNameAr</span> }
+                @if (!active) { <span class="badge badge--neutral">@s.Status</span> }
+            </div>
+        </div>
+        <div class="saf-hero__actions">
+            <a class="btn btn--ghost" href="/students/profile/@s.Id">@Ui.Icon("user")Student profile</a>
+            @if (Model.CanSeeConsents) { <a class="btn btn--ghost" href="/student-affairs/consents/student/@s.Id">@Ui.Icon("file-check")Consents</a> }
+            @if (Model.CanRequestDismissal && active) { <a class="btn btn--secondary" href="/student-affairs/dismissals/new?studentId=@s.Id" data-modal>@Ui.Icon("door")Early dismissal</a> }
+            @if (Model.CanIssueCertificate && active) { <a class="btn btn--secondary" href="/student-affairs/documents/certificate/@s.Id" data-modal>@Ui.Icon("file-text")Enrolment certificate</a> }
+            @if (Model.OpenWithdrawalId is { } wid) { <a class="btn btn--secondary" href="/student-affairs/withdrawals/@wid">@Ui.Icon("swap")Withdrawal in progress</a> }
+            else if (Model.CanRequestWithdrawal && active) { <a class="btn btn--ghost" href="/student-affairs/withdrawals/new/@s.Id" data-modal>@Ui.Icon("swap")Withdrawal</a> }
+        </div>
+    </section>
+    <partial name="~/Views/StudentAffairs/_Nav.cshtml" model="@("records")" />
+
+    @if (Model.Gaps.Count > 0)
+    {
+        <div class="notice notice--warning" role="status">
+            @Ui.Icon("alert-triangle")
+            <div class="notice__body"><strong>Still missing from this record</strong><ul class="saf-gaps" style="margin-top:8px">@foreach (var g in Model.Gaps.Labels()) { <li>@g</li> }</ul></div>
+        </div>
+    }
+
+    <div class="saf-grid">
+        <div class="saf-stack">
+            <section class="card" aria-labelledby="reg-title" id="registration">
+                <div class="card__head"><div><h2 class="card__title" id="reg-title">@Ui.Icon("file-text")Registration details</h2><p class="card__sub">As the family provided them. Nothing is filled in automatically.</p></div>
+                    @if (Model.CanEdit) { <a class="btn btn--secondary btn--sm" href="/student-affairs/records/@s.Id/edit" data-modal>@Ui.Icon("pencil", "icon--sm")Edit</a> }</div>
+                <div class="card__body">
+                    <dl class="saf-dl" id="identity">
+                        <div><dt>Name in Arabic</dt><dd dir="@(r?.FullNameAr is null ? null : "rtl")">@Val(r?.FullNameAr)</dd></div>
+                        <div><dt>Date of birth</dt><dd>@SaUi.Value(SaUi.Day(Model.BirthDate))</dd></div>
+                        <div><dt>Gender</dt><dd>@SaUi.Value(SaLabels.Gender(r?.Gender))</dd></div>
+                        <div><dt>Nationality</dt><dd>@Val(r?.Nationality)</dd></div>
+                        <div><dt>National ID</dt><dd data-saf-nid>@(r?.NationalId is null ? Val(null) : new HtmlString(SaLabels.Masked(r.NationalId)))</dd></div>
+                        <div><dt>Passport</dt><dd data-saf-passport>@(r?.PassportNumber is null ? Val(null) : new HtmlString(SaLabels.Masked(r.PassportNumber)))</dd></div>
+                        <div><dt>Place of birth</dt><dd dir="auto">@Val(r?.PlaceOfBirth)</dd></div>
+                        <div><dt>Previous school</dt><dd dir="auto">@Val(r?.PreviousSchool)</dd></div>
+                        <div><dt>Admission date</dt><dd>@SaUi.Value(SaUi.Day(r?.AdmissionDate))</dd></div>
+                        @if (Model.CanSeeRegister)
+                        {
+                            <div><dt>Register number</dt><dd>@if (Model.RegisterNumber is { } regNo) { <a class="num" href="/student-affairs/register?search=@regNo"><strong>@regNo</strong></a> } else { <span class="saf-missing">No number yet</span>@if (Model.CanAssignRegister && s.Status == StudentStatus.Active) { <text> · </text><a href="/student-affairs/register/assign/@s.Id" data-modal>Give the next number</a> } }</dd></div>
+                        }
+                        <div><dt>Application date</dt><dd>@SaUi.Value(SaUi.Day(Model.ApplicationDate))</dd></div>
+                        <div><dt>Parent contact number</dt><dd>@(Model.ParentContactNumber is null ? Val(null) : Ui.Phone(Model.ParentContactNumber, icon: false))</dd></div>
+                        <div><dt>Student number</dt><dd>@Val(Model.StudentNumber)</dd></div>
+                    </dl>
+                    @if (Model.CanSeeRestricted && Model.HasIdentityNumber)
+                    {
+                        <form method="post" action="/student-affairs/records/@s.Id/reveal" data-saf-reveal="#identity" style="margin-top:12px">
+                            @Html.AntiForgeryToken()
+                            <button class="btn btn--ghost btn--sm" type="submit">@Ui.Icon("eye", "icon--sm")Show identity numbers</button>
+                            <span class="hint">Your view is recorded.</span>
+                        </form>
+                    }
+                    @if (r?.Notes is not null) { <p class="muted" style="margin:12px 0 0" dir="auto">@r.Notes</p> }
+                </div>
+            </section>
+
+            <section class="card" aria-labelledby="g-title" id="guardians">
+                <div class="card__head"><div><h2 class="card__title" id="g-title">@Ui.Icon("shield-check")Guardians</h2><p class="card__sub">Who may pick the student up, and who is called first.</p></div>
+                    @if (Model.CanManageGuardians && active) { <a class="btn btn--secondary btn--sm" href="/student-affairs/guardians/link/@s.Id" data-modal>@Ui.Icon("plus", "icon--sm")Add guardian</a> }</div>
+                <div class="card__body">
+                    @if (Model.Guardians.Count == 0)
+                    {
+                        <p class="saf-empty">@Ui.Icon("shield-check")<span>No guardian is linked to this student yet.@if (Model.ParentContactNumber is not null) { <text> The parent contact number above is kept as it is.</text> }</span></p>
+                    }
+                    else
+                    {
+                        <div class="saf-people">
+                            @foreach (var g in Model.Guardians)
+                            {
+                                <div class="saf-person @(g.PickupRestricted ? "saf-person--restricted" : "")">
+                                    <div class="saf-person__head">
+                                        <a class="saf-person__name" href="/student-affairs/guardians/@g.GuardianId" dir="auto">@g.FullName</a>
+                                        @if (g.IsPrimary) { <span class="badge badge--primary">Primary</span> }
+                                    </div>
+                                    <span class="saf-person__meta">@g.RelationshipLabel · @Ui.Phone(g.Phone, icon: false)</span>
+                                    <div class="saf-flags">
+                                        @if (g.PickupRestricted) { <span class="badge badge--error">@Ui.Icon("lock")Must not pick up</span> }
+                                        else if (g.CanPickUp) { <span class="badge badge--success">Can pick up</span> }
+                                        else { <span class="badge badge--neutral">No pickup</span> }
+                                        @if (g.IsEmergencyContact) { <span class="badge badge--warning">Emergency@(g.EmergencyOrder is { } o ? $" #{o}" : "")</span> }
+                                        @if (g.HasLegalCustody) { <span class="badge badge--neutral">Custody</span> }
+                                        @if (g.HasEducationalGuardianship) { var auth = g.Authority(SchoolTime.Current.Today); <span class="@SaUi.Badge(EducationalAuthority.Tone(auth.State))" title="@auth.Explanation">@EducationalAuthority.Label(auth.State)</span> }
+                                    </div>
+                                    <span class="saf-person__meta">Legal guardian: @SaLabels.YesNoNotRecorded(g.IsLegalGuardian)@if (g.HasEducationalGuardianship && g.EducationalGuardianshipReviewOn is { } rv) { <text> · guardianship review @SaUi.Day(rv)</text> }</span>
+                                    @if (g.PickupRestricted && g.RestrictionNote is not null) { <span class="saf-person__meta" dir="auto">@g.RestrictionNote</span> }
+                                    @if (g.PickupRestricted && g.PickupRestrictionValidUntil is { } until) { <span class="saf-person__meta">Restriction recorded until @SaUi.Day(until)@(until < SchoolTime.Current.Today ? " (date passed: review it; it stays until someone lifts it)" : "")</span> }
+                                    @if (Model.CanManageGuardians)
+                                    {
+                                        <div class="saf-person__actions">
+                                            <a class="btn btn--ghost btn--sm" href="/student-affairs/guardians/link/@s.Id?linkId=@g.LinkId" data-modal>@Ui.Icon("pencil", "icon--sm")Rights</a>
+                                            <a class="btn btn--ghost btn--sm" href="/student-affairs/guardians/link/@g.LinkId/end" data-modal>@Ui.Icon("x", "icon--sm")End link</a>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </section>
+            <partial name="~/Views/StudentAffairs/_Timeline.cshtml" model="Model.Timeline" />
+        </div>
+
+        <div class="saf-stack">
+            @{
+                var c = Model.Completeness;
+                var levels = new[] { CompletenessLevel.Mandatory, CompletenessLevel.Recommended, CompletenessLevel.Optional };
+            }
+            <section class="card" aria-labelledby="complete-title" id="completeness">
+                <div class="card__head"><div><h2 class="card__title" id="complete-title">@Ui.Icon("list-checks")Record completeness</h2><p class="card__sub">Counted per level; a missing mandatory item is never offset by optional ones.</p></div></div>
+                <div class="card__body saf-completeness">
+                    <dl class="saf-levels">
+                        @foreach (var level in levels)
+                        {
+                            var items = c.Items.Where(i => i.Counts && i.Level == level).ToList();
+                            if (items.Count == 0) { continue; }
+                            var done = items.Count(i => i.Satisfied);
+                            <div class="saf-level"><dt>@StudentCompleteness.Label(level)</dt><dd><strong class="num">@done of @items.Count</strong>@if (SaCalc.Percent(done, items.Count) is { } pc) { <span class="faint"> · @pc.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%</span> }</dd></div>
+                        }
+                    </dl>
+                    @{ var missing = c.Items.Where(i => i.Counts && !i.Satisfied && i.Level != CompletenessLevel.Optional).OrderBy(i => i.Level).ToList(); }
+                    @if (missing.Count == 0) { <p class="saf-empty">@Ui.Icon("check-circle")<span>Every mandatory and recommended item is on file.</span></p> }
+                    else
+                    {
+                        <ul class="saf-missing-list">
+                            @foreach (var i in missing)
+                            {
+                                <li>
+                                    <span class="saf-missing-list__name">@i.Label <span class="faint">@StudentCompleteness.Label(i.Level)</span></span>
+                                    <span class="@SaUi.Badge(StudentCompleteness.Tone(i.State))">@StudentCompleteness.Label(i.State)</span>
+                                    @if (i.FixHref is { } fix) { <a class="saf-missing-list__fix" href="@fix">@(i.Area == StudentCompleteness.DocumentArea ? "Open" : "Fix")<span class="visually-hidden"> @i.Label</span></a> }
+                                </li>
+                            }
+                        </ul>
+                    }
+                    <a class="btn btn--ghost btn--sm" href="/student-affairs/data-quality">How completeness is counted @Ui.Icon("arrow-right", "icon--sm")</a>
+                </div>
+            </section>
+            @if (Model.CanSeeEvidence)
+            {
+                <section class="card" aria-labelledby="ev-title">
+                    <div class="card__head"><div><h2 class="card__title" id="ev-title">@Ui.Icon("scale")Legal evidence</h2><p class="card__sub">Documents about this student's guardians. Recorded on each guardian's page.</p></div></div>
+                    <div class="card__body">
+                        @if (Model.Evidence.Count == 0) { <p class="saf-empty">@Ui.Icon("scale")<span>No custody or guardianship document is recorded for this student's guardians.</span></p> }
+                        else
+                        {
+                            <ul class="saf-rows">
+                                @foreach (var e in Model.Evidence)
+                                {
+                                    <li class="saf-row">
+                                        <div class="saf-row__main"><span class="saf-row__title"><a href="/student-affairs/evidence/@e.Id">@SaLabels.EvidenceKind(e.Kind)</a></span><span class="saf-row__meta" dir="auto">@e.GuardianName</span></div>
+                                        <span class="saf-row__end"><span class="@SaUi.Badge(SaLabels.EvidenceTone(e.State))">@SaLabels.Evidence(e.State)</span></span>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </div>
+                </section>
+            }
+            <section class="card" aria-labelledby="fin-title">
+                <div class="card__head"><div><h2 class="card__title" id="fin-title">@Ui.Icon("briefcase")Finance</h2><p class="card__sub">Read-only. Student Affairs never records fees or payments.</p></div></div>
+                <div class="card__body">
+                    <dl class="saf-dl saf-dl--single"><div><dt>Status</dt><dd><span class="badge badge--neutral">@Model.Finance.Label</span></dd></div></dl>
+                    <p class="faint" style="margin:10px 0 0;font-size:0.84rem">@Model.Finance.Message</p>
+                </div>
+            </section>
+            <section class="card" aria-labelledby="links-title">
+                <div class="card__head"><div><h2 class="card__title" id="links-title">@Ui.Icon("folder")Related</h2></div></div>
+                <div class="card__body">
+                    <ul class="saf-rows">
+                        @if (Model.CanSeeDocuments)
+                        {
+                            <li class="saf-row"><div class="saf-row__main"><span class="saf-row__title"><a href="/student-affairs/documents/student/@s.Id">Documents and certificates</a></span><span class="saf-row__meta">@Ui.Plural(Model.DocumentCount, "document", "documents") on file</span></div></li>
+                        }
+                        @if (Model.AdmissionId is { } aid)
+                        {
+                            <li class="saf-row"><div class="saf-row__main"><span class="saf-row__title"><a href="/student-affairs/admissions/@aid">Admission application</a></span><span class="saf-row__meta">How the student joined</span></div></li>
+                        }
+                        <li class="saf-row"><div class="saf-row__main"><span class="saf-row__title"><a href="/students/profile/@s.Id/transfers">Class transfers</a></span><span class="saf-row__meta">@Ui.Plural(Model.TransferCount, "transfer", "transfers") between classes (kept in Students)</span></div></li>
+                    </ul>
+                </div>
+            </section>
+        </div>
+    </div>
+</div>

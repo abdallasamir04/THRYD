@@ -97,7 +97,7 @@ public class DutySchedulingTests(DbFixture fx) : IAsyncLifetime
 
         // 1 — 07:00: everything Pending.
         var m = await At(7, 0);
-        Assert.Equal((DutyStatus.Pending, "7:15–8:00 AM"), (m.Status, m.Times));
+        Assert.Equal((DutyStatus.Pending, "7:15 AM – 8:00 AM"), (m.Status, m.Times));
         Assert.All(m.Scheduled_, s => Assert.Equal(DutyStatus.Pending, s.Status));
 
         // 2 — 07:30: the duty and the first two Sub-Duties In Progress, the assembly still Pending (independent times).
@@ -203,9 +203,9 @@ public class DutySchedulingTests(DbFixture fx) : IAsyncLifetime
         // From `later` the break moves to 12:00–12:30 and becomes optional; the first day keeps 10:00–10:20 and its result.
         Ok(await DbFixture.DutyBoard(db, CairoAt(first, 14, 0)).SaveSectionAsync(DutyComponent.Kg2Break, Sub(later, 12, 0, 12, 30, required: false)));
         var then = (await DbFixture.DutyBoard(db, CairoAt(later, 14, 0)).DayAsync(first)).Get(DutyType.Midday).Subs.Single(s => s.Info.Component == DutyComponent.Kg2Break);
-        Assert.Equal(("10:00–10:20 AM", true, DutyStatus.Covered), (then.Times, then.Required, then.Status));
+        Assert.Equal(("10:00 AM – 10:20 AM", true, DutyStatus.Covered), (then.Times, then.Required, then.Status));
         var next = (await DbFixture.DutyBoard(db, CairoAt(later, 8, 0)).DayAsync(later)).Get(DutyType.Midday).Subs.Single(s => s.Info.Component == DutyComponent.Kg2Break);
-        Assert.Equal(("12:00–12:30 PM", false, DutyStatus.Pending), (next.Times, next.Required, next.Status));
+        Assert.Equal(("12:00 PM – 12:30 PM", false, DutyStatus.Pending), (next.Times, next.Required, next.Status));
         Assert.Equal(2, (await board.ScheduleAsync(DutyType.Midday)).Sections.Single(s => s.Info.Component == DutyComponent.Kg2Break).History.Count);
     }
 

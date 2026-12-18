@@ -27,6 +27,15 @@ public interface ICurrentUser
     /// role. Not secure while there is no sign-in: anyone using the app without "Working as" is the Super Admin.
     /// </summary>
     bool IsSuperAdmin => false;
+
+    /// <summary>
+    /// The signed-in account's id (its sign-in record), read from the sign-in cookie that the server issued; null without a
+    /// signed-in account (sign-in off, "Working as", background work). Never taken from a form, query string or other cookie.
+    /// </summary>
+    string? AccountId => null;
+
+    /// <summary>The signed-in account's sign-in name (its e-mail address); null without a signed-in account.</summary>
+    string? AccountUserName => null;
 }
 
 public static class CurrentUserNames
@@ -51,6 +60,12 @@ public sealed class HttpCurrentUser(IHttpContextAccessor accessor, SchoolDbConte
     public string? Name { get { Load(); return _name; } }
     public int? StaffId { get { Load(); return _staffId; } }
     public bool IsVerified => accessor.HttpContext?.User.Identity?.IsAuthenticated == true;
+
+    /// <inheritdoc />
+    public string? AccountId => IsVerified ? accessor.HttpContext!.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value : null;
+
+    /// <inheritdoc />
+    public string? AccountUserName => IsVerified ? accessor.HttpContext!.User.Identity!.Name : null;
 
     /// <inheritdoc />
     public bool IsSuperAdmin

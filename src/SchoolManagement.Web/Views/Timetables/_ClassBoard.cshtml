@@ -1,0 +1,98 @@
+@model TimetableCenterViewModel
+@*
+    Class Timetables: the listed classes (after the filters) in the Classes page's stages — KG Stages, Elementary, Middle
+    School, High School, then Other classes for names outside them (ClassTimetableBoard, from ClassStages). Stages without a
+    listed class are left out. One bulk toolbar (Select all, the selected count, Download selected, all class timetables as
+    a ZIP) above the stages; each stage can tick its own classes. Each card: the card opens the class timetable (a
+    stretched link), the checkbox only selects, PDF only downloads. Selection: the same data-tt-all / data-tt-item checkboxes
+    and tt-download form as the other categories (timetables.js). Styles: timetables.css (+ classes.css tones).
+*@
+@{
+    var m = Model;
+    var r = m.Request;
+    var s = m.Source;
+    var docs = m.Items.Count * r.Weeks.Count;
+    var weekly = r.Weeks.Count > 1 ? $" × {r.Weeks.Count} weeks" : "";
+    var file = r.Weeks.Count > 1 ? "ZIP" : "PDF";
+}
+
+@if (m.Items.Count == 0)
+{
+    <section class="card" aria-labelledby="tt-list-title">
+        <div class="empty">
+            <span class="empty__icon">@Ui.Icon(s.Icon)</span>
+            <h2 class="empty__title" id="tt-list-title">No class timetables for this selection</h2>
+            <p class="empty__text">Timetables are read from the existing records — change the filters or the week.</p>
+        </div>
+    </section>
+}
+else
+{
+    <partial name="_DownloadForm" model="m" />
+    <div class="cls-toolbar ttc-bulk" role="region" aria-labelledby="tt-list-title" data-weeks="@r.Weeks.Count">
+        <h2 class="visually-hidden" id="tt-list-title">Class timetables by stage</h2>
+        <div class="cls-toolbar__group ttc-bulk__select">
+            <label class="tt-check ttc-bulk__all"><input type="checkbox" data-tt-all checked /><span>Select all</span></label>
+            <span class="ttc-bulk__count" data-tt-count aria-live="polite">@m.Items.Count of @m.Items.Count selected · @Ui.Plural(docs, "PDF", "PDFs")@weekly@(docs > 1 ? " in one ZIP" : "")</span>
+        </div>
+        <div class="cls-toolbar__group cls-toolbar__group--end ttc-bulk__actions">
+            <span class="cls-toolbar__label">@Ui.Icon("download", "icon--sm")Download</span>
+            <button class="btn btn--primary btn--sm" type="submit" form="tt-download" data-preparing="Preparing the selected timetables — the download starts when it is ready.">@Ui.Icon("file-pdf", "icon--sm")Download selected</button>
+            <a class="btn btn--secondary btn--sm" href="@m.Query("/timetables/download-all", ("departmentId", null), ("subject", null), ("teacherId", null), ("classId", null))"
+               data-preparing="Preparing all class timetables — the download starts when it is ready.">@Ui.Icon("download", "icon--sm")All class timetables (ZIP)</a>
+        </div>
+    </div>
+
+    <div class="ttc-stages">
+        @foreach (var stage in m.Stages)
+        {
+            var titleId = $"tt-stage-{stage.Slug}";
+            <section class="ttc-stage cls-tone--@stage.Tone" aria-labelledby="@titleId" data-tt-group data-stage="@stage.Slug">
+                <div class="ttc-stage__head">
+                    <span class="ttc-stage__icon" aria-hidden="true">@Ui.Icon(stage.Icon)</span>
+                    <div class="ttc-stage__heading">
+                        <h2 class="ttc-stage__title" id="@titleId">@stage.Title</h2>
+                        <span class="ttc-stage__range">@stage.Range</span>
+                    </div>
+                    <span class="ttc-stage__count" data-stage-count>@Ui.Plural(stage.Cards.Count, "class", "classes")</span>
+                    <label class="ttc-stage__pick"><input type="checkbox" data-tt-stage checked aria-label="Select all classes in @stage.Title" /><span>Select stage</span></label>
+                </div>
+                <ul class="ttc-grid">
+                    @foreach (var card in stage.Cards)
+                    {
+                        var item = card.Item;
+                        <li class="ttc-card@(card.IsActive ? "" : " is-inactive")" data-class="@item.Name">
+                            <label class="ttc-card__pick" title="Select @item.Name">
+                                <input type="checkbox" name="ids" value="@item.Id" form="tt-download" checked data-tt-item aria-label="Select @item.Name" />
+                            </label>
+                            @if (item.PageUrl is not null)
+                            {
+                                <a class="ttc-card__open" href="@item.PageUrl" aria-label="Open the @item.Name timetable">
+                                    <span class="ttc-card__icon" aria-hidden="true">@Ui.Icon("calendar")</span>
+                                    <span class="ttc-card__code" dir="auto">@item.Name</span>
+                                </a>
+                            }
+                            else
+                            {
+                                <span class="ttc-card__open">
+                                    <span class="ttc-card__icon" aria-hidden="true">@Ui.Icon("calendar")</span>
+                                    <span class="ttc-card__code" dir="auto">@item.Name</span>
+                                </span>
+                            }
+                            <a class="ttc-card__pdf" href="@m.Query("/timetables/download", ("ids", item.Id))" title="Download the @item.Name timetable (@file)" aria-label="Download the @item.Name timetable (@file)">@Ui.Icon("file-pdf", "icon--sm")<span>@file</span></a>
+                            <span class="ttc-card__meta">
+                                <span class="ttc-card__fig" title="@Ui.Plural(card.Sessions, "teaching session", "teaching sessions") a week"><strong class="num">@card.Sessions</strong> @(card.Sessions == 1 ? "session" : "sessions")<span class="visually-hidden"> a week</span></span>
+                                <span class="ttc-card__fig"><strong class="num">@card.Students</strong> @(card.Students == 1 ? "student" : "students")</span>
+                                @if (!card.IsActive)
+                                {
+                                    <span class="badge badge--neutral ttc-card__badge">Inactive</span>
+                                }
+                                <span class="ttc-card__go" aria-hidden="true">@Ui.Icon("arrow-right")</span>
+                            </span>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    </div>
+}

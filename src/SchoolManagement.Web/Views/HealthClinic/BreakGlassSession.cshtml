@@ -1,0 +1,33 @@
+@model SchoolManagement.Web.Services.HealthClinic.BreakGlassSessionPage
+@*
+    A running break-glass session. The red banner names the signed-in account holder and the expiry. Opening this page is an
+    access: it is logged with the session id. Phase 1a has no clinical record to show yet.
+*@
+@{
+    ViewData["Title"] = "Break-glass session";
+    ViewData["Nav"] = "HealthClinic";
+    var s = Model.Session;
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("break-glass")" />
+    <p class="hc-banner hc-banner--danger hc-banner--breakglass" role="alert">@Ui.Icon("alert-triangle")<span>Break-glass access by <strong>@(s.ActorDisplayName ?? s.ActorAccountName)</strong> until @Ui.DateTime(s.ExpiresAt). Every access is logged and reviewed.</span></p>
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/clinic">Health &amp; Clinic</a></li><li>Break-glass session</li></ol>
+            <h1 class="page-title">@Model.Student.FullName</h1>
+            <p class="page-sub">@(Model.Student.ClassName ?? "Not recorded")</p>
+        </div>
+    </div>
+
+    <section class="card">
+        <div class="card__body">
+            <p>No health record exists yet: clinical records are built in a later phase.</p>
+            <form method="post" action="/clinic/break-glass/sessions/@s.Id/end">
+                @Html.AntiForgeryToken()
+                <button class="btn btn--secondary" type="submit">@Ui.Icon("x")End break-glass access now</button>
+            </form>
+        </div>
+    </section>
+</div>

@@ -293,7 +293,7 @@ public class AuthTests(DbFixture fx)
         var (staffId, cred) = await AccountAsync();
         var (otherId, otherName) = await fx.NewTeacherAsync();
         var client = await SignedInAsync(cred.Email, cred.Password);
-        foreach (var page in new[] { "/settings", "/staff", "/staff/accounts", "/ptc", "/students/hub", "/classes", "/timetables", "/timetables/categories", "/import-export", "/duties", "/management/tasks", "/hr" })
+        foreach (var page in new[] { "/settings", "/staff", "/staff/accounts", "/ptc", "/students/hub", "/classes", "/timetables", "/timetables/categories", "/timetables/revision", "/timetables/revision/g1a", "/timetables/revision/g1a/pdf", "/timetables/revision/pdf", "/import-export", "/duties", "/management/tasks", "/hr" })
             Assert.True((await client.GetAsync(page)).StatusCode == HttpStatusCode.Forbidden, page);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/ptc/my")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/me")).StatusCode);
@@ -317,6 +317,22 @@ public class AuthTests(DbFixture fx)
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/hr/documents/staff/{staffId}")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/hr/requests/mine")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/hr/requests/new")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Signed_in_staff_read_school_policies_from_their_sidebar_but_manage_nothing_without_a_permission()
+    {
+        var (_, cred) = await AccountAsync();
+        var client = await SignedInAsync(cred.Email, cred.Password);
+        var page = await client.GetAsync("/school-policies");
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        var html = await page.Content.ReadAsStringAsync();
+        Assert.Contains("href=\"/school-policies\" aria-current=\"page\"", html[..html.IndexOf("</aside>", StringComparison.Ordinal)]);
+        Assert.DoesNotContain("href=\"/school-policies/new\"", html);
+        foreach (var url in new[] { "/school-policies/new", "/school-policies/categories", "/school-policies/permissions" })
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(url)).StatusCode);
+        var anonymous = SignInHost.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        Assert.Equal(HttpStatusCode.Redirect, (await anonymous.GetAsync("/school-policies")).StatusCode);
     }
 
     [Fact]

@@ -365,7 +365,7 @@ public class PtcSchedulingTests(DbFixture fx)
         Assert.Equal(2, history.Count);
         var h = history.Single(x => x.OldSlot == 1 && x.NewSlot == 3);
         Assert.Equal((At(8, 0), At(8, 14), "Gate duty added", "Test runner", mathName), (h.OldStart, h.NewStart, h.Reason, h.By, h.Teachers));
-        Assert.Empty((await engine.AnalyzeAsync(ev))!.Conflicts.Where(c => c.Severity != PtcConflictSeverity.Restriction));
+        Assert.DoesNotContain((await engine.AnalyzeAsync(ev))!.Conflicts, c => c.Severity != PtcConflictSeverity.Restriction);
     }
 
     [Fact]

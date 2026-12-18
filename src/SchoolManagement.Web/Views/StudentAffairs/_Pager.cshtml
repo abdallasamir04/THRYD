@@ -1,0 +1,23 @@
+@model PagerModel
+@* Table footer for the Student Affairs lists: "Showing 1–25 of 312" and page links that keep the filters. *@
+@if (Model.TotalCount > 0)
+{
+    <div class="table-foot">
+        <div>Showing <strong class="num">@Ui.Count(Model.FirstItem)–@Ui.Count(Model.LastItem)</strong> of <strong class="num">@Ui.Count(Model.TotalCount)</strong> @Model.Noun</div>
+        @if (Model.TotalPages > 1)
+        {
+            <nav aria-label="Pages">
+                <ul class="pager">
+                    @foreach (var p in Model.Window())
+                    {
+                        <li>
+                            @if (p == 0) { <span class="is-disabled" aria-hidden="true">…</span> }
+                            else if (p == Model.Page) { <span aria-current="page">@p</span> }
+                            else { <a href="@Context.Request.WithQuery(("page", p))">@p</a> }
+                        </li>
+                    }
+                </ul>
+            </nav>
+        }
+    </div>
+}

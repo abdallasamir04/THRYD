@@ -1,0 +1,166 @@
+@model SchoolManagement.Web.Services.HealthClinic.ClinicStaffPage
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → staff & duty. Clinic roles on existing staff members; licences are "Unverified" until someone else checks
+    the document (CredentialsVerify; never one's own). "On duty" comes only from actual check-ins.
+*@
+@{
+    ViewData["Title"] = "Staff & duty · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    var f = Model.Form;
+    var today = SchoolTime.Current.Today;
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("staff")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li>Staff &amp; duty</li></ol>
+            <h1 class="page-title">Staff &amp; duty</h1>
+            <p class="page-sub">@Model.Date.ToString("dddd d MMMM yyyy")</p>
+        </div>
+        <form class="page-head__actions" method="get" action="/clinic/staff"><label class="visually-hidden" for="sd-date">Date</label><input class="input picker" id="sd-date" type="date" name="date" value="@Model.Date.ToString("yyyy-MM-dd")" /><button class="btn btn--secondary" type="submit">Show</button></form>
+    </div>
+    <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
+
+    <div class="hc-grid">
+        <section class="card" aria-labelledby="sd-now">
+            <div class="card__head"><h2 class="card__title" id="sd-now">@Ui.Icon("users")On duty now</h2></div>
+            <div class="card__body">
+                @if (Model.OnDuty.Count == 0) { <p class="hc-muted">Nobody is checked in.</p> }
+                else { <ul class="hc-list">@foreach (var p in Model.OnDuty) { <li><strong>@p.Name</strong> · @ClinicDayLabels.Role(p.Role) · since @ClinicDayKit.Time(p.CheckedInAt)@if (!p.Verified && p.Role == ClinicStaffRole.Doctor) { <span class="hc-pill hc-pill--warn">Licence not verified</span> }</li> }</ul> }
+                @if (Model.OnDuty.All(p => p.Role != ClinicStaffRole.Doctor)) { <p class="hc-banner hc-banner--warn">@Ui.Icon("user-x")<span>No doctor is checked in.</span></p> }
+                @if (Model.CanCheckIn && Model.Me is { IsActive: true })
+                {
+                    @if (Model.MyShift is { OnDuty: true } mine)
+                    {
+                        <form method="post" action="/clinic/staff/shifts/@mine.Id/check-out" class="hc-inline-form">@Html.AntiForgeryToken()<button class="btn btn--secondary" type="submit">Check out</button></form>
+                    }
+                    else
+                    {
+                        <form method="post" action="/clinic/staff/check-in" class="hc-inline-form">@Html.AntiForgeryToken()<input type="hidden" name="shiftId" value="@Model.MyShift?.Id" /><button class="btn btn--primary" type="submit">@Ui.Icon("log-in")Check in@(Model.MyShift is null ? " (no planned shift)" : "")</button></form>
+                    }
+                }
+                else if (Model.CanCheckIn) { <p class="hc-muted">You have no clinic staff profile, so you cannot check in.</p> }
+            </div>
+        </section>
+
+        <section class="card" aria-labelledby="sd-shifts">
+            <div class="card__head"><h2 class="card__title" id="sd-shifts">@Ui.Icon("calendar-days")Shifts on this day</h2></div>
+            <div class="card__body">
+                @if (Model.Shifts.Count == 0) { <p class="hc-muted">No shift.</p> }
+                else
+                {
+                    <ul class="hc-list">
+                        @foreach (var s in Model.Shifts)
+                        {
+                            <li><strong>@s.Name</strong> · @ClinicDayLabels.Role(s.Role) · @TimeText.Range(s.StartsAt, s.EndsAt)
+                                @if (s.Unplanned) { <span class="hc-pill">Unplanned</span> }
+                                @if (s.Status == ClinicShiftStatus.Absent) { <span class="hc-pill hc-pill--warn">Absent@(s.AbsenceReason is { } ar ? $": {ar}" : "")</span> }
+                                @if (s.Status == ClinicShiftStatus.Cancelled) { <span class="hc-pill">Cancelled</span> }
+                                @if (s.ReplacedName is { } rn) { <span class="hc-muted">replaces @rn</span> }
+                                @if (s.CheckedInAt is { } ci) { <span class="hc-muted">in @ClinicDayKit.Time(ci)@(s.CheckedOutAt is { } co ? $" · out {ClinicDayKit.Time(co)}" : "")</span> }
+                                @if (Model.CanManage && s.Status == ClinicShiftStatus.Planned)
+                                {
+                                    <details class="hc-more"><summary class="btn btn--ghost btn--sm">Change</summary>
+                                        <div class="hc-more__body">
+                                            @if (s.CheckedInAt is null)
+                                            {
+                                                <form method="post" action="/clinic/staff/check-in" class="hc-inline-form">@Html.AntiForgeryToken()<input type="hidden" name="shiftId" value="@s.Id" /><button class="btn btn--secondary btn--sm" type="submit">Check in for them</button></form>
+                                                <form method="post" action="/clinic/staff/shifts/@s.Id/absent" class="hc-inline">@Html.AntiForgeryToken()
+                                                    <input class="input" name="reason" maxlength="300" required aria-label="Absence reason" placeholder="Absence reason" dir="auto" />
+                                                    <select class="select" name="replacementId" aria-label="Replacement"><option value="">No replacement</option>@foreach (var st in Model.Staff.Where(x => x.IsActive && x.Id != s.ProfileId)) { <option value="@st.Id">@st.Name</option> }</select>
+                                                    <button class="btn btn--secondary btn--sm" type="submit">Absent</button></form>
+                                                <form method="post" action="/clinic/staff/shifts/@s.Id/cancel" class="hc-inline">@Html.AntiForgeryToken()<input class="input" name="reason" maxlength="300" required aria-label="Reason" placeholder="Reason" dir="auto" /><button class="btn btn--ghost btn--sm" type="submit">Cancel shift</button></form>
+                                            }
+                                            else if (s.CheckedOutAt is null)
+                                            {
+                                                <form method="post" action="/clinic/staff/shifts/@s.Id/check-out" class="hc-inline-form">@Html.AntiForgeryToken()<button class="btn btn--secondary btn--sm" type="submit">Check out</button></form>
+                                            }
+                                        </div>
+                                    </details>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+                @if (Model.CanManage && Model.Staff.Any(s => s.IsActive))
+                {
+                    <form method="post" action="/clinic/staff/shifts" class="hc-inline">
+                        @Html.AntiForgeryToken()<input type="hidden" name="Date" value="@Model.Date.ToString("yyyy-MM-dd")" />
+                        <select class="select" name="StaffProfileId" aria-label="Who" required>@foreach (var st in Model.Staff.Where(x => x.IsActive)) { <option value="@st.Id">@st.Name · @ClinicDayLabels.Role(st.Role)</option> }</select>
+                        <input class="input" name="StartsAt" type="time" required aria-label="Starts" />
+                        <input class="input" name="EndsAt" type="time" required aria-label="Ends" />
+                        <input class="input" name="Note" maxlength="200" aria-label="Note" placeholder="Note" dir="auto" />
+                        <button class="btn btn--secondary btn--sm" type="submit">Plan shift</button>
+                    </form>
+                }
+            </div>
+        </section>
+    </div>
+
+    <section class="card" aria-labelledby="sd-team">
+        <div class="card__head"><h2 class="card__title" id="sd-team">@Ui.Icon("shield-check")Clinic team and credentials</h2></div>
+        <div class="card__body">
+            @if (Model.Staff.Count == 0) { <p class="hc-muted">No clinic staff profile yet.</p> }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="table hc-table">
+                        <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Qualification</th><th scope="col">Licence</th><th scope="col">Verification</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+                        <tbody>
+                            @foreach (var s in Model.Staff)
+                            {
+                                <tr class="@(s.IsActive ? "" : "hc-muted")">
+                                    <td>@s.Name@(s.IsActive ? "" : " (inactive)")</td>
+                                    <td>@ClinicDayLabels.Role(s.Role)</td>
+                                    <td>@(s.Qualification ?? "Not recorded")@(s.Specialty is { } sp ? $" · {sp}" : "")</td>
+                                    <td>@(s.LicenseNumber ?? "Not recorded")@(s.LicenseIssuer is { } li ? $" · {li}" : "")@(s.LicenseExpiresOn is { } le ? $" · expires {le:d MMM yyyy}" : "")</td>
+                                    <td><span class="hc-pill @(s.IsVerified(today) ? "hc-pill--ok" : "hc-pill--warn")">@ClinicDayLabels.Verification(s.Verification, s.LicenseExpiresOn, today)</span>@(s.VerifiedAt is { } va ? $" {ClinicDayKit.DateTimeText(va)} by {s.VerifiedBy}" : "")</td>
+                                    <td>
+                                        @if (Model.CanVerify && s.StaffMemberId != Model.Me?.StaffMemberId && s.LicenseNumber is not null)
+                                        {
+                                            <details class="hc-more"><summary class="btn btn--ghost btn--sm">Check licence</summary>
+                                                <form method="post" action="/clinic/staff/@s.Id/verify" class="hc-inline hc-more__body">@Html.AntiForgeryToken()<input type="hidden" name="version" value="@s.Version" />
+                                                    <select class="select" name="decision" aria-label="Result"><option value="@CredentialVerification.VerifiedByDocument">Verified against the document</option><option value="@CredentialVerification.Rejected">Could not verify / rejected</option></select>
+                                                    <input class="input" name="note" maxlength="300" required aria-label="What was checked" placeholder="What was checked (document, register)" dir="auto" />
+                                                    <button class="btn btn--secondary btn--sm" type="submit">Record</button></form>
+                                            </details>
+                                        }
+                                        @if (Model.CanManage) { <a class="btn btn--ghost btn--sm" href="?edit=@s.Id#sd-form" data-hc-fill='{"Id":"@s.Id","StaffMemberId":"@s.StaffMemberId","Role":"@s.Role","Qualification":"@s.Qualification","Specialty":"@s.Specialty","LicenseNumber":"@s.LicenseNumber","LicenseIssuer":"@s.LicenseIssuer","LicenseExpiresOn":"@s.LicenseExpiresOn?.ToString("yyyy-MM-dd")","Version":"@s.Version","IsActive":"@s.IsActive.ToString().ToLowerInvariant()"}'>Edit</a> }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </section>
+
+    @if (Model.CanManage)
+    {
+        <section class="card hc-form-card" aria-labelledby="sd-form" id="sd-form">
+            <div class="card__head"><h2 class="card__title" id="sd-form-t">@Ui.Icon("plus")Add or edit a clinic staff profile</h2></div>
+            <form method="post" action="/clinic/staff" class="hc-form" data-loading data-hc-fill-target>
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="Id" value="@f.Id" /><input type="hidden" name="Version" value="@f.Version" />
+                <div class="form-grid form-grid--2">
+                    <div class="field"><label class="label" for="sf-m">Staff member</label><select class="select" id="sf-m" name="StaffMemberId" required><option value="">Choose</option>@foreach (var (id, name) in Model.StaffOptions) { <option value="@id" selected="@(f.StaffMemberId == id)">@name</option> }</select>@Html.ValidationMessage("StaffMemberId", null, new { @class = "field-validation-error" })</div>
+                    <div class="field"><label class="label" for="sf-r">Clinic role</label><select class="select" id="sf-r" name="Role">@foreach (var r in Enum.GetValues<ClinicStaffRole>()) { <option value="@r" selected="@(f.Role == r)">@ClinicDayLabels.Role(r)</option> }</select>@Html.ValidationMessage("Role", null, new { @class = "field-validation-error" })</div>
+                    <div class="field"><label class="label" for="sf-q">Qualification</label><input class="input" id="sf-q" name="Qualification" value="@f.Qualification" maxlength="200" dir="auto" /></div>
+                    <div class="field"><label class="label" for="sf-s">Specialty</label><input class="input" id="sf-s" name="Specialty" value="@f.Specialty" maxlength="120" dir="auto" /></div>
+                    <div class="field"><label class="label" for="sf-l">Licence number</label><input class="input" id="sf-l" name="LicenseNumber" value="@f.LicenseNumber" maxlength="60" />@Html.ValidationMessage("LicenseNumber", null, new { @class = "field-validation-error" })</div>
+                    <div class="field"><label class="label" for="sf-i">Issued by</label><input class="input" id="sf-i" name="LicenseIssuer" value="@f.LicenseIssuer" maxlength="200" dir="auto" placeholder="e.g. Egyptian Medical Syndicate" /></div>
+                    <div class="field"><label class="label" for="sf-e">Licence expiry</label><input class="input picker" id="sf-e" name="LicenseExpiresOn" type="date" value="@f.LicenseExpiresOn?.ToString("yyyy-MM-dd")" /></div>
+                    <div class="field"><label class="label" for="sf-st">Started on</label><input class="input picker" id="sf-st" name="StartedOn" type="date" value="@f.StartedOn?.ToString("yyyy-MM-dd")" /></div>
+                    <div class="field"><label class="hc-check"><input type="checkbox" name="IsActive" value="true" checked="@f.IsActive" /> Active</label><input type="hidden" name="IsActive" value="false" /></div>
+                </div>
+                <p class="hint">Changing the licence, issuer, expiry or role returns the credential to "Unverified".</p>
+                <div class="hc-form__foot"><button class="btn btn--primary" type="submit">Save profile</button></div>
+            </form>
+        </section>
+    }
+</div>
+@section Scripts { <script src="~/js/clinic-day.js" asp-append-version="true"></script> }

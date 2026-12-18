@@ -1,0 +1,79 @@
+@model SchoolManagement.Web.Services.HealthClinic.ClinicBoardPage
+@using SchoolManagement.Web.Services.HealthClinic
+@using SchoolManagement.Web.Services.StudentAffairs
+@inject IClinicAccess Clinic
+@*
+    The board's columns (refreshed in place). Operational facts only: name, class, place, time and pickup state.
+*@
+@{
+    var config = Model.Settings;
+}
+@if (!config.ClinicAreaValid)
+{
+    <p class="hc-banner hc-banner--warn" role="status">@Ui.Icon("alert-triangle")<span>The clinic area is not configured@(config.ClinicAreaId is not null ? " (the chosen area is no longer an active Nurse room)" : ""): students sent to the clinic through Floor Management cannot be shown as "On the way". @if (await Clinic.HasAsync(ClinicPermission.SetupManage)) { <a href="/clinic/settings/clinic">Configure the clinic area</a> }</span></p>
+}
+<p class="hc-muted hc-board__stamp">Updated @ClinicVisitLabels.Time(Model.GeneratedAt) · refreshes every 30 seconds</p>
+<div class="hc-board">
+    <section class="card hc-col" aria-labelledby="col-way">
+        <div class="card__head"><h2 class="card__title" id="col-way">@Ui.Icon("arrow-right")On the way <span class="hc-count">@Model.OnTheWay.Count</span></h2></div>
+        @if (Model.OnTheWay.Count == 0) { <p class="hc-col__empty">No student is on the way.</p> }
+        else
+        {
+            <ul class="hc-cards">
+                @foreach (var m in Model.OnTheWay)
+                {
+                    <li class="hc-card @(m.Overdue ? "is-overdue" : "")">
+                        <div class="hc-card__main"><strong dir="auto">@m.StudentName</strong><span class="hc-muted">@m.ClassName · left class @ClinicVisitLabels.Time(m.ExitAt)</span></div>
+                        <div class="hc-card__side">
+                            <span class="hc-pill @(m.Overdue ? "hc-pill--warn" : "hc-pill--info")">@(m.Minutes) min@(m.Overdue ? " · not arrived" : "")</span>
+                            @if (Model.CanLog) { <a class="btn btn--primary btn--sm" href="/clinic/visits/new?movementId=@m.MovementId">Arrived</a> }
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+        @if (Model.Exits.Count > 0)
+        {
+            <div class="hc-exits">
+                <h3 class="hc-exits__title">Lesson exits to the clinic (counts only)</h3>
+                <ul class="hc-list">
+                    @foreach (var e in Model.Exits)
+                    {
+                        <li>@e.ClassName, period @e.PeriodNumber, @TimeText.Of(e.ExitTime): @Ui.Plural(e.StudentCount, "student", "students") sent · @e.VisitsLinked checked in</li>
+                    }
+                </ul>
+            </div>
+        }
+    </section>
+
+    @foreach (var (key, title, icon, rows, empty) in new[]
+    {
+        ("in", "In the clinic", "activity", Model.InClinic, "No student is in the clinic."),
+        ("obs", "Observation / isolation", "eye", Model.Observation, "No student is under observation."),
+        ("pickup", "Waiting for a guardian", "user", Model.AwaitingPickup, "No student is waiting to be collected."),
+    })
+    {
+        <section class="card hc-col" aria-labelledby="col-@key">
+            <div class="card__head"><h2 class="card__title" id="col-@key">@Ui.Icon(icon)@title <span class="hc-count">@rows.Count</span></h2></div>
+            @if (rows.Count == 0) { <p class="hc-col__empty">@empty</p> }
+            else
+            {
+                <ul class="hc-cards">
+                    @foreach (var v in rows)
+                    {
+                        <li class="hc-card @(v.PickupIssue is not null ? "is-warn" : "")">
+                            <div class="hc-card__main">
+                                <a href="/clinic/visits/@v.Id"><strong dir="auto">@v.StudentName</strong></a>
+                                <span class="hc-muted">@(v.ClassName ?? HealthLabels.NotRecorded) · @ClinicVisitLabels.Location(v.Location) · since @ClinicVisitLabels.Time(v.ArrivedAt)</span>
+                                @if (v.PickupStatus is { } ps) { <span class="hc-muted">@v.PickupNumber: @ClinicVisitLabels.Pickup(ps)</span> }
+                                @if (v.PickupIssue is { } issue) { <span class="hc-warn-text">@Ui.Icon("alert-triangle", "icon--sm")@issue</span> }
+                                @if (v.ReturnConfirmedAt is { } back) { <span class="hc-muted">Back in class since @ClinicVisitLabels.Time(back) · record how the visit ended</span> }
+                            </div>
+                            <div class="hc-card__side"><span class="hc-pill">@v.Minutes min</span></div>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+</div>

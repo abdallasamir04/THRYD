@@ -1,0 +1,33 @@
+@model (SchoolManagement.Web.Services.HealthClinic.ClinicStudent Student, string Tab)
+@using SchoolManagement.Web.Services.HealthClinic
+@inject IClinicAccess Clinic
+@*
+    The student strip and record tabs of the clinic's student pages. Tabs follow the permissions; every page checks its own.
+*@
+@{
+    var (s, tab) = Model;
+    var tabs = new List<(string Key, string Href, string Label, bool Show)>
+    {
+        ("record", $"/clinic/students/{s.Id}", "Health record", true),
+        ("consents", $"/clinic/students/{s.Id}/consents", "Consents", true),
+        ("documents", $"/clinic/students/{s.Id}/documents", "Documents", await Clinic.HasAsync(ClinicPermission.HealthDocumentsOpen)),
+        ("history", $"/clinic/students/{s.Id}/history", "Clinic history", await Clinic.HasAsync(ClinicPermission.HistoryView)),
+    };
+}
+<section class="hc-student" aria-label="Student">
+    <span class="hc-student__avatar avatar--@Ui.Tone(s.FullName)" aria-hidden="true">@Ui.Initials(s.FullName)</span>
+    <div class="hc-student__text">
+        <h2 class="hc-student__name" dir="auto">@s.FullName</h2>
+        <p class="hc-muted">@(s.ClassName ?? HealthLabels.NotRecorded)</p>
+    </div>
+    @if (await Clinic.HasAsync(ClinicPermission.EmergencyCardsPrint))
+    {
+        <a class="btn btn--secondary btn--sm hc-student__action" href="/clinic/students/@s.Id/emergency-card" rel="nofollow">@Ui.Icon("file-pdf", "icon--sm")Emergency card (PDF)</a>
+    }
+</section>
+<nav class="hc-subtabs" aria-label="Health record">
+    @foreach (var t in tabs.Where(t => t.Show))
+    {
+        <a class="hc-subtab" href="@t.Href" aria-current="@(t.Key == tab ? "page" : null)">@t.Label</a>
+    }
+</nav>

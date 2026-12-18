@@ -1,0 +1,94 @@
+@model ConsentListPage
+@*
+    Student Affairs → Consents: each purpose's current answer for every current student. "Not recorded" means the school has
+    no answer on file; nothing is assumed. Opening a student's consents is logged (sensitive data).
+*@
+@{
+    ViewData["Title"] = "Consents";
+    ViewData["Nav"] = "StudentAffairs";
+    var q = Model.Query;
+}
+@section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+
+<div class="saf-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/student-affairs">Student Affairs</a></li><li>Consents</li></ol>
+            <h1 class="page-title">Guardian consents</h1>
+            <p class="page-sub">One answer per purpose, with its wording version and history. A student with no answer shows “Not recorded”.</p>
+        </div>
+    </div>
+
+    <partial name="~/Views/StudentAffairs/_Nav.cshtml" model="@("consents")" />
+
+    <section class="hub" aria-label="Consent purposes">
+        @foreach (var p in ConsentLabels.Purposes)
+        {
+            var c = Model.Counts[p];
+            <a class="hub-card " href="@Context.Request.WithQuery(("purpose", p.ToString()), ("state", "Missing"), ("page", null))">
+                <span class="hub-card__title">@ConsentLabels.Purpose(p)</span>
+                <span class="hub-card__text">@Ui.Count(c[ConsentState.Granted]) granted · @Ui.Count(c[ConsentState.Declined] + c[ConsentState.Revoked]) declined or revoked · @Ui.Count(c[ConsentState.Requested]) pending · @Ui.Count(c[ConsentState.Missing]) not recorded</span>
+            </a>
+        }
+    </section>
+
+    <section class="card table-card" aria-labelledby="con-list-title">
+        <div class="saf-listhead"><h2 class="card__title" id="con-list-title">@Ui.Icon("file-check")Students (@Ui.Count(Model.Students) current)</h2></div>
+        <form class="saf-toolbar" method="get" action="/student-affairs/consents">
+            <div class="field field--grow">
+                <label class="label" for="con-search">Search</label>
+                <input class="input" type="search" id="con-search" name="search" value="@q.Search" placeholder="Student name…" dir="auto" />
+            </div>
+            <div class="field">
+                <label class="label" for="con-class">Class</label>
+                <select class="select" id="con-class" name="classId">
+                    <option value="">All classes</option>
+                    @foreach (var (id, name) in Model.Classes) { <option value="@id" selected="@(q.ClassId == id)">@name</option> }
+                </select>
+            </div>
+            <div class="field">
+                <label class="label" for="con-purpose">Purpose</label>
+                <select class="select" id="con-purpose" name="purpose">
+                    <option value="">Any</option>
+                    @foreach (var p in ConsentLabels.Purposes) { <option value="@p" selected="@(q.Purpose == p)">@ConsentLabels.Purpose(p)</option> }
+                </select>
+            </div>
+            <div class="field">
+                <label class="label" for="con-state">State (with a purpose)</label>
+                <select class="select" id="con-state" name="state">
+                    <option value="">Any</option>
+                    @foreach (var s in Enum.GetValues<ConsentState>()) { <option value="@s" selected="@(q.State == s.ToString())">@ConsentLabels.State(s)</option> }
+                </select>
+            </div>
+            <div class="saf-toolbar__end"><button class="btn btn--secondary" type="submit">@Ui.Icon("filter")Apply</button></div>
+        </form>
+        @if (Model.Rows.Items.Count == 0)
+        {
+            <div class="empty"><span class="empty__icon">@Ui.Icon("file-check")</span><p class="empty__title">No student in this view</p><p class="empty__text">Try another class, purpose or state.</p></div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table table--stack">
+                    <thead><tr><th>Student</th><th>Class</th>@foreach (var p in ConsentLabels.Purposes) { <th title="@ConsentLabels.Purpose(p)">@ConsentLabels.Short(p)</th> }</tr></thead>
+                    <tbody>
+                        @foreach (var r in Model.Rows.Items)
+                        {
+                            <tr>
+                                <td data-label="Student"><a href="/student-affairs/consents/student/@r.Student.Id" dir="auto"><strong>@r.Student.FullName</strong></a></td>
+                                <td data-label="Class">@r.Student.ClassName</td>
+                                @foreach (var p in ConsentLabels.Purposes)
+                                {
+                                    var st = r.States[p];
+                                    <td data-label="@ConsentLabels.Purpose(p)"><span class="@SaUi.Badge(ConsentLabels.Tone(st))">@ConsentLabels.State(st)</span></td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <partial name="~/Views/StudentAffairs/_Pager.cshtml" model='PagerModel.From(Model.Rows, Model.Rows.TotalCount == 1 ? "student" : "students")' />
+        }
+    </section>
+    <p class="faint">The lawful basis, wording and any age thresholds for each purpose are for the school's data-protection owner to confirm (Personal Data Protection Law 151 of 2020). THRYD records answers; it does not decide what an answer allows.</p>
+</div>

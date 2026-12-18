@@ -22,7 +22,7 @@
     </span>
     <span class="school-clock__sep" aria-hidden="true"></span>
     <span class="school-clock__time">
-        @Ui.Icon("clock", "icon--sm")<time data-clock-time datetime="@iso"><span data-clock-hms>@local.ToString("hh:mm", c)</span><span class="school-clock__sec" data-clock-sec>@local.ToString(":ss", c)</span><span class="school-clock__ampm" data-clock-ampm>@local.ToString("tt", c)</span></time>
+        @Ui.Icon("clock", "icon--sm")<time data-clock-time datetime="@iso"><span data-clock-hms>@local.ToString("h:mm", c)</span><span class="school-clock__sec" data-clock-sec>@local.ToString(":ss", c)</span><span class="school-clock__ampm" data-clock-ampm>@local.ToString("tt", c)</span></time>
     </span>
     <span class="school-clock__tip" id="school-clock-zone" role="tooltip" data-clock-zone>@zone@(SchoolClock.IsFallback ? " · server time zone (Cairo data missing)" : "")</span>
 </div>

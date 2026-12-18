@@ -159,6 +159,19 @@ public sealed class StudentService(SchoolDbContext db) : IStudentService
         var belongings = await db.BelongingsRecords.CountAsync(b => b.StudentId == id, ct);
         if (belongings > 0)
             return ServiceResult.Fail("", $"This student has {belongings} belongings record(s), which are kept as history. Move them to another class instead of deleting.");
+        // Student Affairs keeps the student's file (guardians, documents, evidence, requests) as history: those rows refer
+        // to the student without cascading, so a delete would otherwise fail in the database.
+        var affairs = await db.StudentGuardians.CountAsync(g => g.StudentId == id, ct)
+                      + await db.StudentDocuments.CountAsync(d => d.StudentId == id, ct)
+                      + await db.StudentDocumentFollowUps.CountAsync(f => f.StudentId == id, ct)
+                      + await db.GuardianLegalEvidenceStudents.CountAsync(e => e.StudentId == id, ct)
+                      + await db.DismissalRequests.CountAsync(r => r.StudentId == id, ct)
+                      + await db.StudentWithdrawals.CountAsync(w => w.StudentId == id, ct)
+                      + await db.IssuedCertificates.CountAsync(c => c.StudentId == id, ct)
+                      + await db.AdmissionApplications.CountAsync(a => a.StudentId == id, ct)
+                      + await db.StudentRegistrations.CountAsync(r => r.StudentId == id, ct);
+        if (affairs > 0)
+            return ServiceResult.Fail("", $"This student has {affairs} Student Affairs record(s) (registration details, guardians, documents or requests), which are kept as the student's file. Move them to another class instead of deleting.");
 
         var deleted = await db.Students.Where(s => s.Id == id).ExecuteDeleteAsync(ct);
         return deleted == 0 ? ServiceResult.Fail("", "This student no longer exists.") : ServiceResult.Ok(id);

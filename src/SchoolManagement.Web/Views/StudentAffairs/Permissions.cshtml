@@ -1,0 +1,202 @@
+@model ModulePermissionsPage
+@*
+    Student Affairs → Permissions (Super Admin only). Every permission with who holds it; access is given to a named staff
+    member, a position (whoever holds it) or every holder of a role type, for the whole school, one stage, or (clearance)
+    one department. Role templates are bundles to apply in one step: nothing is ever given automatically.
+
+    Layout: counts in the page description; the role templates as a compact table ("Use" only selects the template in the
+    form); then one permission list grouped by area (tick box, permission, what it can be limited to, kind of action,
+    status; the holders are listed under the row) beside a compact "Give access" panel that stays in view. The kind of
+    action is read from the permission's own name ("View …", "Approve …"); its colour from the catalog's action family.
+*@
+@{
+    ViewData["Title"] = "Student Affairs permissions";
+    ViewData["Nav"] = "StudentAffairs";
+    var c = Model.Catalog;
+    var byPermission = Model.Active.ToLookup(g => g.Permission);
+    var groups = c.Permissions.GroupBy(p => p.Group).ToList();
+    var heldCount = c.Permissions.Count(p => byPermission[p.Value].Any());
+    string KindLabel(HrGranteeKind k) => k switch { HrGranteeKind.Position => "Position", HrGranteeKind.RoleType => "Role type", _ => "Staff member" };
+    string ScopeText(ModuleGrantRow g) => g.Scope switch { ModuleGrantScope.Stage => $"Stage: {g.ScopeLabel}", ModuleGrantScope.Department => $"Department: {g.ScopeLabel}", _ => "Whole school" };
+    string VerbOf(ModulePermissionInfo p) => p.Name.Split(' ', 2)[0] switch
+    {
+        "View" or "See" => "View",
+        "Record" or "Issue" => "Create",
+        "Edit" => "Edit",
+        "Manage" => "Manage",
+        "Review" or "Verify" => "Review",
+        "Decide" or "Approve" or "Sign" => "Approve",
+        "Enrol" => "Enrol",
+        "Merge" => "Merge",
+        "Release" => "Release",
+        "Void" => "Void",
+        "Export" => "Export",
+        var w => w,
+    };
+    string LimitOf(ModulePermissionInfo p) => p.DepartmentScoped ? "Department" : p.StageScoped ? "Stage" : "—";
+    string Slug(string s) => "perm-group-" + new string(s.ToLowerInvariant().Select(ch => char.IsLetterOrDigit(ch) ? ch : '-').ToArray());
+}
+@section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+
+<div class="saf-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/student-affairs">Student Affairs</a></li><li>Permissions</li></ol>
+            <h1 class="page-title">Student Affairs permissions</h1>
+            <p class="page-sub">Who can open each part of Student Affairs. Nobody has access until it is given here; the Super Admin has all of it.</p>
+            <ul class="saf-sub-stats" aria-label="Summary">
+                <li><strong>@c.Permissions.Count</strong>permissions</li>
+                <li><strong>@heldCount</strong>given to someone</li>
+                <li><strong>@Model.Active.Count</strong>active grants</li>
+                <li><strong>@c.Templates.Count</strong>role templates</li>
+            </ul>
+        </div>
+    </div>
+    <partial name="~/Views/StudentAffairs/_Nav.cshtml" model="@("permissions")" />
+
+    <div class="saf-perm-layout">
+        <div class="saf-stack">
+            <section class="card table-card" aria-labelledby="tpl-title">
+                <div class="card__head"><div><h2 class="card__title" id="tpl-title">Role templates</h2><p class="card__sub">Bundles to apply in one step. Choosing one fills the form; nothing is given automatically.</p></div></div>
+                <div class="table-wrap"><table class="table saf-tpl saf-fixed">
+                    <colgroup><col /><col style="width:170px" /><col style="width:96px" /></colgroup>
+                    <thead><tr><th>Template</th><th>Includes</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var t in c.Templates)
+                        {
+                            var names = t.Permissions.Select(p => c.Find(p)?.Name).Where(n => n is not null).ToList();
+                            <tr data-saf-template-row="@t.Key">
+                                <td><span class="saf-tpl__name">@t.Name</span><span class="saf-tpl__desc">@t.Description</span></td>
+                                <td>
+                                    <details>
+                                        <summary>@Ui.Plural(names.Count, "permission", "permissions") @Ui.Icon("chevron-down")</summary>
+                                        <ul class="saf-tpl__perms">@foreach (var n in names) { <li>@n</li> }</ul>
+                                    </details>
+                                </td>
+                                <td class="saf-actions"><button class="btn btn--secondary btn--sm" type="button" data-saf-use-template="@t.Key">Use</button></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table></div>
+            </section>
+
+            <section class="card" aria-label="Permissions">
+                <div class="saf-perms-head" aria-hidden="true"><span>Permission</span><span>Limit to</span><span>Action</span><span>Status</span></div>
+                @foreach (var group in groups)
+                {
+                    var given = group.Count(p => byPermission[p.Value].Any());
+                    <div class="saf-perm-group" id="@Slug(group.Key)">
+                        <div class="saf-perm-group__head"><h3 id="@Slug(group.Key)-title">@group.Key</h3><span>@given of @group.Count() given</span></div>
+                        <ul class="saf-perms" aria-labelledby="@Slug(group.Key)-title">
+                            @foreach (var p in group)
+                            {
+                                var grants = byPermission[p.Value].ToList();
+                                var id = $"perm-{p.Value}";
+                                <li class="saf-perm">
+                                    <input type="checkbox" id="@id" name="Permissions" value="@p.Value" form="grant-form" aria-describedby="@id-desc" />
+                                    <div class="saf-perm__main">
+                                        <label class="saf-perm__name" for="@id">@p.Name</label>
+                                        <span class="saf-perm__desc" id="@id-desc">@p.Description</span>
+                                    </div>
+                                    <span class="saf-perm__limit" title="Can be limited to one @LimitOf(p).ToLowerInvariant()">@LimitOf(p)</span>
+                                    <span class="saf-perm__kind"><span class="saf-kind saf-kind--@p.Action.ToString().ToLowerInvariant()" title="@(p.Action == ModulePermissionAction.Restricted ? "Restricted: every view is logged" : p.Action.ToString())">@if (p.Action == ModulePermissionAction.Restricted) { @Ui.Icon("lock", "icon--sm") }@VerbOf(p)</span></span>
+                                    <span class="saf-perm__state">@if (grants.Count == 0) { <span class="saf-perm__none">Not given</span> } else { <span class="badge badge--primary">Given · @grants.Count</span> }</span>
+                                    <ul class="saf-perm__grants" aria-label="Who holds @p.Name">@foreach (var g in grants)
+                                        {
+                                            <li class="saf-grant">
+                                                <span class="saf-grant__kind">@KindLabel(g.Kind)</span>
+                                                <span class="saf-grant__who" dir="auto">@g.Grantee</span>
+                                                <span class="saf-grant__scope">@ScopeText(g)</span>
+                                                <form method="post" action="/student-affairs/permissions/@g.Id/revoke" data-confirm="@g.Grantee loses “@p.Name”. The record of the permission is kept." data-confirm-title="Take this permission away?" data-confirm-button="Take away">
+                                                    @Html.AntiForgeryToken()
+                                                    <button class="btn btn--ghost btn--sm" type="submit">@Ui.Icon("x", "icon--sm")Take away</button>
+                                                </form>
+                                            </li>
+                                        }</ul>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
+            </section>
+            <a class="btn btn--primary saf-give-jump" href="#grant-form">@Ui.Icon("arrow-down", "icon--sm")Give access to the ticked permissions</a>
+        </div>
+
+        <aside class="saf-sticky saf-give" aria-labelledby="give-title">
+            <section class="card">
+                <div class="card__head"><div><h2 class="card__title" id="give-title">Give access</h2></div></div>
+                <div class="card__body">
+                    <form method="post" action="/student-affairs/permissions/grant" id="grant-form" data-loading>
+                        @Html.AntiForgeryToken()
+                        <p class="saf-give__count" data-saf-ticked aria-live="polite">@Ui.Icon("list-checks", "icon--sm")<strong>0</strong> <span>permissions ticked</span></p>
+                        <div class="field">
+                            <label class="label" for="g-template">Role template (optional)</label>
+                            <select class="select" id="g-template" name="TemplateKey">
+                                <option value="">Use the ticked permissions</option>
+                                @foreach (var t in c.Templates) { <option value="@t.Key" title="@t.Description">@t.Name (@t.Permissions.Count)</option> }
+                            </select>
+                        </div>
+                        <div class="saf-give__group">
+                            <div class="field">
+                                <label class="label" for="g-kind">Give to</label>
+                                <select class="select" id="g-kind" name="GranteeKind">
+                                    <option value="StaffMember">A named staff member</option>
+                                    <option value="Position">A position (whoever holds it)</option>
+                                    <option value="RoleType">Every holder of a role type</option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label class="label" for="g-staff">Staff member</label>
+                                <select class="select" id="g-staff" name="StaffMemberId" data-searchable>
+                                    <option value="">Choose…</option>
+                                    @foreach (var s in Model.Staff) { <option value="@s.Id">@s.Label</option> }
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label class="label" for="g-position">Position</label>
+                                <select class="select" id="g-position" name="StaffPositionId" data-searchable>
+                                    <option value="">Choose…</option>
+                                    @foreach (var p in Model.Positions) { <option value="@p.Id">@p.Label</option> }
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label class="label" for="g-role">Role type</label>
+                                <select class="select" id="g-role" name="RoleType">
+                                    <option value="">Choose…</option>
+                                    @foreach (var r in Enum.GetValues<LeadershipRoleType>()) { <option value="@r">@OrgLabels.RoleType(r)</option> }
+                                </select>
+                            </div>
+                        </div>
+                        <div class="saf-give__group">
+                            <div class="field">
+                                <label class="label" for="g-scope">Covers</label>
+                                <select class="select" id="g-scope" name="Scope">
+                                    <option value="WholeSchool">The whole school</option>
+                                    <option value="Stage">One stage</option>
+                                    <option value="Department">One clearance department</option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label class="label" for="g-stage">Stage</label>
+                                <select class="select" id="g-stage" name="Stage">
+                                    <option value="">Choose…</option>
+                                    @foreach (var st in ClassStages.All) { <option value="@st.Slug">@st.Title</option> }
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label class="label" for="g-dep">Department</label>
+                                <select class="select" id="g-dep" name="DepartmentId">
+                                    <option value="">Choose…</option>
+                                    @foreach (var (id, name) in Model.Departments) { <option value="@id">@name</option> }
+                                </select>
+                            </div>
+                            <p class="saf-give__note">A stage limits student-related permissions; a department limits clearance sign-off. Other permissions stay whole school.</p>
+                        </div>
+                        <button class="btn btn--primary btn--block" type="submit">@Ui.Icon("check")Give access</button>
+                        <p class="saf-give__note">Applied once. A template replaces the ticked permissions; it never changes anyone's existing access.</p>
+                    </form>
+                </div>
+            </section>
+        </aside>
+    </div>
+</div>

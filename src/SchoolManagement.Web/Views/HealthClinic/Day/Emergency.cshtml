@@ -1,0 +1,112 @@
+@model SchoolManagement.Web.Services.HealthClinic.EmergencyPage
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → a visit's emergency panel (EmergencyManage to act). Nothing here is needed before calling emergency
+    services: the numbers and procedure are shown first, and every step can be recorded after the fact.
+*@
+@{
+    ViewData["Title"] = $"Emergency · {Model.Number}";
+    ViewData["Nav"] = "HealthClinic";
+    var p = Model.Clinic.Profile;
+    var open = Model.DeclaredAt is not null && Model.ClosedAt is null;
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("care")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/queue">Queue</a></li><li>Emergency</li></ol>
+            <h1 class="page-title">Emergency</h1>
+            <p class="page-sub" dir="auto">@Model.StudentName · @(Model.ClassName ?? HealthLabels.NotRecorded) · @Model.Number</p>
+        </div>
+    </div>
+
+    <section class="hc-emergency-call" aria-labelledby="em-call">
+        <h2 id="em-call">@Ui.Icon("phone")Call first, record later</h2>
+        <div class="hc-emergency-call__numbers">
+            <a class="btn btn--danger btn--lg" href="tel:@(p.AmbulanceNumber ?? "123")">Ambulance @(p.AmbulanceNumber ?? "123")</a>
+            @if (p.EmergencyContactPhone is { } ecp) { <a class="btn btn--secondary btn--lg" href="tel:@ecp">@(p.EmergencyContactName ?? "Emergency contact") @ecp</a> }
+            @if (p.NearestHospitalPhone is { } hp) { <a class="btn btn--secondary btn--lg" href="tel:@hp">@(p.NearestHospital ?? "Hospital") @hp</a> }
+        </div>
+        @if (p.AmbulanceNumber is null) { <p class="hc-muted">The school has not recorded its ambulance number; 123 is Egypt's national ambulance number.</p> }
+        @if (p.EmergencyProcedure is { } proc) { <div class="hc-procedure" dir="auto">@proc</div> }
+        else { <p class="hc-muted">No emergency procedure is recorded (Facilities &amp; setup).</p> }
+    </section>
+    <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
+
+    <div class="hc-grid">
+        <section class="card" aria-labelledby="em-state">
+            <div class="card__head"><h2 class="card__title" id="em-state">@Ui.Icon("alert-triangle")State</h2></div>
+            <div class="card__body">
+                <p><span class="hc-urg @ClinicDayLabels.UrgencyCss(Model.Urgency)">@ClinicDayLabels.Urgency(Model.Urgency)</span> · @ClinicDayLabels.Stage(Model.Stage)</p>
+                @if (Model.DeclaredAt is { } at)
+                {
+                    <p>Declared @ClinicDayKit.Time(at) by @(Model.DeclaredBy ?? HealthLabels.NotRecorded)@(Model.Responsible is { } r ? $" · responsible: {r}" : "")</p>
+                    @if (Model.ClosedAt is { } closed) { <p>Closed @ClinicDayKit.DateTimeText(closed)</p> @if (Model.Review is { } rev) { <p class="hc-note" dir="auto">@rev</p> } }
+                }
+                else { <p class="hc-muted">No emergency is declared on this visit.</p> }
+                @if (Model.BasisAt is { } b) { <p>Emergency basis (care without consent) recorded @ClinicDayKit.Time(b) by @Model.BasisBy@(Model.BasisReason is { } br ? $": {br}" : "")</p> }
+                @if (Model.CanManage && Model.DeclaredAt is null)
+                {
+                    <form method="post" action="/clinic/visits/@Model.VisitId/emergency" class="hc-form">
+                        @Html.AntiForgeryToken()
+                        <div class="field"><label class="label" for="em-resp">Responsible person</label>
+                            <select class="select" id="em-resp" name="responsibleId"><option value="">Me</option>@foreach (var (id, name) in Model.Staff) { <option value="@id">@name</option> }</select></div>
+                        <div class="field"><label class="label" for="em-reason">What is happening (optional)</label><input class="input" id="em-reason" name="reason" maxlength="300" dir="auto" /></div>
+                        <button class="btn btn--danger" type="submit">@Ui.Icon("alert-triangle")Declare emergency</button>
+                    </form>
+                }
+                @if (Model.CanManage && open && Model.BasisAt is null && !Model.ConsentValid)
+                {
+                    <form method="post" action="/clinic/visits/@Model.VisitId/emergency/basis" class="hc-form">
+                        @Html.AntiForgeryToken()
+                        <p class="hint">No clinic-records consent: record the emergency basis (vital interest) to record clinical care for this visit.</p>
+                        <div class="field"><label class="label" for="em-basis">Reason</label><input class="input" id="em-basis" name="reason" maxlength="300" required dir="auto" /></div>
+                        <button class="btn btn--secondary" type="submit">Record emergency basis</button>
+                    </form>
+                }
+            </div>
+        </section>
+        <section class="card" aria-labelledby="em-actions">
+            <div class="card__head"><h2 class="card__title" id="em-actions">@Ui.Icon("list-checks")Actions taken</h2></div>
+            <div class="card__body">
+                @if (Model.Actions.Count == 0) { <p class="hc-muted">No action recorded yet.</p> }
+                else { <ol class="hc-timeline">@foreach (var a in Model.Actions) { <li><strong>@ClinicDayKit.Time(a.At)</strong> @ClinicDayLabels.EmergencyAction(a.Kind)@(a.Note is { } n ? $": {n}" : "") <span class="hc-muted">· @a.By</span></li> }</ol> }
+                @if (Model.CanManage && open)
+                {
+                    <form method="post" action="/clinic/visits/@Model.VisitId/emergency/actions" class="hc-form">
+                        @Html.AntiForgeryToken()
+                        <div class="form-grid form-grid--2">
+                            <div class="field"><label class="label" for="em-kind">Action</label>
+                                <select class="select" id="em-kind" name="kind">@foreach (var k in Enum.GetValues<EmergencyActionKind>()) { <option value="@k">@ClinicDayLabels.EmergencyAction(k)</option> }</select></div>
+                            <div class="field"><label class="label" for="em-note">Note</label><input class="input" id="em-note" name="note" maxlength="500" dir="auto" /></div>
+                        </div>
+                        <button class="btn btn--primary" type="submit">Record action</button>
+                    </form>
+                    <a class="btn btn--secondary" href="/clinic/visits/@Model.VisitId/discharge#referral">@(Model.HasReferral ? "Open the referral" : "Hospital referral")</a>
+                }
+            </div>
+        </section>
+        <section class="card" aria-labelledby="em-guardians">
+            <div class="card__head"><h2 class="card__title" id="em-guardians">@Ui.Icon("users")Guardians</h2></div>
+            <div class="card__body">
+                @if (Model.Guardians.Count == 0) { <p class="hc-muted">No guardian is linked.</p> }
+                else { <ul class="hc-list">@foreach (var g in Model.Guardians) { <li><strong dir="auto">@g.Name</strong> <span class="hc-muted">@g.Relation</span> · <a href="tel:@g.Phone" dir="ltr">@g.Phone</a>@if (g.IsEmergencyContact) { <span class="hc-pill">Emergency contact</span> }</li> }</ul> }
+            </div>
+        </section>
+        @if (Model.CanManage && open)
+        {
+            <section class="card" aria-labelledby="em-close">
+                <div class="card__head"><h2 class="card__title" id="em-close">Close the emergency</h2></div>
+                <div class="card__body">
+                    <form method="post" action="/clinic/visits/@Model.VisitId/emergency/close" class="hc-form">
+                        @Html.AntiForgeryToken()
+                        <div class="field"><label class="label" for="em-review">Review (what happened, what went well, what to improve)</label><textarea class="input" id="em-review" name="review" rows="3" maxlength="2000" required dir="auto"></textarea></div>
+                        <button class="btn btn--secondary" type="submit">Close the emergency</button>
+                    </form>
+                </div>
+            </section>
+        }
+    </div>
+</div>

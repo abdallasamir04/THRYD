@@ -1,0 +1,69 @@
+@model SchoolManagement.Web.Services.HealthClinic.StandingOrderForm
+@inject SchoolManagement.Web.Services.HealthClinic.IClinicMedicineCatalog Catalog
+@inject SchoolManagement.Web.Services.HealthClinic.IClinicWorkflowStore Workflow
+@using SchoolManagement.Web.Entities
+@*
+    Health & Clinic → record a standing order (StandingOrdersManage), copied from the school doctor's signed order. THRYD holds
+    no protocol or dose of its own: every value is entered as signed, with the approving doctor and the validity dates.
+*@
+@{
+    ViewData["Title"] = "New standing order · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    var meds = (await Catalog.ActiveAsync()).Where(m => !m.IsControlled).ToList();
+    var catalogueOnly = (await Workflow.GetAsync()).CatalogueOnly;
+    var f = Model;
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("medications")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/medications">Medications</a></li><li>New standing order</li></ol>
+            <h1 class="page-title">New standing order</h1>
+            <p class="page-sub">Copy the doctor's signed standing order exactly. THRYD suggests no medicine, dose or protocol.</p>
+        </div>
+    </div>
+
+    <section class="card hc-form-card">
+        <form method="post" action="/clinic/medications/standing" class="hc-form" data-loading>
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" role="alert"></div>
+            <div class="form-grid form-grid--2">
+                @if (meds.Count > 0)
+                {
+                    <div class="field hc-span">
+                        <label class="label" for="so-cat">From the school's medicine catalogue@(catalogueOnly ? "" : " (optional)") @if (catalogueOnly) { <span class="req" aria-hidden="true">*</span> }</label>
+                        <select class="select" id="so-cat" name="MedicineId" required="@catalogueOnly" data-searchable>
+                            <option value="">@(catalogueOnly ? "Choose…" : "Not from the catalogue: type it below")</option>
+                            @foreach (var med in meds) { <option value="@med.Id" selected="@(f.MedicineId == med.Id)">@med.Label</option> }
+                        </select>
+                        <p class="hint">Choosing one fills in its name, strength and form, and its route and allergy class when listed. Controlled medicines cannot be standing orders.</p>
+                        @Html.ValidationMessage("MedicineId", null, new { @class = "field-validation-error" })
+                    </div>
+                }
+                else if (catalogueOnly)
+                {
+                    <p class="hc-banner hc-banner--warn hc-span" role="status">The school requires orders from the medicine catalogue, but it has no active medicine. Add one in Settings → Medicine catalogue.</p>
+                }
+                <div class="field"><label class="label" for="so-drug">Medicine <span class="req" aria-hidden="true">*</span></label><input class="input" id="so-drug" name="DrugName" value="@f.DrugName" maxlength="@StandingOrder.DrugMaxLength" dir="auto" required="@(meds.Count == 0)" />@Html.ValidationMessage("DrugName", null, new { @class = "field-validation-error" })</div>
+                <div class="field"><label class="label" for="so-str">Strength</label><input class="input" id="so-str" name="Strength" value="@f.Strength" maxlength="@StandingOrder.ShortMaxLength" dir="auto" /></div>
+                <div class="field"><label class="label" for="so-form">Form <span class="req" aria-hidden="true">*</span></label><input class="input" id="so-form" name="Form" value="@f.Form" maxlength="@StandingOrder.ShortMaxLength" dir="auto" required="@(meds.Count == 0)" />@Html.ValidationMessage("Form", null, new { @class = "field-validation-error" })</div>
+                <div class="field"><label class="label" for="so-dose">Dose <span class="req" aria-hidden="true">*</span></label><input class="input" id="so-dose" name="Dose" value="@f.Dose" maxlength="@StandingOrder.ShortMaxLength" dir="auto" required />@Html.ValidationMessage("Dose", null, new { @class = "field-validation-error" })</div>
+                <div class="field"><label class="label" for="so-route">Route <span class="req" aria-hidden="true">*</span></label><input class="input" id="so-route" name="Route" value="@f.Route" maxlength="@StandingOrder.ShortMaxLength" dir="auto" required />@Html.ValidationMessage("Route", null, new { @class = "field-validation-error" })</div>
+                <div class="field"><label class="label" for="so-allergy">Allergy class</label><input class="input" id="so-allergy" name="AllergyClass" value="@f.AllergyClass" maxlength="@StandingOrder.ShortMaxLength" dir="auto" /></div>
+                <div class="field hc-span"><label class="label" for="so-ind">When it may be given <span class="req" aria-hidden="true">*</span></label><textarea class="input" id="so-ind" name="Indication" rows="2" maxlength="@StandingOrder.IndicationMaxLength" dir="auto" required>@f.Indication</textarea>@Html.ValidationMessage("Indication", null, new { @class = "field-validation-error" })</div>
+                <div class="field"><label class="label" for="so-int">Minimum minutes between doses</label><input class="input" type="number" id="so-int" name="MinIntervalMinutes" value="@f.MinIntervalMinutes" min="1" max="1440" />@Html.ValidationMessage("MinIntervalMinutes", null, new { @class = "field-validation-error" })</div>
+                <div class="field"><label class="label" for="so-max">Maximum doses a day</label><input class="input" type="number" id="so-max" name="MaxPerDay" value="@f.MaxPerDay" min="1" max="24" />@Html.ValidationMessage("MaxPerDay", null, new { @class = "field-validation-error" })</div>
+                <div class="field"><label class="label" for="so-by">Approving doctor <span class="req" aria-hidden="true">*</span></label><input class="input" id="so-by" name="ApprovedByName" value="@f.ApprovedByName" maxlength="@StandingOrder.NameMaxLength" dir="auto" required />@Html.ValidationMessage("ApprovedByName", null, new { @class = "field-validation-error" })</div>
+                <div class="field"><label class="label" for="so-on">Signed on <span class="req" aria-hidden="true">*</span></label><input class="input picker" type="date" id="so-on" name="ApprovedOn" value="@f.ApprovedOn?.ToString("yyyy-MM-dd")" required />@Html.ValidationMessage("ApprovedOn", null, new { @class = "field-validation-error" })</div>
+                <div class="field"><label class="label" for="so-from">Valid from <span class="req" aria-hidden="true">*</span></label><input class="input picker" type="date" id="so-from" name="ValidFrom" value="@f.ValidFrom?.ToString("yyyy-MM-dd")" required /></div>
+                <div class="field"><label class="label" for="so-until">Valid until <span class="req" aria-hidden="true">*</span></label><input class="input picker" type="date" id="so-until" name="ValidUntil" value="@f.ValidUntil?.ToString("yyyy-MM-dd")" required />@Html.ValidationMessage("ValidUntil", null, new { @class = "field-validation-error" })</div>
+            </div>
+            <div class="hc-form__foot">
+                <a class="btn btn--ghost" href="/clinic/medications">Cancel</a>
+                <button class="btn btn--primary" type="submit">@Ui.Icon("check")Record standing order</button>
+            </div>
+        </form>
+    </section>
+</div>

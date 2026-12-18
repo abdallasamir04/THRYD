@@ -1,0 +1,51 @@
+@model IReadOnlyList<SchoolManagement.Web.Services.HealthClinic.ApplicationFileRow>
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → Documents (permission 55; opening is logged): health documents uploaded with admission applications that
+    are not enrolled yet. At enrolment each file moves to the student, inside the enrolment transaction.
+*@
+@{
+    ViewData["Title"] = "Documents · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("documents")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/clinic">Health &amp; Clinic</a></li><li>Documents</li></ol>
+            <h1 class="page-title">Documents</h1>
+            <p class="page-sub">Health documents uploaded with admission applications. A student's documents are on their health record. Every download is logged.</p>
+        </div>
+    </div>
+    <section class="card" aria-labelledby="app-files">
+        <div class="card__head"><div><h2 class="card__title" id="app-files">@Ui.Icon("file-text")Admission health documents</h2><p class="card__sub">Kept in encrypted clinic storage until enrolment.</p></div></div>
+        @if (Model.Count == 0)
+        {
+            <div class="empty"><span class="empty__icon">@Ui.Icon("inbox")</span><p class="empty__title">No admission health documents</p><p class="empty__text">Files uploaded with applications appear here until the applicant enrols.</p></div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table table--stack hc-table">
+                    <thead><tr><th scope="col">Application</th><th scope="col">Applicant</th><th scope="col">Document</th><th scope="col">File</th><th scope="col">Size</th><th scope="col">Uploaded</th><th scope="col"><span class="sr-only">Download</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var f in Model)
+                        {
+                            <tr>
+                                <td data-label="Application">@f.ApplicationNumber</td>
+                                <td data-label="Applicant" dir="auto">@f.ApplicantName</td>
+                                <td data-label="Document" dir="auto">@(f.TypeName ?? HealthLabels.NotRecorded)</td>
+                                <td data-label="File" dir="auto">@f.FileName</td>
+                                <td data-label="Size">@TaskAttachmentRules.SizeLabel(f.SizeBytes)</td>
+                                <td data-label="Uploaded">@Ui.DateTime(f.UploadedAt)@(f.UploadedBy is null ? "" : " · " + f.UploadedBy)</td>
+                                <td data-label="Download"><a class="btn btn--secondary btn--sm" href="/clinic/files/@f.Id" rel="noopener">@Ui.Icon("download", "icon--sm")Download</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>

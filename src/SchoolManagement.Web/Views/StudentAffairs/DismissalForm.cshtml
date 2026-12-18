@@ -1,0 +1,145 @@
+@model DismissalForm
+@*
+    New early dismissal or temporary pickup authorisation. Without a student yet, the form first asks for one (a class
+    register search); then it lists the student's guardians, with any pickup restriction.
+*@
+@inject IStudentAffairsAccess Access
+@inject SchoolManagement.Web.Data.SchoolDbContext Db
+@{
+    var modal = Context.Request.IsAjax();
+    if (modal) { Layout = null; }
+    else { ViewData["Title"] = "New request"; ViewData["Nav"] = "StudentAffairs"; }
+    var students = Model.StudentId is null
+        ? await SaStudents.SearchAsync(Db, Access, StudentAffairsPermission.DismissalsRequest, null, true, default, 1000)
+        : [];
+}
+@if (!modal)
+{
+    @section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+}
+<div class="@(modal ? "modal__content saf-form" : "card form-page saf-form")" data-modal-wide>
+    @if (Model.StudentId is null)
+    {
+        <form action="/student-affairs/dismissals/new" method="get" data-loading style="display:contents">
+            <div class="modal__head">
+                <span class="modal__icon">@Ui.Icon("door", "icon--lg")</span>
+                <div><h2 class="modal__title">Early dismissal or temporary pickup</h2><p class="modal__sub">Choose the student first.</p></div>
+                <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+            </div>
+            <div class="modal__body">
+                <div class="field">
+                    <label class="label" for="dm-student">Student</label>
+                    <select class="select" id="dm-student" name="studentId" data-searchable required>
+                        <option value="">Choose a student…</option>
+                        @foreach (var s in students) { <option value="@s.Id">@s.FullName · @s.ClassName</option> }
+                    </select>
+                </div>
+            </div>
+            <div class="modal__foot">
+                @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Cancel</button> }
+                <button class="btn btn--primary" type="submit">@Ui.Icon("arrow-right")Continue</button>
+            </div>
+        </form>
+    }
+    else
+    {
+        <form action="/student-affairs/dismissals/new" method="post" asp-antiforgery="true" data-ajax-form="@(modal ? "" : null)" data-loading autocomplete="off" style="display:contents">
+            <div class="modal__head">
+                <span class="modal__icon">@Ui.Icon("door", "icon--lg")</span>
+                <div><h2 class="modal__title">Early dismissal or temporary pickup</h2><p class="modal__sub" dir="auto">@Model.StudentName</p></div>
+                <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+            </div>
+            <div class="modal__body">
+                <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px"></div>
+                <input type="hidden" asp-for="StudentId" />
+                <input type="hidden" asp-for="StudentName" />
+                @if (Model.Guardians.Any(g => g.Restricted))
+                {
+                    <div class="saf-alert" role="alert" style="margin-bottom:14px">@Ui.Icon("lock")<div>@foreach (var g in Model.Guardians.Where(g => g.Restricted)) { <div><strong dir="auto">@g.Name</strong> must not collect this student.</div> }</div></div>
+                }
+                <div class="form-grid form-grid--2">
+                    <div class="field">
+                        <label class="label" asp-for="Kind">Type</label>
+                        <select class="select" asp-for="Kind">
+                            <option value="EarlyDismissal">Early dismissal (leaves before the end of the day)</option>
+                            <option value="TemporaryPickup">Temporary pickup (another person collects at dismissal)</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label class="label" asp-for="Channel">Request came by</label>
+                        <select class="select" asp-for="Channel">
+                            @foreach (var c in Enum.GetValues<RequestChannel>()) { <option value="@c">@SaLabels.Channel(c)</option> }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label class="label" for="Date">Date <span class="req" aria-hidden="true">*</span></label>
+                        <input class="input picker" type="date" id="Date" name="Date" value="@SaUi.Iso(Model.Date)" required />
+                        <span asp-validation-for="Date" class="field-validation-error"></span>
+                    </div>
+                    <div class="field">
+                        <label class="label" for="RequestedTime">Leaving at (early dismissal)</label>
+                        <input class="input" type="time" id="RequestedTime" name="RequestedTime" value="@SaUi.Time(Model.RequestedTime)" />
+                    </div>
+                    <div class="field">
+                        <label class="label" for="ValidUntil">Until (temporary pickup, optional)</label>
+                        <input class="input picker" type="date" id="ValidUntil" name="ValidUntil" value="@SaUi.Iso(Model.ValidUntil)" />
+                        <span asp-validation-for="ValidUntil" class="field-validation-error"></span>
+                    </div>
+                    <div class="field">
+                        <label class="label" asp-for="RequestedByGuardianId">Requested by</label>
+                        <select class="select" asp-for="RequestedByGuardianId">
+                            <option value="">Someone else (name below)</option>
+                            @foreach (var g in Model.Guardians.Where(g => !g.Restricted)) { <option value="@g.Id">@g.Name</option> }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label class="label" asp-for="RequestedByName">Requester's name (if not listed)</label>
+                        <input class="input" asp-for="RequestedByName" dir="auto" maxlength="150" />
+                    </div>
+                    <div class="field" style="grid-column:1/-1">
+                        <label class="label" asp-for="Reason">Reason <span class="req" aria-hidden="true">*</span></label>
+                        <input class="input" asp-for="Reason" dir="auto" maxlength="500" data-autofocus />
+                        <span asp-validation-for="Reason" class="field-validation-error"></span>
+                    </div>
+                </div>
+                <fieldset class="saf-fieldset" style="margin-top:16px">
+                    <legend>Who collects the student</legend>
+                    <div class="form-grid form-grid--2">
+                        <div class="field" style="grid-column:1/-1">
+                            <label class="label" asp-for="PickupGuardianId">Registered guardian</label>
+                            <select class="select" asp-for="PickupGuardianId">
+                                <option value="">Another person (details below)</option>
+                                @foreach (var g in Model.Guardians.Where(g => g.CanPickUp && !g.Restricted)) { <option value="@g.Id">@g.Name</option> }
+                            </select>
+                            <span asp-validation-for="PickupGuardianId" class="field-validation-error"></span>
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="PickupName">Name</label>
+                            <input class="input" asp-for="PickupName" dir="auto" maxlength="150" />
+                            <span asp-validation-for="PickupName" class="field-validation-error"></span>
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="PickupRelation">Relation to the student</label>
+                            <input class="input" asp-for="PickupRelation" maxlength="60" placeholder="e.g. Uncle, Driver" />
+                            <span asp-validation-for="PickupRelation" class="field-validation-error"></span>
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="PickupPhone">Phone</label>
+                            <input class="input" asp-for="PickupPhone" type="tel" maxlength="30" />
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="PickupIdNumber">ID number (if known)</label>
+                            <input class="input" asp-for="PickupIdNumber" maxlength="30" />
+                        </div>
+                    </div>
+                </fieldset>
+                <p class="hint" style="margin-top:12px">The request needs approval. The student leaves only when the gate records the release.</p>
+            </div>
+            <div class="modal__foot">
+                @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Cancel</button> }
+                else { <a class="btn btn--secondary" href="/student-affairs/dismissals">Cancel</a> }
+                <button class="btn btn--primary" type="submit">@Ui.Icon("check")Save request</button>
+            </div>
+        </form>
+    }
+</div>

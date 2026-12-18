@@ -1,4 +1,4 @@
-﻿{
+{
   "$schema": "https://json.schemastore.org/launchsettings.json",
   "profiles": {
     "http": {
@@ -17,6 +17,28 @@
       "applicationUrl": "https://localhost:7255;http://localhost:5014",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    },
+    "clinic-dev": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": true,
+      "launchUrl": "clinic",
+      "applicationUrl": "http://localhost:5016",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ConnectionStrings__SchoolDb": "Server=.;Database=SchoolManagementDb_ClinicDev;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=False",
+        "HealthClinic__Enabled": "true",
+        "HealthClinic__RealDataApproved": "false",
+        "HealthClinic__SyntheticDataOnly": "true",
+        "Database__MigrateOnStartup": "false",
+        "Storage__ClinicFiles": "App_Data/clinic-dev/clinic-files",
+        "Storage__StudentDocuments": "App_Data/clinic-dev/student-documents",
+        "Storage__StudentPhotos": "App_Data/clinic-dev/student-photos",
+        "Storage__StaffDocuments": "App_Data/clinic-dev/staff-documents",
+        "Storage__TaskAttachments": "App_Data/clinic-dev/task-attachments",
+        "Storage__CredentialExports": "App_Data/clinic-dev/secure-exports",
+        "Storage__PolicyFiles": "App_Data/clinic-dev/policy-files"
       }
     }
   }

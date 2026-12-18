@@ -207,7 +207,7 @@
                     @foreach (var d in p.Duties)
                     {
                         <tr class="@(StaffDutyRules.Counts(d.Outcome) ? "" : "is-ended")">
-                            <td data-label="Date" class="nowrap"><strong>@d.DutyDate.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</strong><div class="person__meta num">@d.StartTime.ToString("HH:mm")–@d.EndTime.ToString("HH:mm")</div></td>
+                            <td data-label="Date" class="nowrap"><strong>@d.DutyDate.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</strong><div class="person__meta num">@TimeText.Range(d.StartTime, d.EndTime)</div></td>
                             <td data-label="Duty"><a href="/duties/@d.DutyId" data-modal dir="auto">@d.Description</a><div class="person__meta">@DutyComponents.Name(d.Component)@(d.Location is null ? "" : " · " + d.Location)</div></td>
                             <td data-label="Role">
                                 <span class="role-badge role-badge--@d.Role.ToString().ToLowerInvariant()">@(d.Role == DutyRole.Primary ? "Assigned" : "Backup")</span>

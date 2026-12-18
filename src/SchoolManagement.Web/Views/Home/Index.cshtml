@@ -14,6 +14,9 @@
     // Duty tiles: the filtered Duty Audit for users authorized for it, otherwise the day's duty board.
     var canAudit = await DutyAudit.CanAccessAsync();
     var seats = CapacityTotals.Of(shown);
+    // Grades the school opens itself (G11, G12) that have no class on the chart: extra categories at the end of the axis,
+    // greyed while locked, empty once activated. They are not classes and count in no total.
+    var slots = d.Grades.Where(g => !shown.Any(x => ClassStages.GradeOf(x.Name) == g.Grade)).ToList();
 }
 
 @{
@@ -32,9 +35,9 @@
         <p class="hero__lead">Students, teachers and classes at a glance.</p>
         @* The Live Data bar and the one hero action share a grid column, so the button is exactly as wide as the bar. *@
         <div class="hero__live">
-            <p class="live" title="Figures counted at @counted.ToString("hh:mm tt", inv) (Cairo time)">
+            <p class="live" title="Figures counted at @TimeText.Of(counted) (Cairo time)">
                 <span class="live__dot" aria-hidden="true"></span><span>Live data</span><span class="live__sep" aria-hidden="true"></span>
-                <time data-school-now datetime="@nowLocal.ToString("yyyy-MM-dd'T'HH:mm", inv)">@nowLocal.ToString("d MMM yyyy", inv) · @nowLocal.ToString("hh:mm tt", inv)</time>
+                <time data-school-now datetime="@nowLocal.ToString("yyyy-MM-dd'T'HH:mm", inv)">@nowLocal.ToString("d MMM yyyy", inv) · @TimeText.Of(nowLocal)</time>
             </p>
             <a class="btn btn--light hero__import" href="/import-export/choose" data-modal>@Ui.Icon("upload")Import from Excel</a>
         </div>
@@ -168,7 +171,8 @@
 
     @*
         Students by class: one line chart with a point per class (active classes, plus inactive classes that still have
-        students), in the Classes order (Pre-K, KG1A … G10B), against one student-count scale (Services/CapacityScale.cs:
+        students), in the Classes order (Pre-K, KG1A … G10B), then the grades the school has not activated yet (G11, G12:
+        greyed, locked, no point, no numbers) or activated without classes (empty), against one student-count scale (Services/CapacityScale.cs:
         0–25, ticks 0, 10, 15, 20, 25, growing when needed). The ticks are evenly spaced on purpose (not proportional): each value
         sits linearly between its two neighbouring ticks (CapacityScale.Position), the same mapping for the points, the line and
         the capacity ticks, while the ratios and tooltips keep the real numbers. The points are joined by a smooth monotone line (Services/EnrolmentLine.cs:
@@ -186,6 +190,10 @@
             <div class="legend cap-legend">
                 <span><i class="l-enrolled"></i>Enrolled</span>
                 <span><i class="l-over"></i>At or over capacity</span>
+                @if (shown.Count > 0 && slots.Any(g => !g.IsActive))
+                {
+                    <span><i class="l-locked"></i>Grade not activated</span>
+                }
             </div>
         </div>
         @if (shown.Count == 0)
@@ -213,7 +221,8 @@
             var ticks = CapacityScale.Ticks(top, step);
             double Pos(int value) => CapacityScale.Position(value, ticks);   // the evenly spaced axis: 0 at the bottom, 1 at the top
             const int lineTop = 100;                                         // the line's viewBox height (chart units)
-            <div class="cap-chart" data-cap-chart style="--cols:@shown.Count">
+            string? lineWidth = slots.Count > 0 ? "width:" + Pct((double)shown.Count / (shown.Count + slots.Count)) : null;
+            <div class="cap-chart" data-cap-chart style="--cols:@(shown.Count + slots.Count)">
                 <div class="cap-chart__y" aria-hidden="true">
                     @for (var k = 0; k < ticks.Count; k++)
                     {
@@ -229,7 +238,8 @@
                             }
                         </div>
                         @* The line, in chart units (one unit per class across, 100 up for the full axis, each point at its evenly spaced axis position), stretched to the plot; the stroke keeps its width. *@
-                        <svg class="cap-line" viewBox="0 0 @shown.Count @lineTop" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                        @* With grade slots at the end the line covers only the class columns (null: the attribute is left out). *@
+                        <svg class="cap-line" viewBox="0 0 @shown.Count @lineTop" preserveAspectRatio="none" aria-hidden="true" focusable="false" style="@lineWidth">
                             <path class="cap-line__path" d="@EnrolmentLine.Path(shown.Select(x => Pos(x.Count) * lineTop).ToList(), lineTop)" />
                         </svg>
                         <ol class="cap-chart__cols">
@@ -260,6 +270,23 @@
                                             <div class="cap-tip__usage"><dt>Usage</dt><dd class="num">@x.Utilization%</dd></div>
                                         </dl>
                                     </div>
+                                </li>
+                            }
+                            @foreach (var g in slots)
+                            {
+                                var slotLabel = g.IsActive
+                                    ? $"{g.Grade.Title}: activated, no classes yet. Opens {g.Grade.Title}."
+                                    : $"{g.Grade.Title}: not activated. It has no classes or students. Opens {g.Grade.Title}.";
+                                <li class="cap-pt cap-slot @(g.IsActive ? "cap-slot--empty" : "cap-slot--locked")">
+                                    <a class="cap-pt__link" href="@g.Href" aria-label="@slotLabel" title="@slotLabel">
+                                        <span class="cap-pt__plot">
+                                            <span class="cap-slot__band" aria-hidden="true">
+                                                <span class="cap-slot__text">@(g.IsActive ? "No classes" : "Not activated")</span>
+                                                @if (!g.IsActive) { <span class="cap-slot__icon">@Ui.Icon("lock", "icon--sm")</span> }
+                                            </span>
+                                        </span>
+                                        <span class="cap-pt__name">@g.Grade.Label</span>
+                                    </a>
                                 </li>
                             }
                         </ol>

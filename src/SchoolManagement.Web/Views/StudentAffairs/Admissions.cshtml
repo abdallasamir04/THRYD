@@ -1,0 +1,98 @@
+@model AdmissionListPage
+@*
+    Student Affairs → Admissions: every inquiry and application, by stage (tabs with counts), filtered by year, grade and
+    a search. A row opens the application. Enrolment happens from the application, never from this list.
+*@
+@{
+    ViewData["Title"] = "Admissions";
+    ViewData["Nav"] = "StudentAffairs";
+    var q = Model.Query;
+}
+@section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+
+<div class="saf-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/student-affairs">Student Affairs</a></li><li>Admissions</li></ol>
+            <h1 class="page-title">Admissions</h1>
+            <p class="page-sub">From the first inquiry to enrolment in a class.</p>
+        </div>
+        @if (Model.CanManage)
+        {
+            <div class="page-head__actions">
+                <a class="btn btn--secondary" href="/student-affairs/admissions/new?inquiry=true" data-modal>@Ui.Icon("phone")Record an inquiry</a>
+                <a class="btn btn--primary" href="/student-affairs/admissions/new" data-modal>@Ui.Icon("user-plus")New application</a>
+            </div>
+        }
+    </div>
+
+    <partial name="~/Views/StudentAffairs/_Nav.cshtml" model="@("admissions")" />
+
+
+    <section class="card table-card" aria-labelledby="adm-list-title">
+        <div class="saf-listhead">
+            <h2 class="card__title" id="adm-list-title">@Ui.Icon("inbox")Applications</h2>
+            <nav class="segmented" aria-label="Admission stages">
+            @foreach (var t in Model.Tabs)
+            {
+                <a href="@Context.Request.WithQuery(("tab", t.Key), ("page", null))" aria-current="@(t.Key == q.Tab ? "page" : null)">@t.Label <span class="count">@Ui.Count(t.Count)</span></a>
+            }
+            </nav>
+        </div>
+        <form class="saf-toolbar" method="get" action="/student-affairs/admissions">
+            <input type="hidden" name="tab" value="@q.Tab" />
+            <div class="field field--grow">
+                <label class="label" for="adm-search">Search</label>
+                <input class="input" type="search" id="adm-search" name="search" value="@q.Search" placeholder="Name, number or guardian phone…" dir="auto" />
+            </div>
+            <div class="field">
+                <label class="label" for="adm-year">Academic year</label>
+                <select class="select" id="adm-year" name="year">
+                    <option value="">All years</option>
+                    @foreach (var (id, name) in Model.Years) { <option value="@id" selected="@(q.Year == id)">@name</option> }
+                </select>
+            </div>
+            <div class="field">
+                <label class="label" for="adm-grade">Grade</label>
+                <select class="select" id="adm-grade" name="grade">
+                    <option value="">All grades</option>
+                    @foreach (var (code, label) in Model.Grades) { <option value="@code" selected="@(q.Grade == code)">@label</option> }
+                </select>
+            </div>
+            <div class="saf-toolbar__end"><button class="btn btn--secondary" type="submit">@Ui.Icon("filter")Apply</button></div>
+        </form>
+
+        @if (Model.Rows.Items.Count == 0)
+        {
+            <div class="empty">
+                <span class="empty__icon">@Ui.Icon("inbox")</span>
+                <p class="empty__title">@(string.IsNullOrWhiteSpace(q.Search) ? "No application at this stage" : $"No application matches “{q.Search}”")</p>
+                <p class="empty__text">@(!string.IsNullOrWhiteSpace(q.Search) ? "Search by applicant name, application number or a guardian’s phone." : Model.CanManage ? "Applications appear here as they move through review. Use New application to record an inquiry." : "Applications appear here as they move through review.")</p>
+            </div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table table--stack saf-fixed">
+                    <colgroup><col class="saf-w-md" /><col /><col class="saf-w-xs" /><col class="saf-w-lg" /><col class="saf-w-sm" /><col class="saf-w-sm" /><col class="saf-w-md" /></colgroup>
+                    <thead><tr><th>Number</th><th>Applicant</th><th>Grade</th><th>Guardian</th><th>Inquiry</th><th>Year</th><th>Status</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in Model.Rows.Items)
+                        {
+                            <tr>
+                                <td data-label="Number"><a href="/student-affairs/admissions/@r.Id" class="num">@r.Number</a></td>
+                                <td data-label="Applicant"><a href="/student-affairs/admissions/@r.Id" dir="auto"><strong>@r.ApplicantName</strong></a>@if (r.ApplicantNameAr is not null) { <div class="faint" dir="rtl">@r.ApplicantNameAr</div> }</td>
+                                <td data-label="Grade">@GradeStage.Label(r.Grade)</td>
+                                <td data-label="Guardian"><span dir="auto">@r.Guardian</span><div>@Ui.Phone(r.Phone, icon: false)</div></td>
+                                <td data-label="Inquiry" class="num">@SaUi.Day(r.InquiryDate)</td>
+                                <td data-label="Year">@r.Year</td>
+                                <td data-label="Status"><span class="@SaUi.Badge(SaLabels.AdmissionTone(r.Status))">@SaLabels.Admission(r.Status)</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <partial name="~/Views/StudentAffairs/_Pager.cshtml" model='PagerModel.From(Model.Rows, Model.Rows.TotalCount == 1 ? "application" : "applications")' />
+        }
+    </section>
+</div>

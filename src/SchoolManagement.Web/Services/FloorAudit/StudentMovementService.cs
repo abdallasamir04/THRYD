@@ -22,6 +22,14 @@ public interface IStudentMovementService
     Task<ServiceResult> VoidAsync(int id, string? reason, CancellationToken ct = default);
     Task<int> OverdueMinutesAsync(CancellationToken ct = default);
     Task<ServiceResult> SaveOverdueMinutesAsync(int? minutes, CancellationToken ct = default);
+
+    /// <summary>
+    /// Health &amp; Clinic (blueprint D5): the clinic confirms that a student it saw has returned to class. Internal: called only
+    /// by the clinic's visit service after its own clinic permission check (no Floor Management role is needed or given). The
+    /// movement must be open, not voided and linked to that visit. The return time is the server's time of the confirmation;
+    /// the usual Floor Management log line is written. Nothing is ever filled in automatically: closing a visit does not call this.
+    /// </summary>
+    Task<ServiceResult> ConfirmReturnFromClinicAsync(int movementId, int visitId, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -234,7 +242,7 @@ public sealed class StudentMovementService(SchoolDbContext db, ICurrentUser curr
         if (text.Length == 0) return null;
         if (!TimeOnly.TryParseExact(text, ["HH:mm", "H:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var t))
         {
-            error = "Enter the time as HH:mm.";
+            error = "Choose a valid time.";
             return null;
         }
         return clock.ToUtc(clock.Today, t);
@@ -353,6 +361,25 @@ public sealed class StudentMovementService(SchoolDbContext db, ICurrentUser curr
         m.ReturnedBy = user.Name;
         FloorAuditLog.Add(db, currentUser, "Movement", m.Id, m.FromFloorId, "Returned",
             $"{m.Student.FullName} returned from {m.ToName} at {FloorAuditLabels.Time(returnAt)} ({FloorAuditLabels.Duration(returnAt - m.ExitAt)} outside).");
+        await db.SaveChangesAsync(ct);
+        return ServiceResult.Ok(m.Id);
+    }
+
+    public async Task<ServiceResult> ConfirmReturnFromClinicAsync(int movementId, int visitId, CancellationToken ct = default)
+    {
+        var m = await db.StudentMovements.Include(x => x.Student).FirstOrDefaultAsync(x => x.Id == movementId, ct);
+        if (m is null) return ServiceResult.Fail("", "This movement no longer exists.");
+        if (!await db.ClinicVisits.AnyAsync(v => v.Id == visitId && v.StudentMovementId == movementId, ct))
+            return ServiceResult.Fail("", "This movement is not linked to this clinic visit.");
+        if (m.VoidedAt is not null) return ServiceResult.Fail("", "This movement was voided.");
+        if (m.ReturnAt is not null) return ServiceResult.Fail("", $"{m.Student.FullName} was already marked returned at {FloorAuditLabels.Time(m.ReturnAt.Value)}.");
+        var now = clock.UtcNow;
+        if (now <= m.ExitAt) return ServiceResult.Fail("", "The return cannot be before the exit time.");
+        m.ReturnAt = now;
+        m.ReturnedByStaffId = currentUser.StaffId;
+        m.ReturnedBy = currentUser.AccountName();
+        FloorAuditLog.Add(db, currentUser, "Movement", m.Id, m.FromFloorId, "Returned",
+            $"{m.Student.FullName} returned from {m.ToName} at {FloorAuditLabels.Time(now)} ({FloorAuditLabels.Duration(now - m.ExitAt)} outside); return confirmed by the clinic.");
         await db.SaveChangesAsync(ct);
         return ServiceResult.Ok(m.Id);
     }

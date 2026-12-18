@@ -38,7 +38,7 @@ public sealed class GlobalTasksTests(DbFixture fx)
         var client = fx.Factory.CreateClient();
         var page = await client.GetStringAsync("/tasks");
         var sidebar = Sidebar(page);
-        Assert.Equal(1, Regex.Matches(sidebar, "href=\"/tasks\"").Count);
+        Assert.Single(Regex.Matches(sidebar, "href=\"/tasks\""));
         Assert.Contains("href=\"/tasks\" aria-current=\"page\"", sidebar);
         Assert.Contains("#i-list-checks", sidebar);
         Assert.True(sidebar.IndexOf("href=\"/duties/audit\"", StringComparison.Ordinal) < sidebar.IndexOf("href=\"/tasks\"", StringComparison.Ordinal));
@@ -210,7 +210,7 @@ public sealed class GlobalTasksTests(DbFixture fx)
             await using (var db = fx.NewContext())
             {
                 var staff = await db.StaffMembers.Where(s => s.ArchivedAt == null && (s.ContractEndDate == null || s.ContractEndDate >= SchoolWeek.Today)).Select(s => s.Id).ToListAsync();
-                foreach (var id in staff) Assert.Equal(1, Regex.Matches(assigned, $"<option value=\"{id}\"").Count);
+                foreach (var id in staff) Assert.Single(Regex.Matches(assigned, $"<option value=\"{id}\""));
                 Assert.Equal(staff.Count, Regex.Matches(assigned, "<option value=\"\\d+\"").Count);
             }
             Assert.DoesNotContain(studentName, form);

@@ -1,0 +1,84 @@
+@model SchoolManagement.Web.Services.HealthClinic.RegisterReport
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → clinic register (ReportsView; Excel export needs ReportsExport, and is logged). Visit reasons only for
+    students with a valid clinic-records consent (or the visit's emergency basis). No diagnosis, photo or clinical note.
+*@
+@{
+    ViewData["Title"] = "Clinic register · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    var q = Model.Query;
+    var qs = $"From={Model.From:yyyy-MM-dd}&To={Model.To:yyyy-MM-dd}&Urgency={q.Urgency}&Disposition={q.Disposition}&ClassId={q.ClassId}&Reason={Uri.EscapeDataString(q.Reason ?? "")}";
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("register")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/reports">Reports</a></li><li>Register</li></ol>
+            <h1 class="page-title">Clinic register</h1>
+            <p class="page-sub">@Model.From.ToString("d MMM yyyy") – @Model.To.ToString("d MMM yyyy") · @Model.Rows.Count visit(s)</p>
+        </div>
+        @if (Model.CanExport) { <div class="page-head__actions"><a class="btn btn--secondary" href="/clinic/register/export?@qs" rel="nofollow">@Ui.Icon("download")Export (Excel)</a></div> }
+    </div>
+    <section class="card">
+        <form class="hc-filters hc-filters--top" method="get" action="/clinic/register">
+            <div class="field"><label class="label" for="rg-f">From</label><input class="input picker" type="date" id="rg-f" name="From" value="@Model.From.ToString("yyyy-MM-dd")" /></div>
+            <div class="field"><label class="label" for="rg-t">To</label><input class="input picker" type="date" id="rg-t" name="To" value="@Model.To.ToString("yyyy-MM-dd")" /></div>
+            <div class="field"><label class="label" for="rg-u">Urgency</label><select class="select" id="rg-u" name="Urgency"><option value="">All</option>@foreach (var u in Enum.GetValues<ClinicUrgency>()) { <option value="@u" selected="@(q.Urgency == u)">@ClinicDayLabels.Urgency(u)</option> }</select></div>
+            <div class="field"><label class="label" for="rg-d">Outcome</label><select class="select" id="rg-d" name="Disposition"><option value="">All</option>@foreach (var d in Enum.GetValues<ClinicDisposition>()) { <option value="@d" selected="@(q.Disposition == d)">@ClinicVisitLabels.Disposition(d)</option> }</select></div>
+            <div class="field"><label class="label" for="rg-c">Class</label><select class="select" id="rg-c" name="ClassId"><option value="">All</option>@foreach (var (id, name) in Model.Classes) { <option value="@id" selected="@(q.ClassId == id)">@name</option> }</select></div>
+            <div class="field"><label class="label" for="rg-r">Reason</label><select class="select" id="rg-r" name="Reason"><option value="">All</option>@foreach (var r in ClinicReasons.Standard) { <option value="@r.Code" selected="@(q.Reason == r.Code)">@r.En</option> }</select></div>
+            <button class="btn btn--secondary" type="submit">@Ui.Icon("filter")Show</button>
+        </form>
+        <div class="hc-stats">
+            <div class="summary-tile"><span class="summary-tile__value">@Model.Rows.Count</span><span class="summary-tile__label">Visits</span></div>
+            <div class="summary-tile"><span class="summary-tile__value">@(Model.AverageWaitMinutes?.ToString("0.#") ?? "–")</span><span class="summary-tile__label">Average wait (min)</span></div>
+            <div class="summary-tile"><span class="summary-tile__value">@(Model.AverageStayMinutes?.ToString("0.#") ?? "–")</span><span class="summary-tile__label">Average stay (min)</span></div>
+        </div>
+    </section>
+
+    <div class="hc-report-grid">
+        <partial name="~/Views/HealthClinic/_CountCard.cshtml" model="@(("By urgency", Model.ByUrgency, (string?)null))" />
+        <partial name="~/Views/HealthClinic/_CountCard.cshtml" model="@(("Outcomes", Model.ByDisposition, (string?)null))" />
+        <partial name="~/Views/HealthClinic/_CountCard.cshtml" model="@(("Reasons", Model.ByReason, (string?)$"Consented visits only; {Model.ReasonsWithheld} visit(s) withheld."))" />
+        <partial name="~/Views/HealthClinic/_CountCard.cshtml" model="@(("Arrivals by hour", Model.ByHour, (string?)null))" />
+        <partial name="~/Views/HealthClinic/_CountCard.cshtml" model="@(("Injury reports", Model.Injuries, (string?)null))" />
+        <partial name="~/Views/HealthClinic/_CountCard.cshtml" model="@(("Medication", Model.Medication, (string?)null))" />
+        <partial name="~/Views/HealthClinic/_CountCard.cshtml" model="@(("Observation beds", Model.Beds, (string?)null))" />
+        <partial name="~/Views/HealthClinic/_CountCard.cshtml" model="@(("Guardian notifications", Model.Notifications, (string?)"Delivered only when the provider confirmed it."))" />
+        <partial name="~/Views/HealthClinic/_CountCard.cshtml" model="@(("Stock movements", Model.Stock, (string?)null))" />
+        <partial name="~/Views/HealthClinic/_CountCard.cshtml" model="@(("Staff duty", Model.Duty, (string?)null))" />
+    </div>
+
+    <section class="card" aria-labelledby="rg-list">
+        <div class="card__head"><h2 class="card__title" id="rg-list">@Ui.Icon("list")Register</h2></div>
+        <div class="card__body">
+            @if (Model.Rows.Count == 0) { <p class="hc-muted">No visit in this period.</p> }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="table hc-table">
+                        <thead><tr><th scope="col">Visit</th><th scope="col">Arrived</th><th scope="col">Student</th><th scope="col">Urgency</th><th scope="col">Reasons</th><th scope="col">Wait</th><th scope="col">Stay</th><th scope="col">Outcome</th></tr></thead>
+                        <tbody>
+                            @foreach (var r in Model.Rows)
+                            {
+                                <tr>
+                                    <td><a href="/clinic/visits/@r.Id">@r.Number</a></td>
+                                    <td>@ClinicDayKit.DateTimeText(r.ArrivedAt)</td>
+                                    <td dir="auto">@r.Student<span class="hc-muted"> · @(r.Class ?? "")</span></td>
+                                    <td>@ClinicDayLabels.Urgency(r.Urgency)</td>
+                                    <td dir="auto">@(r.Reasons ?? "Withheld")</td>
+                                    <td>@(r.WaitMinutes?.ToString() ?? "–")</td>
+                                    <td>@(r.StayMinutes?.ToString() ?? "–")</td>
+                                    <td>@(r.Disposition is { } d ? ClinicVisitLabels.Disposition(d) : ClinicVisitLabels.Status(r.Status))</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </section>
+</div>

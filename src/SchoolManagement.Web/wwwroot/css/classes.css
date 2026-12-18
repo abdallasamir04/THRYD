@@ -189,6 +189,42 @@
 .cls-empty__title { color: var(--color-text-strong); font-size: 0.9rem; font-weight: 800; }
 .cls-empty__text { color: var(--color-text-muted); font-size: 0.8rem; margin-bottom: 6px; }
 
+/* ---------- A grade that is not activated (G11, G12 until the school opens them) ----------
+   Same column, padding and radius as an active grade, muted: a dashed border, no figures (it has none), the lock and the way in. */
+.cls-grade--locked { border-style: dashed; border-color: var(--color-border-strong); background: var(--color-surface-soft); box-shadow: none; }
+.cls-grade--locked .cls-grade__title::before { background: var(--color-border-strong); }
+.cls-grade--locked .cls-grade__title a { color: var(--color-text-muted); }
+.cls-grade--locked .cls-grade__title a:hover { color: var(--cls); }
+.cls-lock-badge { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.cls-lock-badge .icon { width: 12px; height: 12px; }
+.cls-locked {
+    display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 6px; margin-top: 14px; padding: 22px 16px;
+    text-align: center; border-top: 1px solid var(--color-border-subtle);
+}
+.cls-locked__icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--color-surface-sunken); color: var(--color-text-faint); }
+.cls-locked__icon .icon { width: 18px; height: 18px; }
+.cls-locked__title { color: var(--color-text-strong); font-size: 0.9rem; font-weight: 800; }
+.cls-locked__text { max-width: 30ch; color: var(--color-text-muted); font-size: 0.8rem; margin-bottom: 6px; }
+.cls-locked .btn .icon { margin-inline: 4px 0; }
+@container board (min-width: 760px) { .cls-board--single .cls-grade--locked .cls-locked { grid-area: list; } }
+@media (max-width: 1200px) { @container board (min-width: 760px) { .cls-grade--locked .cls-locked { grid-area: list; } } }
+
+/* The grade page: its state under the title, and the Activate panel while it is not activated. */
+.cls-gradestate { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 4px; }
+.cls-gradestate__when { color: var(--color-text-faint); font-size: 0.8rem; font-weight: 600; }
+.cls-activate { display: flex; align-items: flex-start; gap: 18px; padding: 24px; border-style: dashed; }
+.cls-activate__icon { display: grid; flex: none; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--cls-soft); color: var(--cls); }
+.cls-activate__icon .icon { width: 22px; height: 22px; }
+.cls-activate__body { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+.cls-activate__title { color: var(--color-text-strong); font-size: 1.1rem; font-weight: 800; }
+.cls-activate__text { max-width: 70ch; color: var(--color-text-muted); font-size: 0.88rem; }
+.cls-activate__form { margin-top: 6px; }
+.cls-activate__note { display: flex; align-items: center; gap: 8px; margin-top: 4px; color: var(--color-text-muted); font-size: 0.84rem; font-weight: 600; }
+@media (max-width: 480px) {
+    .cls-activate { flex-direction: column; padding: 18px; }
+    .cls-activate__form, .cls-activate__form .btn { width: 100%; }
+}
+
 /* ---------- Class card ---------- */
 .class-card {
     position: relative; display: flex; flex-direction: column; gap: 0; min-width: 0; padding: 14px 14px 10px;

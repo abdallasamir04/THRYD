@@ -457,6 +457,319 @@ namespace SchoolManagement.Web.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SchoolManagement.Web.Entities.AdmissionAgeRule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Grade")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("MaxAgeMonths")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("MinAgeMonths")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Grade")
+                        .IsUnique();
+
+                    b.ToTable("AdmissionAgeRules", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AdmissionAgeRules_Range", "([MinAgeMonths] IS NOT NULL OR [MaxAgeMonths] IS NOT NULL) AND ([MinAgeMonths] IS NULL OR [MinAgeMonths] >= 0) AND ([MaxAgeMonths] IS NULL OR [MaxAgeMonths] >= 0) AND ([MinAgeMonths] IS NULL OR [MaxAgeMonths] IS NULL OR [MaxAgeMonths] >= [MinAgeMonths])");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.AdmissionApplication", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AcademicYearId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("AdmissionPeriodId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("AgeOverrideAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("AgeOverrideBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("AgeOverrideByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("AgeOverrideOutcome")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("AgeOverrideReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("ApplicantName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("ApplicantNameAr")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateOnly?>("AppliedOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("AssessmentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("AssessmentNotes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("AssessmentResult")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("AssessorStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("BirthDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("DecidedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime?>("DecisionAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime?>("EnrolledAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte?>("Gender")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Guardian1Email")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Guardian1Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Guardian1NormalizedPhone")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Guardian1Phone")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<byte>("Guardian1Relationship")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Guardian2Email")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Guardian2Name")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Guardian2Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<byte?>("Guardian2Relationship")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateOnly>("InquiryDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("NationalId")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Nationality")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateOnly?>("OfferExpiresOn")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("PlacedClassId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PreviousGrade")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("PreviousSchool")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<byte>("Source")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int?>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TargetGrade")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("WaitlistRank")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdmissionPeriodId");
+
+                    b.HasIndex("AssessorStaffId");
+
+                    b.HasIndex("Guardian1NormalizedPhone");
+
+                    b.HasIndex("Number")
+                        .IsUnique();
+
+                    b.HasIndex("PlacedClassId");
+
+                    b.HasIndex("StudentId")
+                        .IsUnique()
+                        .HasFilter("[StudentId] IS NOT NULL");
+
+                    b.HasIndex("AcademicYearId", "Status");
+
+                    b.ToTable("AdmissionApplications", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AdmissionApplications_AgeOverride", "[AgeOverrideAt] IS NULL OR [AgeOverrideReason] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_AdmissionApplications_Enrolled", "[Status] <> 8 OR [StudentId] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_AdmissionApplications_Status", "[Status] BETWEEN 1 AND 12");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.AdmissionPeriod", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AcademicYearId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("ClosesOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateOnly>("OpensOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcademicYearId");
+
+                    b.ToTable("AdmissionPeriods", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AdmissionPeriods_Dates", "[ClosesOn] >= [OpensOn]");
+                        });
+                });
+
             modelBuilder.Entity("SchoolManagement.Web.Entities.AppSetting", b =>
                 {
                     b.Property<string>("Key")
@@ -690,6 +1003,104 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.HasIndex("AttendanceAlertId", "At");
 
                     b.ToTable("AttendanceAlertEvents", (string)null);
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.AttendanceExcuse", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("CreatedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DecidedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("DecidedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateOnly>("FromDate")
+                        .HasColumnType("date");
+
+                    b.Property<byte>("ReasonCategory")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RevokedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("RevokedReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SupportingReferenceId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SupportingReferenceNumber")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("SupportingReferenceType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateOnly>("ToDate")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SupportingReferenceType", "SupportingReferenceId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_AttendanceExcuses_OneLivePerReference")
+                        .HasFilter("[Status] IN (1, 2)");
+
+                    b.HasIndex("StudentId", "FromDate", "ToDate");
+
+                    b.ToTable("AttendanceExcuses", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AttendanceExcuses_Dates", "[ToDate] >= [FromDate]");
+
+                            t.HasCheckConstraint("CK_AttendanceExcuses_Reason", "[ReasonCategory] BETWEEN 1 AND 3");
+
+                            t.HasCheckConstraint("CK_AttendanceExcuses_Revoked", "[Status] <> 4 OR ([RevokedAt] IS NOT NULL AND [RevokedReason] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_AttendanceExcuses_Status", "[Status] BETWEEN 1 AND 4");
+                        });
                 });
 
             modelBuilder.Entity("SchoolManagement.Web.Entities.BelongingsChange", b =>
@@ -970,6 +1381,2505 @@ namespace SchoolManagement.Web.Data.Migrations
                             t.HasCheckConstraint("CK_ClassTeachingHistory_NewRole", "[NewRole] IS NULL OR [NewRole] IN (1, 2)");
 
                             t.HasCheckConstraint("CK_ClassTeachingHistory_PreviousRole", "[PreviousRole] IS NULL OR [PreviousRole] IN (1, 2)");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClearanceDepartment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("BlocksApproval")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ClearanceDepartments", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            BlocksApproval = false,
+                            CreatedAt = new DateTime(2026, 12, 11, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Fees and other amounts owed.",
+                            IsActive = true,
+                            Name = "Finance",
+                            SortOrder = 10,
+                            UpdatedAt = new DateTime(2026, 12, 11, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 2,
+                            BlocksApproval = false,
+                            CreatedAt = new DateTime(2026, 12, 11, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "School books, devices and other items issued to the student.",
+                            IsActive = true,
+                            Name = "Books & Inventory",
+                            SortOrder = 20,
+                            UpdatedAt = new DateTime(2026, 12, 11, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 3,
+                            BlocksApproval = false,
+                            CreatedAt = new DateTime(2026, 12, 11, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Medication or medical items held by the clinic.",
+                            IsActive = true,
+                            Name = "Clinic",
+                            SortOrder = 30,
+                            UpdatedAt = new DateTime(2026, 12, 11, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 4,
+                            BlocksApproval = false,
+                            CreatedAt = new DateTime(2026, 12, 11, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Student file, documents and certificates.",
+                            IsActive = true,
+                            Name = "Student Affairs",
+                            SortOrder = 40,
+                            UpdatedAt = new DateTime(2026, 12, 11, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 5,
+                            BlocksApproval = false,
+                            CreatedAt = new DateTime(2026, 12, 11, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Borrowed library books.",
+                            IsActive = false,
+                            Name = "Library",
+                            SortOrder = 50,
+                            UpdatedAt = new DateTime(2026, 12, 11, 0, 0, 0, 0, DateTimeKind.Utc)
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicAccountGrant", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AccountId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("GrantedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("GrantedBy")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("Permission")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RevokedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("RevokedReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GrantedAt");
+
+                    b.HasIndex("AccountId", "Permission")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ClinicAccountGrants_OneLive")
+                        .HasFilter("[RevokedAt] IS NULL");
+
+                    b.ToTable("ClinicAccountGrants", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ClinicAccountGrants_Permission", "[Permission] BETWEEN 1 AND 99");
+
+                            t.HasCheckConstraint("CK_ClinicAccountGrants_Revoked", "([RevokedAt] IS NULL AND [RevokedBy] IS NULL AND [RevokedReason] IS NULL) OR ([RevokedAt] IS NOT NULL AND [RevokedBy] IS NOT NULL AND [RevokedReason] IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicAdverseReaction", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ActionTaken")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<long?>("AdministrationId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("By")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("DoctorInformedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DoctorInformedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("FollowUpId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ObservedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("RecordKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("Severity")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("VisitId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdministrationId");
+
+                    b.HasIndex("FollowUpId");
+
+                    b.HasIndex("OrderId");
+
+                    b.HasIndex("RecordKey")
+                        .IsUnique();
+
+                    b.HasIndex("VisitId");
+
+                    b.HasIndex("StudentId", "ObservedAt");
+
+                    b.ToTable("ClinicAdverseReactions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ClinicAdverseReactions_Severity", "[Severity] BETWEEN 1 AND 3");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicAttachment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CapturedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte>("Category")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("DestroyedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("EmergencyBasis")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("EmergencyReason")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("FileId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("InjuryReportId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("LegalHold")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("RecordKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("RemovedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RemovedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("RemovedReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateOnly>("RetainUntil")
+                        .HasColumnType("date");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("UploadedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("UploadedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("VisitId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FileId")
+                        .IsUnique();
+
+                    b.HasIndex("InjuryReportId");
+
+                    b.HasIndex("RecordKey")
+                        .IsUnique();
+
+                    b.HasIndex("RetainUntil");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("VisitId", "CapturedAt");
+
+                    b.ToTable("ClinicAttachments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ClinicAttachments_Category", "[Category] BETWEEN 1 AND 6");
+
+                            t.HasCheckConstraint("CK_ClinicAttachments_Emergency", "[EmergencyBasis] = 0 OR [EmergencyReason] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_ClinicAttachments_Removed", "[RemovedAt] IS NULL OR ([RemovedBy] IS NOT NULL AND [RemovedReason] IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicBed", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTime?>("LastCleanedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("LastCleanedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Label")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ClinicBeds_LiveLabel")
+                        .HasFilter("[ArchivedAt] IS NULL");
+
+                    b.ToTable("ClinicBeds", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ClinicBeds_Status", "[Status] BETWEEN 1 AND 4");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicDutyShift", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AbsenceReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime?>("CheckedInAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CheckedInBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime?>("CheckedOutAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CheckedOutBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<TimeOnly>("EndsAt")
+                        .HasColumnType("time");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int?>("ReplacesShiftId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("StaffProfileId")
+                        .HasColumnType("int");
+
+                    b.Property<TimeOnly>("StartsAt")
+                        .HasColumnType("time");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<bool>("Unplanned")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReplacesShiftId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ClinicDutyShifts_OneReplacement")
+                        .HasFilter("[ReplacesShiftId] IS NOT NULL AND [Status] <> 3");
+
+                    b.HasIndex("StaffProfileId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ClinicDutyShifts_OneOpenCheckIn")
+                        .HasFilter("[CheckedInAt] IS NOT NULL AND [CheckedOutAt] IS NULL");
+
+                    b.HasIndex("Date", "StaffProfileId");
+
+                    b.ToTable("ClinicDutyShifts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ClinicDutyShifts_Absent", "[Status] <> 2 OR ([AbsenceReason] IS NOT NULL AND [CheckedInAt] IS NULL)");
+
+                            t.HasCheckConstraint("CK_ClinicDutyShifts_NotSelf", "[ReplacesShiftId] IS NULL OR [ReplacesShiftId] <> [Id]");
+
+                            t.HasCheckConstraint("CK_ClinicDutyShifts_Out", "[CheckedOutAt] IS NULL OR ([CheckedInAt] IS NOT NULL AND [CheckedOutAt] >= [CheckedInAt])");
+
+                            t.HasCheckConstraint("CK_ClinicDutyShifts_Status", "[Status] BETWEEN 1 AND 3");
+
+                            t.HasCheckConstraint("CK_ClinicDutyShifts_Times", "[EndsAt] > [StartsAt]");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicEmergencyAction", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("By")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("Kind")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("RecordKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("VisitId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordKey")
+                        .IsUnique();
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("VisitId", "At");
+
+                    b.ToTable("ClinicEmergencyActions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ClinicEmergencyActions_Kind", "[Kind] BETWEEN 1 AND 7 OR [Kind] = 99");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicFacility", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ArchivedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<byte>("Condition")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<bool>("IsEssential")
+                        .HasColumnType("bit");
+
+                    b.Property<byte>("Kind")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateOnly?>("LastCheckedOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<DateOnly?>("NextCheckDue")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ClinicFacilities_LiveName")
+                        .HasFilter("[ArchivedAt] IS NULL");
+
+                    b.ToTable("ClinicFacilities", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ClinicFacilities_Condition", "[Condition] BETWEEN 1 AND 3");
+
+                            t.HasCheckConstraint("CK_ClinicFacilities_Kind", "[Kind] BETWEEN 1 AND 16 OR [Kind] = 99");
+
+                            t.HasCheckConstraint("CK_ClinicFacilities_Quantity", "[Quantity] BETWEEN 0 AND 10000");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicFile", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("ApplicationId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DocumentTypeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Extension")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("KeyVersion")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int?>("OwnerId")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("OwnerType")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime?>("RemovedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RemovedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("RemovedReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("StoredName")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<int?>("StudentDocumentId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("TransferredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TransferredBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("TransferredFromApplicationId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UploadedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("UploadedByStaffId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApplicationId");
+
+                    b.HasIndex("DocumentTypeId");
+
+                    b.HasIndex("StoredName")
+                        .IsUnique();
+
+                    b.HasIndex("StudentDocumentId")
+                        .IsUnique()
+                        .HasFilter("[StudentDocumentId] IS NOT NULL");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("OwnerType", "OwnerId");
+
+                    b.ToTable("ClinicFiles", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ClinicFiles_HealthDocument", "[OwnerType] <> 6 OR [DocumentTypeId] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_ClinicFiles_KeyVersion", "[KeyVersion] >= 1");
+
+                            t.HasCheckConstraint("CK_ClinicFiles_Owner", "([StudentId] IS NOT NULL AND [ApplicationId] IS NULL) OR ([StudentId] IS NULL AND [ApplicationId] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_ClinicFiles_OwnerType", "[OwnerType] IN (1, 2, 3, 4, 5, 6, 99)");
+
+                            t.HasCheckConstraint("CK_ClinicFiles_Size", "[SizeBytes] > 0");
+
+                            t.HasCheckConstraint("CK_ClinicFiles_StoredName", "LEN([StoredName]) = 32 AND [StoredName] NOT LIKE '%[^0-9a-f]%'");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicFollowUp", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime?>("DoneAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DoneBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateOnly>("DueOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Outcome")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("RecordKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<byte>("Source")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("VisitId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("What")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordKey")
+                        .IsUnique();
+
+                    b.HasIndex("VisitId");
+
+                    b.HasIndex("Status", "DueOn");
+
+                    b.HasIndex("StudentId", "DueOn");
+
+                    b.ToTable("ClinicFollowUps", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ClinicFollowUps_Done", "[Status] = 1 OR ([DoneAt] IS NOT NULL AND [DoneBy] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_ClinicFollowUps_Source", "[Source] BETWEEN 1 AND 4");
+
+                            t.HasCheckConstraint("CK_ClinicFollowUps_Status", "[Status] BETWEEN 1 AND 3");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicGuardianCollection", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("ArrivedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ArrivedPersonName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime?>("ContactedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime?>("ExpectedArrivalAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("GuardianId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("VisitId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GuardianId");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("VisitId")
+                        .IsUnique();
+
+                    b.ToTable("ClinicGuardianCollections", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ClinicGuardianCollections_Arrival", "[ArrivedAt] IS NULL OR [ArrivedPersonName] IS NOT NULL");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicHospitalReferral", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("AmbulanceCalledAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CancelledReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("ClinicalSummary")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ClinicianName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ClinicianStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime?>("DepartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DepartedConfirmedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Destination")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("DestinationPhone")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("EmergencyActions")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("EscortName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("EscortStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("GuardianContactedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("GuardianResponse")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("RecordKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("ReferredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("Transport")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("VisitId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordKey")
+                        .IsUnique();
+
+                    b.HasIndex("ReferredAt");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("VisitId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ClinicHospitalReferrals_OneLivePerVisit")
+                        .HasFilter("[Status] <> 3");
+
+                    b.ToTable("ClinicHospitalReferrals", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ClinicHospitalReferrals_Cancelled", "[Status] <> 3 OR [CancelledReason] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_ClinicHospitalReferrals_Departed", "([Status] = 2 AND [DepartedAt] IS NOT NULL AND [DepartedConfirmedBy] IS NOT NULL) OR ([Status] <> 2 AND [DepartedAt] IS NULL)");
+
+                            t.HasCheckConstraint("CK_ClinicHospitalReferrals_Status", "[Status] BETWEEN 1 AND 3");
+
+                            t.HasCheckConstraint("CK_ClinicHospitalReferrals_Transport", "[Transport] IN (1, 2, 3, 99)");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicMedicationOrder", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("AllergyOverridden")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("AuthorizationId")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("Basis")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<decimal>("DoseAmount")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("decimal(10,3)");
+
+                    b.Property<string>("DoseUnit")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<bool>("DuplicateAcknowledged")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Duration")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EndedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("EndedReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Frequency")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Instructions")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("MedicineId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("OrderedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("OverrideReason")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PrescriberName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("PrescriberStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PrescriptionFileId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("RecordKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Route")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int?>("StandingOrderId")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("VisitId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorizationId");
+
+                    b.HasIndex("MedicineId");
+
+                    b.HasIndex("PrescriptionFileId");
+
+                    b.HasIndex("RecordKey")
+                        .IsUnique();
+
+                    b.HasIndex("StandingOrderId");
+
+                    b.HasIndex("StudentId", "OrderedAt");
+
+                    b.HasIndex("VisitId", "Status");
+
+                    b.ToTable("ClinicMedicationOrders", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ClinicMedicationOrders_Basis", "[Basis] BETWEEN 1 AND 3");
+
+                            t.HasCheckConstraint("CK_ClinicMedicationOrders_BasisLink", "([Basis] = 1 AND [StandingOrderId] IS NULL AND [AuthorizationId] IS NULL AND [PrescriberStaffId] IS NOT NULL) OR ([Basis] = 2 AND [StandingOrderId] IS NOT NULL AND [AuthorizationId] IS NULL) OR ([Basis] = 3 AND [AuthorizationId] IS NOT NULL AND [StandingOrderId] IS NULL)");
+
+                            t.HasCheckConstraint("CK_ClinicMedicationOrders_Dose", "[DoseAmount] > 0");
+
+                            t.HasCheckConstraint("CK_ClinicMedicationOrders_Ended", "[Status] = 1 OR [EndedAt] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_ClinicMedicationOrders_Override", "[AllergyOverridden] = 0 OR [OverrideReason] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_ClinicMedicationOrders_Status", "[Status] BETWEEN 1 AND 3");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicMedicine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ActiveIngredient")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("AllergyClass")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("BrandName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte?>("Category")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("DoseUnit")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Form")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsAntibiotic")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsControlled")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal?>("MaxDailyDose")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("decimal(10,3)");
+
+                    b.Property<decimal?>("MaxSingleDose")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("decimal(10,3)");
+
+                    b.Property<int?>("MinIntervalMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("MinimumStock")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Route")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<byte?>("Storage")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Strength")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActiveIngredient");
+
+                    b.HasIndex("Name", "Strength", "Form")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ClinicMedicines_Product")
+                        .HasFilter("[Strength] IS NOT NULL");
+
+                    b.ToTable("ClinicMedicines", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ClinicMedicines_Category", "[Category] IS NULL OR [Category] BETWEEN 1 AND 9 OR [Category] = 99");
+
+                            t.HasCheckConstraint("CK_ClinicMedicines_Interval", "[MinIntervalMinutes] IS NULL OR [MinIntervalMinutes] BETWEEN 1 AND 10080");
+
+                            t.HasCheckConstraint("CK_ClinicMedicines_LimitUnit", "([MaxSingleDose] IS NULL AND [MaxDailyDose] IS NULL) OR [DoseUnit] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_ClinicMedicines_Limits", "([MaxSingleDose] IS NULL OR [MaxSingleDose] > 0) AND ([MaxDailyDose] IS NULL OR [MaxDailyDose] > 0)");
+
+                            t.HasCheckConstraint("CK_ClinicMedicines_MinStock", "[MinimumStock] IS NULL OR [MinimumStock] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicMedicineInteraction", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("IngredientA")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("IngredientB")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IngredientA", "IngredientB")
+                        .IsUnique();
+
+                    b.ToTable("ClinicMedicineInteractions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ClinicMedicineInteractions_Order", "[IngredientA] < [IngredientB]");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicNotificationTemplate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<byte>("Event")
+                        .HasColumnType("tinyint");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(2)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Event", "Language")
+                        .IsUnique();
+
+                    b.ToTable("ClinicNotificationTemplates", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ClinicNotificationTemplates_Event", "[Event] BETWEEN 1 AND 13");
+
+                            t.HasCheckConstraint("CK_ClinicNotificationTemplates_Language", "[Language] IN ('ar', 'en')");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicObservationReading", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("By")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("RecordKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("SessionId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("Trend")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("VisitId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("VitalSignId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordKey")
+                        .IsUnique();
+
+                    b.HasIndex("VisitId");
+
+                    b.HasIndex("VitalSignId");
+
+                    b.HasIndex("SessionId", "At");
+
+                    b.ToTable("ClinicObservationReadings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ClinicObservationReadings_Trend", "[Trend] BETWEEN 1 AND 3");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicObservationSession", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BedId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<byte?>("Decision")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("EndNote")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("IntervalMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("RecordKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ResponsibleName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ResponsibleStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("VisitId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BedId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ClinicObservationSessions_OneOpenPerBed")
+                        .HasFilter("[EndedAt] IS NULL");
+
+                    b.HasIndex("RecordKey")
+                        .IsUnique();
+
+                    b.HasIndex("StartedAt");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("VisitId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ClinicObservationSessions_OneOpenPerVisit")
+                        .HasFilter("[EndedAt] IS NULL");
+
+                    b.ToTable("ClinicObservationSessions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ClinicObservationSessions_Decision", "[Decision] IS NULL OR [Decision] BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("CK_ClinicObservationSessions_Ended", "([EndedAt] IS NULL AND [Decision] IS NULL) OR ([EndedAt] IS NOT NULL AND [Decision] IS NOT NULL AND [EndedAt] >= [StartedAt])");
+
+                            t.HasCheckConstraint("CK_ClinicObservationSessions_Interval", "[IntervalMinutes] BETWEEN 1 AND 240");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicProfile", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("AmbulanceNumber")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<TimeOnly?>("ClosesAt")
+                        .HasColumnType("time");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("EmergencyContactName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("EmergencyContactPhone")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("EmergencyProcedure")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("NearestHospital")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("NearestHospitalPhone")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("ObservationIntervalMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<TimeOnly?>("OpensAt")
+                        .HasColumnType("time");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("RoomNote")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("StatusNote")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<byte?>("StatusOverride")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("WaitingAlertMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("WaitingPlaces")
+                        .HasColumnType("int");
+
+                    b.Property<int>("WorkingDays")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ClinicProfiles", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ClinicProfiles_Days", "[WorkingDays] BETWEEN 0 AND 127");
+
+                            t.HasCheckConstraint("CK_ClinicProfiles_Hours", "[OpensAt] IS NULL OR [ClosesAt] IS NULL OR [ClosesAt] > [OpensAt]");
+
+                            t.HasCheckConstraint("CK_ClinicProfiles_Interval", "[ObservationIntervalMinutes] BETWEEN 1 AND 240");
+
+                            t.HasCheckConstraint("CK_ClinicProfiles_Places", "[WaitingPlaces] IS NULL OR [WaitingPlaces] BETWEEN 0 AND 500");
+
+                            t.HasCheckConstraint("CK_ClinicProfiles_Single", "[Id] = 1");
+
+                            t.HasCheckConstraint("CK_ClinicProfiles_Status", "[StatusOverride] IS NULL OR [StatusOverride] BETWEEN 1 AND 3");
+
+                            t.HasCheckConstraint("CK_ClinicProfiles_WaitAlert", "[WaitingAlertMinutes] BETWEEN 1 AND 480");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicStaffProfile", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateOnly?>("EndedOn")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<DateOnly?>("LicenseExpiresOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("LicenseIssuer")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("LicenseNumber")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("Qualification")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<byte>("Role")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Specialty")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("StaffMemberId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("StartedOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<byte>("Verification")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("VerificationNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("VerifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("VerifiedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("VerifiedByStaffId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StaffMemberId")
+                        .IsUnique();
+
+                    b.ToTable("ClinicStaffProfiles", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ClinicStaffProfiles_Role", "[Role] BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("CK_ClinicStaffProfiles_Verification", "[Verification] BETWEEN 1 AND 3");
+
+                            t.HasCheckConstraint("CK_ClinicStaffProfiles_Verified", "[Verification] = 1 OR ([VerifiedAt] IS NOT NULL AND [VerifiedBy] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_ClinicStaffProfiles_VerifiedHasLicence", "[Verification] <> 2 OR [LicenseNumber] IS NOT NULL");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicStockBatch", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Balance")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<string>("BatchNumber")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateOnly>("ExpiresOn")
+                        .HasColumnType("date");
+
+                    b.Property<int>("MedicineId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("ReceivedOn")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("ReceivedQuantity")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("StorageLocation")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Supplier")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MedicineId", "BatchNumber")
+                        .IsUnique();
+
+                    b.HasIndex("MedicineId", "ExpiresOn");
+
+                    b.ToTable("ClinicStockBatches", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ClinicStockBatches_Balance", "[Balance] >= 0");
+
+                            t.HasCheckConstraint("CK_ClinicStockBatches_Received", "[ReceivedQuantity] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicStockTransaction", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<long?>("AdministrationId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("BalanceAfter")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<int>("BatchId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("By")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("Kind")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("MedicineId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<long?>("ReversesId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdministrationId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ClinicStockTransactions_OneIssuePerDose")
+                        .HasFilter("[AdministrationId] IS NOT NULL AND [Kind] = 2");
+
+                    b.HasIndex("ReversesId")
+                        .IsUnique()
+                        .HasFilter("[ReversesId] IS NOT NULL");
+
+                    b.HasIndex("BatchId", "At");
+
+                    b.HasIndex("MedicineId", "At");
+
+                    b.ToTable("ClinicStockTransactions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ClinicStockTransactions_BalanceAfter", "[BalanceAfter] >= 0");
+
+                            t.HasCheckConstraint("CK_ClinicStockTransactions_Kind", "[Kind] BETWEEN 1 AND 7");
+
+                            t.HasCheckConstraint("CK_ClinicStockTransactions_NonZero", "[Quantity] <> 0");
+
+                            t.HasCheckConstraint("CK_ClinicStockTransactions_Reason", "[Kind] IN (1, 2) OR [Reason] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_ClinicStockTransactions_Reversal", "([Kind] = 6 AND [ReversesId] IS NOT NULL) OR ([Kind] <> 6 AND [ReversesId] IS NULL)");
+
+                            t.HasCheckConstraint("CK_ClinicStockTransactions_Sign", "([Kind] = 1 AND [Quantity] > 0) OR ([Kind] IN (2, 4, 5) AND [Quantity] < 0) OR [Kind] IN (3, 6, 7)");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicVisit", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ArrivedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Assessment")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("AssignedDoctorName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("AssignedDoctorStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("AssignedNurseName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("AssignedNurseStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("AttendedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("AttendedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ComplaintCategory")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("ComplaintText")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ConfidentialNote")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<byte?>("ContactChannel")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte?>("ContactOutcome")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime?>("ContactedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ContactedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ContactedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ContactedGuardianId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("DischargeInstructions")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("DischargedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DischargedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("DismissalRequestId")
+                        .HasColumnType("int");
+
+                    b.Property<byte?>("Disposition")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime?>("EmergencyBasisAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EmergencyBasisBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("EmergencyBasisReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime?>("EmergencyClosedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EmergencyClosedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime?>("EmergencyDeclaredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EmergencyDeclaredBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("EmergencyResponsibleName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("EmergencyResponsibleStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("EmergencyReview")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("EscortStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<bool?>("Escorted")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("FloorLessonExitId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("GuardianContacted")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("HeadInjury")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("LeftAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte>("Location")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Origin")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("PickupIssue")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Reasons")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("ReceptionNote")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("RecordKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("RecordedWithoutConsent")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ReferralNote")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<byte?>("ReferralTarget")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("ReferringName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ReferringStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ReturnClassId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ReturnConfirmedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ReturnConfirmedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ReturnConfirmedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int?>("SchoolClassId")
+                        .HasColumnType("int");
+
+                    b.Property<byte?>("SentBy")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte>("Source")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte>("Stage")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime?>("StageChangedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("StudentMovementId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("TeacherNotified")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Treatment")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<byte>("Urgency")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("VoidReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime?>("VoidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("VoidedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ArrivedAt");
+
+                    b.HasIndex("ContactedGuardianId");
+
+                    b.HasIndex("DismissalRequestId")
+                        .IsUnique()
+                        .HasFilter("[DismissalRequestId] IS NOT NULL");
+
+                    b.HasIndex("FloorLessonExitId");
+
+                    b.HasIndex("Number")
+                        .IsUnique();
+
+                    b.HasIndex("RecordKey")
+                        .IsUnique();
+
+                    b.HasIndex("ReturnClassId");
+
+                    b.HasIndex("SchoolClassId");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("IX_ClinicVisits_Open")
+                        .HasFilter("[Status] IN (1, 2, 3, 4)");
+
+                    b.HasIndex("StudentId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ClinicVisits_OneOpenPerStudent")
+                        .HasFilter("[Status] IN (1, 2, 3, 4)");
+
+                    b.HasIndex("StudentMovementId")
+                        .IsUnique()
+                        .HasFilter("[StudentMovementId] IS NOT NULL");
+
+                    b.HasIndex("Stage", "Urgency")
+                        .HasDatabaseName("IX_ClinicVisits_Queue")
+                        .HasFilter("[Status] IN (1, 2, 3, 4)");
+
+                    b.HasIndex("StudentId", "ArrivedAt");
+
+                    b.ToTable("ClinicVisits", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ClinicVisits_AwaitingPickup", "[Status] <> 4 OR [DismissalRequestId] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_ClinicVisits_Channel", "[ContactChannel] IS NULL OR [ContactChannel] IN (1, 2, 3, 99)");
+
+                            t.HasCheckConstraint("CK_ClinicVisits_Closed", "[Status] <> 5 OR ([Disposition] IS NOT NULL AND [LeftAt] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_ClinicVisits_Disposition", "[Disposition] IS NULL OR [Disposition] BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("CK_ClinicVisits_EmergencyBasis", "[EmergencyBasisAt] IS NULL OR ([EmergencyBasisBy] IS NOT NULL AND [EmergencyBasisReason] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_ClinicVisits_EmergencyClosed", "[EmergencyClosedAt] IS NULL OR [EmergencyDeclaredAt] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_ClinicVisits_LeftAfterArrival", "[LeftAt] IS NULL OR [LeftAt] >= [ArrivedAt]");
+
+                            t.HasCheckConstraint("CK_ClinicVisits_Location", "[Location] BETWEEN 1 AND 3");
+
+                            t.HasCheckConstraint("CK_ClinicVisits_OperationalOnly", "[RecordedWithoutConsent] = 0 OR ([ComplaintCategory] IS NULL AND [ComplaintText] IS NULL AND [Assessment] IS NULL AND [Treatment] IS NULL AND [ConfidentialNote] IS NULL AND [ReferralNote] IS NULL AND [HeadInjury] = 0 AND [Reasons] IS NULL AND [ReceptionNote] IS NULL AND [DischargeInstructions] IS NULL AND [EmergencyReview] IS NULL)");
+
+                            t.HasCheckConstraint("CK_ClinicVisits_Outcome", "[ContactOutcome] IS NULL OR [ContactOutcome] IN (1, 2, 3, 99)");
+
+                            t.HasCheckConstraint("CK_ClinicVisits_Referral", "[ReferralTarget] IS NULL OR [ReferralTarget] IN (1, 2, 3, 4, 99)");
+
+                            t.HasCheckConstraint("CK_ClinicVisits_SentBy", "[SentBy] IS NULL OR [SentBy] IN (1, 2, 3, 99)");
+
+                            t.HasCheckConstraint("CK_ClinicVisits_Source", "[Source] BETWEEN 1 AND 6");
+
+                            t.HasCheckConstraint("CK_ClinicVisits_Stage", "[Stage] BETWEEN 1 AND 10");
+
+                            t.HasCheckConstraint("CK_ClinicVisits_Status", "[Status] IN (1, 2, 3, 4, 5, 9)");
+
+                            t.HasCheckConstraint("CK_ClinicVisits_Urgency", "[Urgency] BETWEEN 1 AND 4");
+
+                            t.HasCheckConstraint("CK_ClinicVisits_Voided", "([Status] = 9 AND [VoidedAt] IS NOT NULL AND [VoidReason] IS NOT NULL) OR ([Status] <> 9 AND [VoidedAt] IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicVisitEvent", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("AfterValue")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("BeforeValue")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("By")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Field")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<byte>("Kind")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid>("RecordKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("VisitId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("At");
+
+                    b.HasIndex("RecordKey")
+                        .IsUnique();
+
+                    b.HasIndex("VisitId", "At");
+
+                    b.ToTable("ClinicVisitEvents", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ClinicVisitEvents_Kind", "[Kind] BETWEEN 1 AND 29");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicVisitStepLog", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("By")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("FromValue")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("Kind")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ToValue")
+                        .HasColumnType("int");
+
+                    b.Property<int>("VisitId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("At");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("VisitId", "At");
+
+                    b.ToTable("ClinicVisitStepLogs", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ClinicVisitStepLogs_Kind", "[Kind] BETWEEN 1 AND 4");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicVitalSign", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("By")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Diastolic")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("GlucoseMgDl")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PainScore")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Pulse")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("RespiratoryRate")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("SpO2")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("StruckAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("StruckBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("StruckReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Systolic")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("TemperatureC")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("decimal(4,1)");
+
+                    b.Property<int>("VisitId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("WeightKg")
+                        .HasPrecision(5, 1)
+                        .HasColumnType("decimal(5,1)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VisitId", "RecordedAt");
+
+                    b.ToTable("ClinicVitalSigns", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ClinicVitalSigns_AnyValue", "COALESCE([TemperatureC], [Systolic], [Diastolic], [Pulse], [RespiratoryRate], [SpO2], [GlucoseMgDl], [PainScore], [WeightKg]) IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_ClinicVitalSigns_Diastolic", "[Diastolic] IS NULL OR [Diastolic] BETWEEN 20 AND 180");
+
+                            t.HasCheckConstraint("CK_ClinicVitalSigns_Glucose", "[GlucoseMgDl] IS NULL OR [GlucoseMgDl] BETWEEN 10 AND 1000");
+
+                            t.HasCheckConstraint("CK_ClinicVitalSigns_Pain", "[PainScore] IS NULL OR [PainScore] BETWEEN 0 AND 10");
+
+                            t.HasCheckConstraint("CK_ClinicVitalSigns_Pulse", "[Pulse] IS NULL OR [Pulse] BETWEEN 20 AND 250");
+
+                            t.HasCheckConstraint("CK_ClinicVitalSigns_Respiratory", "[RespiratoryRate] IS NULL OR [RespiratoryRate] BETWEEN 4 AND 80");
+
+                            t.HasCheckConstraint("CK_ClinicVitalSigns_SpO2", "[SpO2] IS NULL OR [SpO2] BETWEEN 50 AND 100");
+
+                            t.HasCheckConstraint("CK_ClinicVitalSigns_Struck", "([StruckAt] IS NULL AND [StruckReason] IS NULL) OR ([StruckAt] IS NOT NULL AND [StruckReason] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_ClinicVitalSigns_Systolic", "[Systolic] IS NULL OR [Systolic] BETWEEN 40 AND 260");
+
+                            t.HasCheckConstraint("CK_ClinicVitalSigns_Temperature", "[TemperatureC] IS NULL OR [TemperatureC] BETWEEN 25.0 AND 45.0");
+
+                            t.HasCheckConstraint("CK_ClinicVitalSigns_Weight", "[WeightKg] IS NULL OR [WeightKg] BETWEEN 2.0 AND 250.0");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ConsultationRevision", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("By")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ChangedFields")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("ConsultationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("RecordKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Snapshot")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordKey")
+                        .IsUnique();
+
+                    b.HasIndex("ConsultationId", "Revision")
+                        .IsUnique();
+
+                    b.ToTable("ConsultationRevisions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ConsultationRevisions_Reason", "[Revision] = 1 OR [Reason] IS NOT NULL");
                         });
                 });
 
@@ -1452,6 +4362,272 @@ namespace SchoolManagement.Web.Data.Migrations
                             NormalizedName = "CHARACTER BUILDING",
                             SortOrder = 4,
                             UpdatedAt = new DateTime(2026, 11, 10, 0, 0, 0, 0, DateTimeKind.Utc)
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.DismissalRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<byte>("Channel")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DecidedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("DecidedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<bool>("IdentityVerified")
+                        .HasColumnType("bit");
+
+                    b.Property<byte>("Kind")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int?>("PickupGuardianId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PickupIdNumber")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("PickupName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("PickupPhone")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("PickupRelation")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ReleaseNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime?>("ReleasedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ReleasedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ReleasedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ReleasedToGuardianId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ReleasedToIdNumber")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("ReleasedToName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("ReleasedToRelation")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<int?>("RequestedByGuardianId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RequestedByName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<TimeOnly?>("RequestedTime")
+                        .HasColumnType("time");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("SchoolClassId")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly?>("ValidUntil")
+                        .HasColumnType("date");
+
+                    b.Property<string>("VerificationMethod")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Number")
+                        .IsUnique();
+
+                    b.HasIndex("PickupGuardianId");
+
+                    b.HasIndex("RequestedByGuardianId");
+
+                    b.HasIndex("SchoolClassId");
+
+                    b.HasIndex("Date", "Status");
+
+                    b.HasIndex("StudentId", "Date");
+
+                    b.ToTable("DismissalRequests", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DismissalRequests_Release", "[Status] <> 4 OR ([ReleasedAt] IS NOT NULL AND [ReleasedToName] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_DismissalRequests_Status", "[Status] BETWEEN 1 AND 5");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.DoctorConsultation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool?>("CanReturnToClass")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Diagnosis")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("DoctorName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("DoctorStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("FinalizedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Findings")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("FollowUp")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateOnly?>("FollowUpOn")
+                        .HasColumnType("date");
+
+                    b.Property<bool?>("GuardianCollectionRequired")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Observations")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Plan")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PreliminaryAssessment")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Recommendations")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("RecordKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte?>("Referral")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("VisitId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordKey")
+                        .IsUnique();
+
+                    b.HasIndex("VisitId")
+                        .IsUnique();
+
+                    b.HasIndex("StudentId", "StartedAt");
+
+                    b.ToTable("DoctorConsultations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DoctorConsultations_Final", "([Status] = 1 AND [FinalizedAt] IS NULL AND [Revision] = 0) OR ([Status] = 2 AND [FinalizedAt] IS NOT NULL AND [Revision] >= 1)");
+
+                            t.HasCheckConstraint("CK_DoctorConsultations_Referral", "[Referral] IS NULL OR [Referral] IN (1, 2, 3, 4, 99)");
+
+                            t.HasCheckConstraint("CK_DoctorConsultations_Status", "[Status] BETWEEN 1 AND 2");
                         });
                 });
 
@@ -2128,6 +5304,97 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.ToTable("DutyStaffAssignments", null, t =>
                         {
                             t.HasCheckConstraint("CK_DutyStaffAssignments_Role", "[Role] IN (1, 2)");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.EnrollmentRegisterEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AcademicYearId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("AssignedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("AssignedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("AssignedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ClassAtEntry")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly?>("EnrolledOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("GradeAtEntry")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("LeavingReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateOnly?>("LeftOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("RegisterNumber")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<byte>("Source")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("WithdrawalId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcademicYearId");
+
+                    b.HasIndex("RegisterNumber")
+                        .IsUnique();
+
+                    b.HasIndex("StudentId")
+                        .IsUnique();
+
+                    b.HasIndex("WithdrawalId");
+
+                    b.ToTable("EnrollmentRegister", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_EnrollmentRegister_Number", "[RegisterNumber] > 0");
+
+                            t.HasCheckConstraint("CK_EnrollmentRegister_Source", "[Source] BETWEEN 1 AND 2");
                         });
                 });
 
@@ -3484,6 +6751,881 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.ToTable("FloorTicketEvents", (string)null);
                 });
 
+            modelBuilder.Entity("SchoolManagement.Web.Entities.Guardian", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("FullNameAr")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime?>("MergedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("MergedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("MergedIntoGuardianId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NationalId")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("NormalizedPhone")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Occupation")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("PassportNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Phone2")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FullName");
+
+                    b.HasIndex("MergedIntoGuardianId");
+
+                    b.HasIndex("NormalizedPhone");
+
+                    b.ToTable("Guardians", (string)null);
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.GuardianConsent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly?>("AnsweredOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Extension")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("FileName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("GuardianId")
+                        .HasColumnType("int");
+
+                    b.Property<byte?>("Method")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<byte>("Purpose")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("RecordedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("RecordedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RevocationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RevokedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateOnly?>("RevokedOn")
+                        .HasColumnType("date");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Scope")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Sha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<long?>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("StoredName")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("SupersededAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("SupersededById")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly?>("ValidFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ValidUntil")
+                        .HasColumnType("date");
+
+                    b.Property<string>("WordingText")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("WordingVersion")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GuardianId");
+
+                    b.HasIndex("Purpose", "Status");
+
+                    b.HasIndex("StudentId", "Purpose")
+                        .IsUnique()
+                        .HasDatabaseName("IX_GuardianConsents_OneCurrent")
+                        .HasFilter("[SupersededAt] IS NULL");
+
+                    b.ToTable("GuardianConsents", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_GuardianConsents_Answered", "[Status] = 1 OR [AnsweredOn] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_GuardianConsents_Method", "[Method] IS NULL OR [Method] BETWEEN 1 AND 4");
+
+                            t.HasCheckConstraint("CK_GuardianConsents_Purpose", "[Purpose] BETWEEN 1 AND 8");
+
+                            t.HasCheckConstraint("CK_GuardianConsents_Revoked", "[Status] <> 4 OR ([RevokedAt] IS NOT NULL AND [RevocationReason] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_GuardianConsents_Scope", "[Scope] IS NULL OR ([Scope] <> N'' AND [Scope] COLLATE Latin1_General_BIN2 NOT LIKE '%[^A-Za-z;]%' AND [Scope] NOT LIKE ';%' AND [Scope] NOT LIKE '%;' AND [Scope] NOT LIKE '%;;%')");
+
+                            t.HasCheckConstraint("CK_GuardianConsents_ScopePurpose", "[Scope] IS NULL OR [Purpose] = 6");
+
+                            t.HasCheckConstraint("CK_GuardianConsents_Status", "[Status] BETWEEN 1 AND 4");
+
+                            t.HasCheckConstraint("CK_GuardianConsents_Validity", "[ValidUntil] IS NULL OR [ValidFrom] IS NULL OR [ValidFrom] <= [ValidUntil]");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.GuardianDuplicateProposal", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("DetectedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DetectedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("GuardianAId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("GuardianBId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("MergeSummaryJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Reasons")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ReviewedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("Score")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int?>("SurvivorGuardianId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GuardianBId");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("GuardianAId", "GuardianBId")
+                        .IsUnique()
+                        .HasFilter("[Status] = 1");
+
+                    b.ToTable("GuardianDuplicateProposals", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_GuardianDuplicateProposals_Order", "[GuardianAId] < [GuardianBId]");
+
+                            t.HasCheckConstraint("CK_GuardianDuplicateProposals_Status", "[Status] BETWEEN 1 AND 4");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.GuardianLegalEvidence", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CaseNumber")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("CourtName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateOnly?>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ExpiresOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Extension")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("FileName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("GuardianId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("IssuedOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("IssuingAuthority")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<byte>("Kind")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ReviewedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Sha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<long?>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("StoredName")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime?>("UploadedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UploadedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresOn");
+
+                    b.HasIndex("GuardianId", "Status");
+
+                    b.ToTable("GuardianLegalEvidence", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_GuardianLegalEvidence_Dates", "[ExpiresOn] IS NULL OR [EffectiveFrom] IS NULL OR [ExpiresOn] >= [EffectiveFrom]");
+
+                            t.HasCheckConstraint("CK_GuardianLegalEvidence_Kind", "[Kind] BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("CK_GuardianLegalEvidence_Status", "[Status] BETWEEN 1 AND 5");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.GuardianLegalEvidenceStudent", b =>
+                {
+                    b.Property<int>("EvidenceId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.HasKey("EvidenceId", "StudentId");
+
+                    b.HasIndex("StudentId");
+
+                    b.ToTable("GuardianLegalEvidenceStudents", (string)null);
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.GuardianNotification", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<byte?>("Channel")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime?>("DeliveredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte>("Event")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("GuardianId")
+                        .HasColumnType("int");
+
+                    b.Property<bool?>("GuardianResponded")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(2)");
+
+                    b.Property<DateTime?>("LastAttemptAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<byte?>("ManualChannel")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime?>("ManualContactAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ManualContactBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<byte?>("ManualOutcome")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime?>("NextAttemptAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ProviderMessageId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Recipient")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<Guid>("RecordKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("RequiresResponse")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ResponseNote")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("VisitId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("GuardianId");
+
+                    b.HasIndex("RecordKey")
+                        .IsUnique();
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("Status", "NextAttemptAt");
+
+                    b.HasIndex("VisitId", "Event");
+
+                    b.ToTable("GuardianNotifications", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_GuardianNotifications_Attempts", "[Attempts] BETWEEN 0 AND 20");
+
+                            t.HasCheckConstraint("CK_GuardianNotifications_Channel", "[Channel] IS NULL OR [Channel] BETWEEN 1 AND 4");
+
+                            t.HasCheckConstraint("CK_GuardianNotifications_Delivered", "([Status] = 4 AND [DeliveredAt] IS NOT NULL) OR ([Status] <> 4 AND [DeliveredAt] IS NULL)");
+
+                            t.HasCheckConstraint("CK_GuardianNotifications_Event", "[Event] BETWEEN 1 AND 13");
+
+                            t.HasCheckConstraint("CK_GuardianNotifications_Language", "[Language] IN ('ar', 'en')");
+
+                            t.HasCheckConstraint("CK_GuardianNotifications_Manual", "[ManualContactAt] IS NULL OR ([ManualContactBy] IS NOT NULL AND [ManualOutcome] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_GuardianNotifications_Status", "[Status] BETWEEN 1 AND 6");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.HealthBreakGlassSession", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ActorAccountName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("ActorDisplayName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<bool>("ActorIsIndividual")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("ActorStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ActorUserAccountId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EndedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("NotificationCreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("ReasonAcknowledged")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<byte?>("ReviewOutcome")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte>("ReviewStatus")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ReviewedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ReviewedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReviewStatus", "StartedAt");
+
+                    b.HasIndex("StudentId", "StartedAt");
+
+                    b.HasIndex("ActorUserAccountId", "StudentId", "EndedAt");
+
+                    b.ToTable("HealthBreakGlassSessions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_HealthBreakGlassSessions_Acknowledged", "[ReasonAcknowledged] = 1");
+
+                            t.HasCheckConstraint("CK_HealthBreakGlassSessions_Expiry", "[ExpiresAt] > [StartedAt]");
+
+                            t.HasCheckConstraint("CK_HealthBreakGlassSessions_Reason", "LEN([Reason]) >= 20");
+
+                            t.HasCheckConstraint("CK_HealthBreakGlassSessions_ReviewOutcome", "[ReviewOutcome] IS NULL OR [ReviewOutcome] BETWEEN 1 AND 3");
+
+                            t.HasCheckConstraint("CK_HealthBreakGlassSessions_ReviewStatus", "[ReviewStatus] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_HealthBreakGlassSessions_Reviewed", "[ReviewStatus] = 1 OR ([ReviewOutcome] IS NOT NULL AND [ReviewedAt] IS NOT NULL AND [ReviewedBy] IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.HealthCondition", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("bit");
+
+                    b.Property<byte?>("AllergenType")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("AllergyClass")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<byte>("Category")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("ClinicalDetail")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateOnly?>("DiagnosedOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EndedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("EndedReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("EpinephrineLocation")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Reaction")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("RecordKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("RequiresEpinephrine")
+                        .HasColumnType("bit");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<byte>("Severity")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime?>("ShareApprovedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ShareApprovedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ShareApprovedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("ShareWithStaff")
+                        .HasColumnType("bit");
+
+                    b.Property<byte>("Source")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("StaffAction")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("StaffNotice")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordKey")
+                        .IsUnique();
+
+                    b.HasIndex("StudentId", "Active");
+
+                    b.HasIndex("StudentId", "Severity")
+                        .HasDatabaseName("IX_HealthConditions_SharedNotices")
+                        .HasFilter("[Active] = 1 AND [ShareWithStaff] = 1 AND [ShareApprovedAt] IS NOT NULL");
+
+                    b.ToTable("HealthConditions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_HealthConditions_AllergenType", "[AllergenType] IS NULL OR [AllergenType] IN (1, 2, 3, 4, 5, 99)");
+
+                            t.HasCheckConstraint("CK_HealthConditions_Category", "[Category] IN (1, 2, 3, 4, 99)");
+
+                            t.HasCheckConstraint("CK_HealthConditions_Ended", "([Active] = 1 AND [EndedAt] IS NULL) OR ([Active] = 0 AND [EndedAt] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_HealthConditions_Severity", "[Severity] BETWEEN 1 AND 4");
+
+                            t.HasCheckConstraint("CK_HealthConditions_ShareApproved", "[ShareApprovedAt] IS NULL OR ([ShareWithStaff] = 1 AND [StaffNotice] IS NOT NULL AND [ShareApprovedBy] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_HealthConditions_Source", "[Source] IN (1, 2, 3, 99)");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.HealthRecordChange", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("AfterValue")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("BeforeValue")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ChangedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ChangedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Field")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<byte>("Kind")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("RecordId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("RecordKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RecordType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordKey")
+                        .IsUnique();
+
+                    b.HasIndex("StudentId", "ChangedAt");
+
+                    b.HasIndex("RecordType", "RecordId", "ChangedAt");
+
+                    b.ToTable("HealthRecordChanges", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_HealthRecordChanges_Kind", "[Kind] BETWEEN 1 AND 5");
+                        });
+                });
+
             modelBuilder.Entity("SchoolManagement.Web.Entities.HrPermissionGrant", b =>
                 {
                     b.Property<int>("Id")
@@ -3963,6 +8105,259 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.ToTable("IncidentTimelineStudents", (string)null);
                 });
 
+            modelBuilder.Entity("SchoolManagement.Web.Entities.InjuryReport", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Activity")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("BodyParts")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<int?>("ClinicVisitId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("FirstAid")
+                        .HasMaxLength(8000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("FloorAreaId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("HeadInjury")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("HospitalReferral")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("HowItHappened")
+                        .HasMaxLength(8000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("IncidentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("IncidentLinkedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("IncidentLinkedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("IncidentLinkedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<byte?>("InjuryType")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime?>("LastPrintedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte>("LocationKind")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("LocationText")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("RecordKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(8000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ReviewedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ReviewedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<byte?>("Severity")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("SupervisingStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClinicVisitId")
+                        .IsUnique()
+                        .HasFilter("[ClinicVisitId] IS NOT NULL");
+
+                    b.HasIndex("FloorAreaId");
+
+                    b.HasIndex("IncidentId");
+
+                    b.HasIndex("Number")
+                        .IsUnique();
+
+                    b.HasIndex("OccurredAt");
+
+                    b.HasIndex("RecordKey")
+                        .IsUnique();
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("SupervisingStaffId");
+
+                    b.ToTable("InjuryReports", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_InjuryReports_Incident", "([IncidentId] IS NULL AND [IncidentLinkedAt] IS NULL) OR ([IncidentId] IS NOT NULL AND [IncidentLinkedAt] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_InjuryReports_Location", "[LocationKind] IN (1, 2, 3, 4, 5, 6, 7, 99)");
+
+                            t.HasCheckConstraint("CK_InjuryReports_Severity", "[Severity] IS NULL OR [Severity] BETWEEN 1 AND 3");
+
+                            t.HasCheckConstraint("CK_InjuryReports_Status", "[Status] BETWEEN 1 AND 4");
+
+                            t.HasCheckConstraint("CK_InjuryReports_Type", "[InjuryType] IS NULL OR [InjuryType] IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 99)");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.InjuryWitness", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("InjuryReportId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("StaffMemberId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InjuryReportId");
+
+                    b.HasIndex("StaffMemberId");
+
+                    b.ToTable("InjuryWitnesses", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_InjuryWitnesses_Who", "[StaffMemberId] IS NOT NULL OR [Name] IS NOT NULL");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.IssuedCertificate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AddressedTo")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("IssuedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("IssuedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("IssuedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Purpose")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("ReprintCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SerialNumber")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("Type")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("VoidReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("VoidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("VoidedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SerialNumber")
+                        .IsUnique();
+
+                    b.HasIndex("StudentId");
+
+                    b.ToTable("IssuedCertificates", (string)null);
+                });
+
             modelBuilder.Entity("SchoolManagement.Web.Entities.ManagementCustomPosition", b =>
                 {
                     b.Property<int>("Id")
@@ -4183,6 +8578,609 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.ToTable("ManagementTaskHistory", (string)null);
                 });
 
+            modelBuilder.Entity("SchoolManagement.Web.Entities.MedicationAdministration", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int?>("AuthorizationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("By")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ClinicOrderId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ClinicVisitId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("ControlledStoreChecked")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("CorrectionReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<long?>("CorrectsId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DoseGiven")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("GivenAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("GuardianNotified")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("IdentityCheck")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("LabelRechecked")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<byte>("Outcome")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("OverrideBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("OverrideByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("OverrideReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<byte>("Overrides")
+                        .HasColumnType("tinyint");
+
+                    b.Property<bool>("PhotoShown")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("RecordKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("RightsConfirmed")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime?>("ScheduledFor")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("StandingOrderId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("SubmissionKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("WitnessName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("WitnessStaffId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClinicVisitId");
+
+                    b.HasIndex("CorrectsId")
+                        .IsUnique()
+                        .HasFilter("[CorrectsId] IS NOT NULL");
+
+                    b.HasIndex("GivenAt");
+
+                    b.HasIndex("RecordKey")
+                        .IsUnique();
+
+                    b.HasIndex("StandingOrderId");
+
+                    b.HasIndex("SubmissionKey")
+                        .IsUnique();
+
+                    b.HasIndex("WitnessStaffId");
+
+                    b.HasIndex("AuthorizationId", "ScheduledFor")
+                        .IsUnique()
+                        .HasDatabaseName("IX_MedicationAdministrations_OnePerScheduledDose")
+                        .HasFilter("[AuthorizationId] IS NOT NULL AND [ScheduledFor] IS NOT NULL AND [CorrectsId] IS NULL");
+
+                    b.HasIndex("ClinicOrderId", "GivenAt")
+                        .HasFilter("[ClinicOrderId] IS NOT NULL");
+
+                    b.HasIndex("StudentId", "GivenAt");
+
+                    b.ToTable("MedicationAdministrations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MedicationAdministrations_Correction", "([CorrectsId] IS NULL AND [CorrectionReason] IS NULL) OR ([CorrectsId] IS NOT NULL AND [CorrectionReason] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_MedicationAdministrations_Given", "[Outcome] NOT IN (1, 8) OR [RightsConfirmed] = 31");
+
+                            t.HasCheckConstraint("CK_MedicationAdministrations_OneBasis", "([AuthorizationId] IS NOT NULL AND [StandingOrderId] IS NULL) OR ([AuthorizationId] IS NULL AND [StandingOrderId] IS NOT NULL) OR ([AuthorizationId] IS NULL AND [StandingOrderId] IS NULL AND [ClinicOrderId] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_MedicationAdministrations_Outcome", "[Outcome] BETWEEN 1 AND 8");
+
+                            t.HasCheckConstraint("CK_MedicationAdministrations_Override", "[Overrides] = 0 OR [OverrideReason] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_MedicationAdministrations_Witness", "[WitnessStaffId] IS NULL OR [ByStaffId] IS NULL OR [WitnessStaffId] <> [ByStaffId]");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.MedicationAuthorization", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AllergyClass")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime?>("AuthorizedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("AuthorizedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("AuthorizedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("BackupInClinic")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("ConsentFileId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ConsentGuardianId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("ConsentOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Dose")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("DrugName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Form")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<bool>("IsControlled")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsPrn")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("LabelCheckedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("LabelCheckedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("LabelCheckedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("LabelExpiry")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("MaxDosesPerDay")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("MedicineId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("MinIntervalMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("OriginalPackageVerified")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("PrescriberName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("PrescriptionFileId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PrnIndication")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<Guid>("RecordKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Route")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("ScheduleTimes")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("SelfCarry")
+                        .HasColumnType("bit");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("StatusReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<byte?>("Storage")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Strength")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConsentFileId");
+
+                    b.HasIndex("ConsentGuardianId");
+
+                    b.HasIndex("MedicineId");
+
+                    b.HasIndex("PrescriptionFileId");
+
+                    b.HasIndex("RecordKey")
+                        .IsUnique();
+
+                    b.HasIndex("StudentId", "Status");
+
+                    b.ToTable("MedicationAuthorizations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MedicationAuthorizations_Active", "[Status] <> 2 OR ([PrescriberName] IS NOT NULL AND [ConsentGuardianId] IS NOT NULL AND [ConsentOn] IS NOT NULL AND [OriginalPackageVerified] = 1 AND [LabelCheckedAt] IS NOT NULL AND [AuthorizedAt] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_MedicationAuthorizations_Dates", "[EndDate] >= [StartDate]");
+
+                            t.HasCheckConstraint("CK_MedicationAuthorizations_Limits", "([MinIntervalMinutes] IS NULL OR [MinIntervalMinutes] BETWEEN 1 AND 1440) AND ([MaxDosesPerDay] IS NULL OR [MaxDosesPerDay] BETWEEN 1 AND 24)");
+
+                            t.HasCheckConstraint("CK_MedicationAuthorizations_Schedule", "([IsPrn] = 1) OR ([ScheduleTimes] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_MedicationAuthorizations_Status", "[Status] BETWEEN 1 AND 4");
+
+                            t.HasCheckConstraint("CK_MedicationAuthorizations_Storage", "[Storage] IS NULL OR [Storage] BETWEEN 1 AND 4");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.MedicationErrorReport", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<long?>("AdministrationId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("AuthorizationId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ClinicVisitId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(8000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("DoctorInformedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DoctorInformedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte>("ErrorType")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("FollowUp")
+                        .HasMaxLength(8000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("FollowUpDoneAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly?>("FollowUpDueOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("GuardianInformedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("GuardianInformedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ImmediateResponse")
+                        .HasMaxLength(8000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("PrincipalInformedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("PrincipalInformedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("RecordKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("ReportedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ReportedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ReportedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(8000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ReviewedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ReviewedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int?>("StandingOrderId")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdministrationId")
+                        .IsUnique()
+                        .HasFilter("[AdministrationId] IS NOT NULL");
+
+                    b.HasIndex("AuthorizationId");
+
+                    b.HasIndex("ClinicVisitId");
+
+                    b.HasIndex("Number")
+                        .IsUnique();
+
+                    b.HasIndex("OccurredAt");
+
+                    b.HasIndex("RecordKey")
+                        .IsUnique();
+
+                    b.HasIndex("StandingOrderId");
+
+                    b.HasIndex("StudentId");
+
+                    b.ToTable("MedicationErrorReports", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MedicationErrorReports_Reported", "[ReportedAt] >= [OccurredAt]");
+
+                            t.HasCheckConstraint("CK_MedicationErrorReports_Status", "[Status] BETWEEN 1 AND 4");
+
+                            t.HasCheckConstraint("CK_MedicationErrorReports_Type", "[ErrorType] IN (1, 2, 3, 4, 5, 6, 7, 99)");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ModuleAccessGrant", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("GrantedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("GranteeKind")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("Module")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("Permission")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RevokedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("RoleType")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("Scope")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("ScopeValue")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<int?>("StaffMemberId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("StaffPositionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TemplateKey")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StaffMemberId");
+
+                    b.HasIndex("StaffPositionId");
+
+                    b.HasIndex("Module", "RevokedAt");
+
+                    b.ToTable("ModuleAccessGrants", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ModuleAccessGrants_Grantee", "([GranteeKind] = 1 AND [StaffMemberId] IS NOT NULL AND [StaffPositionId] IS NULL AND [RoleType] IS NULL) OR ([GranteeKind] = 2 AND [StaffPositionId] IS NOT NULL AND [StaffMemberId] IS NULL AND [RoleType] IS NULL) OR ([GranteeKind] = 3 AND [RoleType] IS NOT NULL AND [StaffMemberId] IS NULL AND [StaffPositionId] IS NULL)");
+
+                            t.HasCheckConstraint("CK_ModuleAccessGrants_Module", "[Module] BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("CK_ModuleAccessGrants_Scope", "([Scope] = 1 AND [ScopeValue] IS NULL) OR ([Scope] IN (2, 3) AND [ScopeValue] IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ModuleActivity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("Actor")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ActorStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte>("Module")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("RecordId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RecordType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Summary")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Module", "At");
+
+                    b.HasIndex("Module", "RecordType", "RecordId", "At");
+
+                    b.ToTable("ModuleActivities", (string)null);
+                });
+
             modelBuilder.Entity("SchoolManagement.Web.Entities.MorningRevisionRecord", b =>
                 {
                     b.Property<int>("Id")
@@ -4236,6 +9234,128 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.ToTable("MorningRevisionRecords", null, t =>
                         {
                             t.HasCheckConstraint("CK_MorningRevision_ExitAfterEntry", "[EntryTime] IS NULL OR [ExitTime] IS NULL OR [ExitTime] > [EntryTime]");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.NotificationDeliveryAttempt", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Attempt")
+                        .HasColumnType("int");
+
+                    b.Property<byte?>("Channel")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Detail")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("NotificationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ProviderMessageId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte>("Result")
+                        .HasColumnType("tinyint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NotificationId", "At");
+
+                    b.ToTable("NotificationDeliveryAttempts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_NotificationDeliveryAttempts_Result", "[Result] BETWEEN 1 AND 4");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.NurseAssessment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AssessedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte?>("Avpu")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("By")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("Decision")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("InjuryDescription")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("MainComplaint")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Observations")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Onset")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("OutOfRangeConfirmed")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("RecordKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Symptoms")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<byte>("Urgency")
+                        .HasColumnType("tinyint");
+
+                    b.Property<bool>("VisibleInjury")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("VisitId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("VitalSignId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordKey")
+                        .IsUnique();
+
+                    b.HasIndex("VitalSignId");
+
+                    b.HasIndex("StudentId", "AssessedAt");
+
+                    b.HasIndex("VisitId", "AssessedAt");
+
+                    b.ToTable("NurseAssessments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_NurseAssessments_Avpu", "[Avpu] IS NULL OR [Avpu] BETWEEN 1 AND 4");
+
+                            t.HasCheckConstraint("CK_NurseAssessments_Decision", "[Decision] BETWEEN 1 AND 6");
+
+                            t.HasCheckConstraint("CK_NurseAssessments_Urgency", "[Urgency] BETWEEN 1 AND 4");
                         });
                 });
 
@@ -6093,6 +11213,168 @@ namespace SchoolManagement.Web.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SchoolManagement.Web.Entities.SchoolGrade", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("ActivatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ActivatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ActivatedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("SchoolGrades", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Code = "PREK",
+                            CreatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            UpdatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Code = "KG1",
+                            CreatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            UpdatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Code = "KG2",
+                            CreatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            UpdatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Code = "G1",
+                            CreatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            UpdatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Code = "G2",
+                            CreatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            UpdatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Code = "G3",
+                            CreatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            UpdatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Code = "G4",
+                            CreatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            UpdatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Code = "G5",
+                            CreatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            UpdatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 9,
+                            Code = "G6",
+                            CreatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            UpdatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 10,
+                            Code = "G7",
+                            CreatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            UpdatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 11,
+                            Code = "G8",
+                            CreatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            UpdatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 12,
+                            Code = "G9",
+                            CreatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            UpdatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 13,
+                            Code = "G10",
+                            CreatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            UpdatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 14,
+                            Code = "G11",
+                            CreatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = false,
+                            UpdatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 15,
+                            Code = "G12",
+                            CreatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = false,
+                            UpdatedAt = new DateTime(2026, 12, 17, 0, 0, 0, 0, DateTimeKind.Utc)
+                        });
+                });
+
             modelBuilder.Entity("SchoolManagement.Web.Entities.SchoolHoliday", b =>
                 {
                     b.Property<int>("Id")
@@ -6130,6 +11412,295 @@ namespace SchoolManagement.Web.Data.Migrations
                         {
                             t.HasCheckConstraint("CK_SchoolHolidays_Range", "[EndDate] >= [StartDate]");
                         });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.SchoolPolicy", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ArchivedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(100000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateOnly?>("EffectiveDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("PublishedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int?>("ResponsibleStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("ReviewDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Revision")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("Reference")
+                        .IsUnique();
+
+                    b.HasIndex("ResponsibleStaffId");
+
+                    b.HasIndex("UpdatedAt");
+
+                    b.HasIndex("Status", "CategoryId");
+
+                    b.ToTable("SchoolPolicies", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SchoolPolicies_PublishedHasEffectiveDate", "[Status] <> 2 OR [EffectiveDate] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_SchoolPolicies_ReviewAfterEffective", "[ReviewDate] IS NULL OR [EffectiveDate] IS NULL OR [ReviewDate] >= [EffectiveDate]");
+
+                            t.HasCheckConstraint("CK_SchoolPolicies_Revision", "[Revision] >= 1");
+
+                            t.HasCheckConstraint("CK_SchoolPolicies_Status", "[Status] BETWEEN 1 AND 3");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.SchoolPolicyAttachment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Extension")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("PolicyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("RemovedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RemovedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("char(64)")
+                        .IsFixedLength();
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("StoredName")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("char(32)")
+                        .IsFixedLength();
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UploadedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StoredName")
+                        .IsUnique();
+
+                    b.HasIndex("PolicyId", "RemovedAt");
+
+                    b.ToTable("SchoolPolicyAttachments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SchoolPolicyAttachments_Size", "[SizeBytes] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.SchoolPolicyCategory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("SchoolPolicyCategories", (string)null);
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.SensitiveAccessLog", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<byte?>("Action")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Actor")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ActorStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("BreakGlassSessionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(45)
+                        .HasColumnType("nvarchar(45)");
+
+                    b.Property<byte>("Module")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("RecordId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RecordType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Section")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<int?>("SubjectStudentId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BreakGlassSessionId")
+                        .HasDatabaseName("IX_SensitiveAccessLogs_BreakGlass")
+                        .HasFilter("[BreakGlassSessionId] IS NOT NULL");
+
+                    b.HasIndex("Module", "At")
+                        .HasDatabaseName("IX_SensitiveAccessLogs_Module_At");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("Module", "At"), new[] { "Action", "Actor" });
+
+                    b.HasIndex("Module", "SubjectStudentId", "At")
+                        .HasDatabaseName("IX_SensitiveAccessLogs_Module_Subject_At");
+
+                    b.HasIndex("Module", "RecordType", "RecordId", "At");
+
+                    b.ToTable("SensitiveAccessLogs", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SensitiveAccessLogs_Action", "[Action] IS NULL OR [Action] BETWEEN 1 AND 6");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.SerialCounter", b =>
+                {
+                    b.Property<string>("SeriesKey")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NextValue")
+                        .HasColumnType("int");
+
+                    b.HasKey("SeriesKey", "Year");
+
+                    b.ToTable("SerialCounters", (string)null);
                 });
 
             modelBuilder.Entity("SchoolManagement.Web.Entities.SessionAttendanceCorrection", b =>
@@ -6265,6 +11836,135 @@ namespace SchoolManagement.Web.Data.Migrations
                         .HasDatabaseName("UX_SessionCancellation_LessonDay");
 
                     b.ToTable("SessionCancellations", (string)null);
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.SickLeaveCertificate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CertificateNumber")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<int?>("ClinicVisitId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int?>("FileId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("FromDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("IssuerName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<byte>("IssuerType")
+                        .HasColumnType("tinyint");
+
+                    b.Property<bool>("LateSubmission")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ReceivedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ReceivedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("ReceivedChannel")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid>("RecordKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ReviewedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ReviewedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("ToDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClinicVisitId");
+
+                    b.HasIndex("FileId");
+
+                    b.HasIndex("Number")
+                        .IsUnique();
+
+                    b.HasIndex("RecordKey")
+                        .IsUnique();
+
+                    b.HasIndex("StudentId", "CertificateNumber")
+                        .IsUnique()
+                        .HasDatabaseName("IX_SickLeaveCertificates_OneLivePerNumber")
+                        .HasFilter("[CertificateNumber] IS NOT NULL AND [Status] IN (1, 2)");
+
+                    b.HasIndex("StudentId", "FromDate");
+
+                    b.ToTable("SickLeaveCertificates", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SickLeaveCertificates_Channel", "[ReceivedChannel] IN (1, 2, 99)");
+
+                            t.HasCheckConstraint("CK_SickLeaveCertificates_Dates", "[ToDate] >= [FromDate]");
+
+                            t.HasCheckConstraint("CK_SickLeaveCertificates_Decision", "[Status] IN (1, 2) OR [DecisionReason] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_SickLeaveCertificates_Issuer", "[IssuerType] IN (1, 2, 3, 4, 5, 99)");
+
+                            t.HasCheckConstraint("CK_SickLeaveCertificates_Status", "[Status] BETWEEN 1 AND 4");
+                        });
                 });
 
             modelBuilder.Entity("SchoolManagement.Web.Entities.StaffAttendanceCorrection", b =>
@@ -7438,6 +13138,120 @@ namespace SchoolManagement.Web.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SchoolManagement.Web.Entities.StandingOrder", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AllergyClass")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("ApprovedByName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("ApprovedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("ApprovedOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Dose")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("DrugName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Form")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Indication")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int?>("MaxPerDay")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("MedicineId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("MinIntervalMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RevokedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("RevokedReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Route")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Strength")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateOnly>("ValidFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("ValidUntil")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MedicineId");
+
+                    b.HasIndex("ValidFrom", "ValidUntil");
+
+                    b.ToTable("StandingOrders", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_StandingOrders_Limits", "([MinIntervalMinutes] IS NULL OR [MinIntervalMinutes] BETWEEN 1 AND 1440) AND ([MaxPerDay] IS NULL OR [MaxPerDay] BETWEEN 1 AND 24)");
+
+                            t.HasCheckConstraint("CK_StandingOrders_Revoked", "([RevokedAt] IS NULL AND [RevokedReason] IS NULL) OR ([RevokedAt] IS NOT NULL AND [RevokedReason] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_StandingOrders_Validity", "[ValidUntil] >= [ValidFrom]");
+                        });
+                });
+
             modelBuilder.Entity("SchoolManagement.Web.Entities.Student", b =>
                 {
                     b.Property<int>("Id")
@@ -7662,6 +13476,609 @@ namespace SchoolManagement.Web.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SchoolManagement.Web.Entities.StudentDocument", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("ApplicationId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DocumentNumber")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<DateOnly?>("ExpiryDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Extension")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("FileName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool?>("IsComputerIssued")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("OriginalSeen")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("RemovedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RemovedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("RemovedReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Sha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<long?>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime?>("StatusAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("StatusBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("StatusNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("StoredName")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<int?>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TypeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("UploadedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UploadedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TypeId");
+
+                    b.HasIndex("ApplicationId", "TypeId");
+
+                    b.HasIndex("StudentId", "TypeId");
+
+                    b.ToTable("StudentDocuments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_StudentDocuments_Owner", "([StudentId] IS NOT NULL AND [ApplicationId] IS NULL) OR ([StudentId] IS NULL AND [ApplicationId] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_StudentDocuments_Status", "[Status] BETWEEN 1 AND 4");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.StudentDocumentFollowUp", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateOnly?>("DueOn")
+                        .HasColumnType("date");
+
+                    b.Property<byte>("FollowUpStatus")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateOnly?>("LastContactOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("MissingReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ResponsibleDepartment")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("ResponsibleStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<byte>("State")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TypeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ResponsibleStaffId");
+
+                    b.HasIndex("TypeId");
+
+                    b.HasIndex("FollowUpStatus", "DueOn");
+
+                    b.HasIndex("StudentId", "TypeId")
+                        .IsUnique();
+
+                    b.ToTable("StudentDocumentFollowUps", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_StudentDocumentFollowUps_State", "[State] BETWEEN 1 AND 2");
+
+                            t.HasCheckConstraint("CK_StudentDocumentFollowUps_Status", "[FollowUpStatus] BETWEEN 1 AND 4");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.StudentDocumentType", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<byte>("Applicability")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint")
+                        .HasDefaultValue((byte)1);
+
+                    b.Property<string>("ApplicabilityNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool?>("IsHealthDocument")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsRecommended")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsRequired")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("RecordsComputerIssued")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("RequiredForAdmission")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ResponsibleDepartment")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("TracksExpiry")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("StudentDocumentTypes", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_StudentDocumentTypes_Applicability", "[Applicability] BETWEEN 1 AND 4");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Applicability = (byte)1,
+                            CreatedAt = new DateTime(2026, 12, 11, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Official birth certificate (شهادة الميلاد).",
+                            IsActive = true,
+                            IsRecommended = false,
+                            IsRequired = false,
+                            Name = "Birth certificate",
+                            RecordsComputerIssued = true,
+                            RequiredForAdmission = false,
+                            SortOrder = 10,
+                            TracksExpiry = false,
+                            UpdatedAt = new DateTime(2026, 12, 11, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Applicability = (byte)1,
+                            CreatedAt = new DateTime(2026, 12, 11, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "The student's national ID card or passport.",
+                            IsActive = true,
+                            IsRecommended = false,
+                            IsRequired = false,
+                            Name = "National ID or passport copy",
+                            RecordsComputerIssued = false,
+                            RequiredForAdmission = false,
+                            SortOrder = 20,
+                            TracksExpiry = true,
+                            UpdatedAt = new DateTime(2026, 12, 11, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Applicability = (byte)1,
+                            CreatedAt = new DateTime(2026, 12, 11, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Recent passport-size photos.",
+                            IsActive = true,
+                            IsRecommended = false,
+                            IsRequired = false,
+                            Name = "Personal photos",
+                            RecordsComputerIssued = false,
+                            RequiredForAdmission = false,
+                            SortOrder = 30,
+                            TracksExpiry = false,
+                            UpdatedAt = new DateTime(2026, 12, 11, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Applicability = (byte)1,
+                            CreatedAt = new DateTime(2026, 12, 11, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Result or certificate from the previous school.",
+                            IsActive = true,
+                            IsRecommended = false,
+                            IsRequired = false,
+                            Name = "Previous school certificate",
+                            RecordsComputerIssued = false,
+                            RequiredForAdmission = false,
+                            SortOrder = 40,
+                            TracksExpiry = false,
+                            UpdatedAt = new DateTime(2026, 12, 11, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Applicability = (byte)1,
+                            CreatedAt = new DateTime(2026, 12, 11, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Transfer card or file (بطاقة نقل) for a student joining from another school.",
+                            IsActive = true,
+                            IsRecommended = false,
+                            IsRequired = false,
+                            Name = "Transfer file from previous school",
+                            RecordsComputerIssued = false,
+                            RequiredForAdmission = false,
+                            SortOrder = 50,
+                            TracksExpiry = false,
+                            UpdatedAt = new DateTime(2026, 12, 11, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Applicability = (byte)1,
+                            CreatedAt = new DateTime(2026, 12, 11, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Vaccination card or record.",
+                            IsActive = true,
+                            IsRecommended = false,
+                            IsRequired = false,
+                            Name = "Vaccination record",
+                            RecordsComputerIssued = false,
+                            RequiredForAdmission = false,
+                            SortOrder = 60,
+                            TracksExpiry = false,
+                            UpdatedAt = new DateTime(2026, 12, 11, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Applicability = (byte)1,
+                            CreatedAt = new DateTime(2026, 12, 11, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "The guardian's national ID or passport.",
+                            IsActive = true,
+                            IsRecommended = false,
+                            IsRequired = false,
+                            Name = "Guardian ID copy",
+                            RecordsComputerIssued = false,
+                            RequiredForAdmission = false,
+                            SortOrder = 70,
+                            TracksExpiry = true,
+                            UpdatedAt = new DateTime(2026, 12, 11, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Applicability = (byte)1,
+                            CreatedAt = new DateTime(2026, 12, 11, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "A medical report, when the family provides one.",
+                            IsActive = true,
+                            IsRecommended = false,
+                            IsRequired = false,
+                            Name = "Medical report",
+                            RecordsComputerIssued = false,
+                            RequiredForAdmission = false,
+                            SortOrder = 80,
+                            TracksExpiry = false,
+                            UpdatedAt = new DateTime(2026, 12, 11, 0, 0, 0, 0, DateTimeKind.Utc)
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.StudentGuardian", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("CanPickUp")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<byte?>("EducationalGuardianshipBasis")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime?>("EducationalGuardianshipDecidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EducationalGuardianshipDecidedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("EducationalGuardianshipEvidenceId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("EducationalGuardianshipNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateOnly?>("EducationalGuardianshipReviewOn")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("EmergencyOrder")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EndedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("EndedReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("GuardianId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("HasEducationalGuardianship")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("HasLegalCustody")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsEmergencyContact")
+                        .HasColumnType("bit");
+
+                    b.Property<bool?>("IsLegalGuardian")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsPrimary")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("LivesWithStudent")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("PickupRestricted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("PickupRestrictionNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateOnly?>("PickupRestrictionValidUntil")
+                        .HasColumnType("date");
+
+                    b.Property<byte>("Relationship")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("RelationshipOther")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EducationalGuardianshipEvidenceId");
+
+                    b.HasIndex("GuardianId");
+
+                    b.HasIndex("StudentId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_StudentGuardians_OnePrimary")
+                        .HasFilter("[IsPrimary] = 1 AND [EndedAt] IS NULL");
+
+                    b.HasIndex("StudentId", "GuardianId")
+                        .IsUnique()
+                        .HasFilter("[EndedAt] IS NULL");
+
+                    b.ToTable("StudentGuardians", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_StudentGuardians_EducationalBasis", "[EducationalGuardianshipBasis] IS NULL OR ([EducationalGuardianshipBasis] = 1 AND [EducationalGuardianshipEvidenceId] IS NOT NULL) OR ([EducationalGuardianshipBasis] = 2 AND [EducationalGuardianshipNote] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_StudentGuardians_Relationship", "[Relationship] BETWEEN 1 AND 7");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.StudentHealthProfile", b =>
+                {
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ArchivedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<byte?>("BloodGroup")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("DietaryNotes")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("FamilyDoctorName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("FamilyDoctorPhone")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("HistoryNote")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("InsuranceNumber")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("InsuranceProvider")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte?>("InsuranceType")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime?>("LastReviewedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("LastReviewedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("LastReviewedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RegularMedicationsNote")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<byte?>("Rh")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("StudentId");
+
+                    b.ToTable("StudentHealthProfiles", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_StudentHealthProfiles_BloodGroup", "[BloodGroup] IS NULL OR [BloodGroup] IN (1, 2, 3, 4, 9)");
+
+                            t.HasCheckConstraint("CK_StudentHealthProfiles_Insurance", "[InsuranceType] IS NULL OR [InsuranceType] IN (1, 2, 3, 4, 9)");
+
+                            t.HasCheckConstraint("CK_StudentHealthProfiles_Rh", "[Rh] IS NULL OR [Rh] IN (1, 2, 9)");
+                        });
+                });
+
             modelBuilder.Entity("SchoolManagement.Web.Entities.StudentMovement", b =>
                 {
                     b.Property<int>("Id")
@@ -7830,6 +14247,67 @@ namespace SchoolManagement.Web.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SchoolManagement.Web.Entities.StudentRegistration", b =>
+                {
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("AdmissionDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("FullNameAr")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<byte?>("Gender")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("NationalId")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Nationality")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("PassportNumber")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("PlaceOfBirth")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("PreviousSchool")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("StudentId");
+
+                    b.HasIndex("NationalId")
+                        .IsUnique()
+                        .HasFilter("[NationalId] IS NOT NULL");
+
+                    b.ToTable("StudentRegistrations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_StudentRegistrations_Gender", "[Gender] IS NULL OR [Gender] IN (1, 2)");
+                        });
+                });
+
             modelBuilder.Entity("SchoolManagement.Web.Entities.StudentStatusChange", b =>
                 {
                     b.Property<int>("Id")
@@ -7905,6 +14383,122 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.HasIndex("StudentId", "TransferredAt");
 
                     b.ToTable("StudentTransferHistories", (string)null);
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.StudentWithdrawal", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("AuthorityOverrideAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("AuthorityOverrideBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("AuthorityOverrideReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CompletedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DecidedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("DestinationSchool")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateOnly>("EffectiveDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int?>("RequestedByGuardianId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RequestedByName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateOnly>("RequestedOn")
+                        .HasColumnType("date");
+
+                    b.Property<byte?>("RequesterAuthority")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("Type")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Number")
+                        .IsUnique();
+
+                    b.HasIndex("RequestedByGuardianId");
+
+                    b.HasIndex("StudentId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_StudentWithdrawals_OneOpen")
+                        .HasFilter("[Status] IN (1, 2, 3)");
+
+                    b.ToTable("StudentWithdrawals", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_StudentWithdrawals_AuthorityOverride", "[AuthorityOverrideAt] IS NULL OR [AuthorityOverrideReason] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_StudentWithdrawals_Status", "[Status] BETWEEN 1 AND 6");
+                        });
                 });
 
             modelBuilder.Entity("SchoolManagement.Web.Entities.TaskAttachment", b =>
@@ -8537,6 +15131,58 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.ToTable("TimetableImports", (string)null);
                 });
 
+            modelBuilder.Entity("SchoolManagement.Web.Entities.WithdrawalClearance", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("BlocksApproval")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DecidedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("DecidedByStaffId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DepartmentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DepartmentName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("WithdrawalId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DepartmentId");
+
+                    b.HasIndex("WithdrawalId", "DepartmentId")
+                        .IsUnique();
+
+                    b.ToTable("WithdrawalClearances", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_WithdrawalClearances_Status", "[Status] BETWEEN 1 AND 4");
+                        });
+                });
+
             modelBuilder.Entity("SchoolManagement.Web.Entities.WorkloadAssignmentHistory", b =>
                 {
                     b.Property<long>("Id")
@@ -8760,6 +15406,56 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.Navigation("Session");
                 });
 
+            modelBuilder.Entity("SchoolManagement.Web.Entities.AdmissionApplication", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.AcademicYear", "AcademicYear")
+                        .WithMany()
+                        .HasForeignKey("AcademicYearId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.AdmissionPeriod", "AdmissionPeriod")
+                        .WithMany()
+                        .HasForeignKey("AdmissionPeriodId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolManagement.Web.Entities.StaffMember", "Assessor")
+                        .WithMany()
+                        .HasForeignKey("AssessorStaffId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolManagement.Web.Entities.SchoolClass", "PlacedClass")
+                        .WithMany()
+                        .HasForeignKey("PlacedClassId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolManagement.Web.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("AcademicYear");
+
+                    b.Navigation("AdmissionPeriod");
+
+                    b.Navigation("Assessor");
+
+                    b.Navigation("PlacedClass");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.AdmissionPeriod", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.AcademicYear", "AcademicYear")
+                        .WithMany()
+                        .HasForeignKey("AcademicYearId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AcademicYear");
+                });
+
             modelBuilder.Entity("SchoolManagement.Web.Entities.AppUser", b =>
                 {
                     b.HasOne("SchoolManagement.Web.Entities.StaffMember", "StaffMember")
@@ -8812,6 +15508,17 @@ namespace SchoolManagement.Web.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Alert");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.AttendanceExcuse", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Student");
                 });
 
             modelBuilder.Entity("SchoolManagement.Web.Entities.BelongingsChange", b =>
@@ -8917,6 +15624,448 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.Navigation("StaffMember");
                 });
 
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicAccountGrant", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicAdverseReaction", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.MedicationAdministration", "Administration")
+                        .WithMany()
+                        .HasForeignKey("AdministrationId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicFollowUp", null)
+                        .WithMany()
+                        .HasForeignKey("FollowUpId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicMedicationOrder", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicVisit", "Visit")
+                        .WithMany()
+                        .HasForeignKey("VisitId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Administration");
+
+                    b.Navigation("Visit");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicAttachment", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicFile", "File")
+                        .WithMany()
+                        .HasForeignKey("FileId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.InjuryReport", null)
+                        .WithMany()
+                        .HasForeignKey("InjuryReportId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicVisit", "Visit")
+                        .WithMany()
+                        .HasForeignKey("VisitId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("File");
+
+                    b.Navigation("Visit");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicDutyShift", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicDutyShift", "ReplacesShift")
+                        .WithMany()
+                        .HasForeignKey("ReplacesShiftId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicStaffProfile", "StaffProfile")
+                        .WithMany()
+                        .HasForeignKey("StaffProfileId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("ReplacesShift");
+
+                    b.Navigation("StaffProfile");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicEmergencyAction", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicVisit", "Visit")
+                        .WithMany()
+                        .HasForeignKey("VisitId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Visit");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicFile", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.AdmissionApplication", "Application")
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.StudentDocumentType", "DocumentType")
+                        .WithMany()
+                        .HasForeignKey("DocumentTypeId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.StudentDocument", "StudentDocument")
+                        .WithMany()
+                        .HasForeignKey("StudentDocumentId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Application");
+
+                    b.Navigation("DocumentType");
+
+                    b.Navigation("Student");
+
+                    b.Navigation("StudentDocument");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicFollowUp", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicVisit", "Visit")
+                        .WithMany()
+                        .HasForeignKey("VisitId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Student");
+
+                    b.Navigation("Visit");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicGuardianCollection", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.Guardian", "Guardian")
+                        .WithMany()
+                        .HasForeignKey("GuardianId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicVisit", "Visit")
+                        .WithMany()
+                        .HasForeignKey("VisitId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Guardian");
+
+                    b.Navigation("Visit");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicHospitalReferral", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicVisit", "Visit")
+                        .WithMany()
+                        .HasForeignKey("VisitId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Visit");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicMedicationOrder", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.MedicationAuthorization", "Authorization")
+                        .WithMany()
+                        .HasForeignKey("AuthorizationId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicMedicine", "Medicine")
+                        .WithMany()
+                        .HasForeignKey("MedicineId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicFile", "PrescriptionFile")
+                        .WithMany()
+                        .HasForeignKey("PrescriptionFileId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.StandingOrder", "StandingOrder")
+                        .WithMany()
+                        .HasForeignKey("StandingOrderId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicVisit", "Visit")
+                        .WithMany()
+                        .HasForeignKey("VisitId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Authorization");
+
+                    b.Navigation("Medicine");
+
+                    b.Navigation("PrescriptionFile");
+
+                    b.Navigation("StandingOrder");
+
+                    b.Navigation("Student");
+
+                    b.Navigation("Visit");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicObservationReading", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicObservationSession", "Session")
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicVisit", null)
+                        .WithMany()
+                        .HasForeignKey("VisitId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicVitalSign", null)
+                        .WithMany()
+                        .HasForeignKey("VitalSignId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Session");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicObservationSession", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicBed", "Bed")
+                        .WithMany()
+                        .HasForeignKey("BedId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicVisit", "Visit")
+                        .WithMany()
+                        .HasForeignKey("VisitId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Bed");
+
+                    b.Navigation("Visit");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicStaffProfile", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.StaffMember", "StaffMember")
+                        .WithMany()
+                        .HasForeignKey("StaffMemberId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("StaffMember");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicStockBatch", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicMedicine", "Medicine")
+                        .WithMany()
+                        .HasForeignKey("MedicineId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Medicine");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicStockTransaction", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.MedicationAdministration", null)
+                        .WithMany()
+                        .HasForeignKey("AdministrationId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicStockBatch", "Batch")
+                        .WithMany()
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicMedicine", null)
+                        .WithMany()
+                        .HasForeignKey("MedicineId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicStockTransaction", null)
+                        .WithMany()
+                        .HasForeignKey("ReversesId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Batch");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicVisit", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.Guardian", "ContactedGuardian")
+                        .WithMany()
+                        .HasForeignKey("ContactedGuardianId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.DismissalRequest", "DismissalRequest")
+                        .WithMany()
+                        .HasForeignKey("DismissalRequestId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.FloorLessonExit", "FloorLessonExit")
+                        .WithMany()
+                        .HasForeignKey("FloorLessonExitId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.SchoolClass", null)
+                        .WithMany()
+                        .HasForeignKey("ReturnClassId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.SchoolClass", "SchoolClass")
+                        .WithMany()
+                        .HasForeignKey("SchoolClassId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.StudentMovement", "StudentMovement")
+                        .WithMany()
+                        .HasForeignKey("StudentMovementId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("ContactedGuardian");
+
+                    b.Navigation("DismissalRequest");
+
+                    b.Navigation("FloorLessonExit");
+
+                    b.Navigation("SchoolClass");
+
+                    b.Navigation("Student");
+
+                    b.Navigation("StudentMovement");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicVisitEvent", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicVisit", "Visit")
+                        .WithMany()
+                        .HasForeignKey("VisitId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Visit");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicVisitStepLog", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicVisit", "Visit")
+                        .WithMany()
+                        .HasForeignKey("VisitId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Visit");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ClinicVitalSign", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicVisit", "Visit")
+                        .WithMany()
+                        .HasForeignKey("VisitId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Visit");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ConsultationRevision", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.DoctorConsultation", "Consultation")
+                        .WithMany()
+                        .HasForeignKey("ConsultationId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Consultation");
+                });
+
             modelBuilder.Entity("SchoolManagement.Web.Entities.DepartmentHeadAssignment", b =>
                 {
                     b.HasOne("SchoolManagement.Web.Entities.Department", "Department")
@@ -8952,6 +16101,56 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.Navigation("Department");
 
                     b.Navigation("Parent");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.DismissalRequest", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.Guardian", "PickupGuardian")
+                        .WithMany()
+                        .HasForeignKey("PickupGuardianId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolManagement.Web.Entities.Guardian", "RequestedByGuardian")
+                        .WithMany()
+                        .HasForeignKey("RequestedByGuardianId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolManagement.Web.Entities.SchoolClass", "SchoolClass")
+                        .WithMany()
+                        .HasForeignKey("SchoolClassId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("PickupGuardian");
+
+                    b.Navigation("RequestedByGuardian");
+
+                    b.Navigation("SchoolClass");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.DoctorConsultation", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicVisit", "Visit")
+                        .WithMany()
+                        .HasForeignKey("VisitId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Visit");
                 });
 
             modelBuilder.Entity("SchoolManagement.Web.Entities.DutyAssignment", b =>
@@ -9045,6 +16244,31 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.Navigation("DutyAssignment");
 
                     b.Navigation("StaffMember");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.EnrollmentRegisterEntry", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.AcademicYear", "AcademicYear")
+                        .WithMany()
+                        .HasForeignKey("AcademicYearId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolManagement.Web.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.StudentWithdrawal", "Withdrawal")
+                        .WithMany()
+                        .HasForeignKey("WithdrawalId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("AcademicYear");
+
+                    b.Navigation("Student");
+
+                    b.Navigation("Withdrawal");
                 });
 
             modelBuilder.Entity("SchoolManagement.Web.Entities.FloorArea", b =>
@@ -9416,6 +16640,121 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.Navigation("Ticket");
                 });
 
+            modelBuilder.Entity("SchoolManagement.Web.Entities.Guardian", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.Guardian", "MergedIntoGuardian")
+                        .WithMany()
+                        .HasForeignKey("MergedIntoGuardianId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("MergedIntoGuardian");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.GuardianConsent", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.Guardian", "Guardian")
+                        .WithMany()
+                        .HasForeignKey("GuardianId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Guardian");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.GuardianDuplicateProposal", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.Guardian", "GuardianA")
+                        .WithMany()
+                        .HasForeignKey("GuardianAId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.Guardian", "GuardianB")
+                        .WithMany()
+                        .HasForeignKey("GuardianBId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("GuardianA");
+
+                    b.Navigation("GuardianB");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.GuardianLegalEvidence", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.Guardian", "Guardian")
+                        .WithMany()
+                        .HasForeignKey("GuardianId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Guardian");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.GuardianLegalEvidenceStudent", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.GuardianLegalEvidence", "Evidence")
+                        .WithMany("Students")
+                        .HasForeignKey("EvidenceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Evidence");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.GuardianNotification", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.Guardian", "Guardian")
+                        .WithMany()
+                        .HasForeignKey("GuardianId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicVisit", "Visit")
+                        .WithMany()
+                        .HasForeignKey("VisitId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Guardian");
+
+                    b.Navigation("Student");
+
+                    b.Navigation("Visit");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.HealthCondition", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Student");
+                });
+
             modelBuilder.Entity("SchoolManagement.Web.Entities.HrPermissionGrant", b =>
                 {
                     b.HasOne("SchoolManagement.Web.Entities.StaffMember", "StaffMember")
@@ -9565,6 +16904,74 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.Navigation("Student");
                 });
 
+            modelBuilder.Entity("SchoolManagement.Web.Entities.InjuryReport", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicVisit", "ClinicVisit")
+                        .WithMany()
+                        .HasForeignKey("ClinicVisitId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.FloorArea", "FloorArea")
+                        .WithMany()
+                        .HasForeignKey("FloorAreaId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.Incident", "Incident")
+                        .WithMany()
+                        .HasForeignKey("IncidentId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.StaffMember", "SupervisingStaff")
+                        .WithMany()
+                        .HasForeignKey("SupervisingStaffId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("ClinicVisit");
+
+                    b.Navigation("FloorArea");
+
+                    b.Navigation("Incident");
+
+                    b.Navigation("Student");
+
+                    b.Navigation("SupervisingStaff");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.InjuryWitness", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.InjuryReport", "InjuryReport")
+                        .WithMany("Witnesses")
+                        .HasForeignKey("InjuryReportId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.StaffMember", "StaffMember")
+                        .WithMany()
+                        .HasForeignKey("StaffMemberId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("InjuryReport");
+
+                    b.Navigation("StaffMember");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.IssuedCertificate", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Student");
+                });
+
             modelBuilder.Entity("SchoolManagement.Web.Entities.ManagementPositionAssignment", b =>
                 {
                     b.HasOne("SchoolManagement.Web.Entities.ManagementMember", "Member")
@@ -9612,6 +17019,152 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.Navigation("StaffMember");
                 });
 
+            modelBuilder.Entity("SchoolManagement.Web.Entities.MedicationAdministration", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.MedicationAuthorization", "Authorization")
+                        .WithMany()
+                        .HasForeignKey("AuthorizationId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicMedicationOrder", "ClinicOrder")
+                        .WithMany()
+                        .HasForeignKey("ClinicOrderId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicVisit", "ClinicVisit")
+                        .WithMany()
+                        .HasForeignKey("ClinicVisitId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.MedicationAdministration", "Corrects")
+                        .WithMany()
+                        .HasForeignKey("CorrectsId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.StandingOrder", "StandingOrder")
+                        .WithMany()
+                        .HasForeignKey("StandingOrderId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("WitnessStaffId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Authorization");
+
+                    b.Navigation("ClinicOrder");
+
+                    b.Navigation("ClinicVisit");
+
+                    b.Navigation("Corrects");
+
+                    b.Navigation("StandingOrder");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.MedicationAuthorization", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicFile", "ConsentFile")
+                        .WithMany()
+                        .HasForeignKey("ConsentFileId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.Guardian", "ConsentGuardian")
+                        .WithMany()
+                        .HasForeignKey("ConsentGuardianId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicMedicine", "Medicine")
+                        .WithMany()
+                        .HasForeignKey("MedicineId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicFile", "PrescriptionFile")
+                        .WithMany()
+                        .HasForeignKey("PrescriptionFileId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("ConsentFile");
+
+                    b.Navigation("ConsentGuardian");
+
+                    b.Navigation("Medicine");
+
+                    b.Navigation("PrescriptionFile");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.MedicationErrorReport", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.MedicationAdministration", "Administration")
+                        .WithMany()
+                        .HasForeignKey("AdministrationId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.MedicationAuthorization", "Authorization")
+                        .WithMany()
+                        .HasForeignKey("AuthorizationId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicVisit", "ClinicVisit")
+                        .WithMany()
+                        .HasForeignKey("ClinicVisitId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.StandingOrder", "StandingOrder")
+                        .WithMany()
+                        .HasForeignKey("StandingOrderId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Administration");
+
+                    b.Navigation("Authorization");
+
+                    b.Navigation("ClinicVisit");
+
+                    b.Navigation("StandingOrder");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.ModuleAccessGrant", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.StaffMember", "StaffMember")
+                        .WithMany()
+                        .HasForeignKey("StaffMemberId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolManagement.Web.Entities.StaffPosition", "StaffPosition")
+                        .WithMany()
+                        .HasForeignKey("StaffPositionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("StaffMember");
+
+                    b.Navigation("StaffPosition");
+                });
+
             modelBuilder.Entity("SchoolManagement.Web.Entities.MorningRevisionRecord", b =>
                 {
                     b.HasOne("SchoolManagement.Web.Entities.DutyAssignment", "DutyAssignment")
@@ -9637,6 +17190,41 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.Navigation("SchoolClass");
 
                     b.Navigation("Teacher");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.NotificationDeliveryAttempt", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.GuardianNotification", "Notification")
+                        .WithMany()
+                        .HasForeignKey("NotificationId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Notification");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.NurseAssessment", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicVisit", "Visit")
+                        .WithMany()
+                        .HasForeignKey("VisitId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicVitalSign", "VitalSign")
+                        .WithMany()
+                        .HasForeignKey("VitalSignId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Visit");
+
+                    b.Navigation("VitalSign");
                 });
 
             modelBuilder.Entity("SchoolManagement.Web.Entities.OrgUnit", b =>
@@ -10167,6 +17755,35 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.Navigation("AcademicYear");
                 });
 
+            modelBuilder.Entity("SchoolManagement.Web.Entities.SchoolPolicy", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.SchoolPolicyCategory", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.StaffMember", "ResponsibleStaff")
+                        .WithMany()
+                        .HasForeignKey("ResponsibleStaffId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Category");
+
+                    b.Navigation("ResponsibleStaff");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.SchoolPolicyAttachment", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.SchoolPolicy", "Policy")
+                        .WithMany("Attachments")
+                        .HasForeignKey("PolicyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Policy");
+                });
+
             modelBuilder.Entity("SchoolManagement.Web.Entities.SessionAttendanceCorrection", b =>
                 {
                     b.HasOne("SchoolManagement.Web.Entities.SessionAttendanceRecord", "Record")
@@ -10214,6 +17831,31 @@ namespace SchoolManagement.Web.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Session");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.SickLeaveCertificate", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicVisit", "ClinicVisit")
+                        .WithMany()
+                        .HasForeignKey("ClinicVisitId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicFile", "File")
+                        .WithMany()
+                        .HasForeignKey("FileId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SchoolManagement.Web.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("ClinicVisit");
+
+                    b.Navigation("File");
+
+                    b.Navigation("Student");
                 });
 
             modelBuilder.Entity("SchoolManagement.Web.Entities.StaffAttendanceCorrection", b =>
@@ -10421,6 +18063,16 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.Navigation("StaffMember");
                 });
 
+            modelBuilder.Entity("SchoolManagement.Web.Entities.StandingOrder", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.ClinicMedicine", "Medicine")
+                        .WithMany()
+                        .HasForeignKey("MedicineId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Medicine");
+                });
+
             modelBuilder.Entity("SchoolManagement.Web.Entities.Student", b =>
                 {
                     b.HasOne("SchoolManagement.Web.Entities.SchoolClass", "SchoolClass")
@@ -10465,6 +18117,94 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.Navigation("ReceivedBy");
 
                     b.Navigation("SchoolClass");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.StudentDocument", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.AdmissionApplication", "Application")
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolManagement.Web.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolManagement.Web.Entities.StudentDocumentType", "Type")
+                        .WithMany()
+                        .HasForeignKey("TypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Application");
+
+                    b.Navigation("Student");
+
+                    b.Navigation("Type");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.StudentDocumentFollowUp", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.StaffMember", "ResponsibleStaff")
+                        .WithMany()
+                        .HasForeignKey("ResponsibleStaffId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolManagement.Web.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.StudentDocumentType", "Type")
+                        .WithMany()
+                        .HasForeignKey("TypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ResponsibleStaff");
+
+                    b.Navigation("Student");
+
+                    b.Navigation("Type");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.StudentGuardian", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.GuardianLegalEvidence", "EducationalGuardianshipEvidence")
+                        .WithMany()
+                        .HasForeignKey("EducationalGuardianshipEvidenceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolManagement.Web.Entities.Guardian", "Guardian")
+                        .WithMany("Students")
+                        .HasForeignKey("GuardianId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("EducationalGuardianshipEvidence");
+
+                    b.Navigation("Guardian");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.StudentHealthProfile", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
 
                     b.Navigation("Student");
                 });
@@ -10527,6 +18267,17 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.Navigation("Student");
                 });
 
+            modelBuilder.Entity("SchoolManagement.Web.Entities.StudentRegistration", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.Student", "Student")
+                        .WithOne()
+                        .HasForeignKey("SchoolManagement.Web.Entities.StudentRegistration", "StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Student");
+                });
+
             modelBuilder.Entity("SchoolManagement.Web.Entities.StudentStatusChange", b =>
                 {
                     b.HasOne("SchoolManagement.Web.Entities.Student", "Student")
@@ -10563,6 +18314,24 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.Navigation("Student");
 
                     b.Navigation("ToClass");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.StudentWithdrawal", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.Guardian", "RequestedByGuardian")
+                        .WithMany()
+                        .HasForeignKey("RequestedByGuardianId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolManagement.Web.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("RequestedByGuardian");
+
+                    b.Navigation("Student");
                 });
 
             modelBuilder.Entity("SchoolManagement.Web.Entities.TaskAttachment", b =>
@@ -10723,6 +18492,25 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.Navigation("SchoolClass");
                 });
 
+            modelBuilder.Entity("SchoolManagement.Web.Entities.WithdrawalClearance", b =>
+                {
+                    b.HasOne("SchoolManagement.Web.Entities.ClearanceDepartment", "Department")
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SchoolManagement.Web.Entities.StudentWithdrawal", "Withdrawal")
+                        .WithMany("Clearances")
+                        .HasForeignKey("WithdrawalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Department");
+
+                    b.Navigation("Withdrawal");
+                });
+
             modelBuilder.Entity("SchoolManagement.Web.Entities.WorkloadAssignmentHistory", b =>
                 {
                     b.HasOne("SchoolManagement.Web.Entities.Teacher", "Teacher")
@@ -10821,6 +18609,16 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.Navigation("Events");
                 });
 
+            modelBuilder.Entity("SchoolManagement.Web.Entities.Guardian", b =>
+                {
+                    b.Navigation("Students");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.GuardianLegalEvidence", b =>
+                {
+                    b.Navigation("Students");
+                });
+
             modelBuilder.Entity("SchoolManagement.Web.Entities.HrRequest", b =>
                 {
                     b.Navigation("Events");
@@ -10840,6 +18638,11 @@ namespace SchoolManagement.Web.Data.Migrations
             modelBuilder.Entity("SchoolManagement.Web.Entities.IncidentTimelineEntry", b =>
                 {
                     b.Navigation("Present");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.InjuryReport", b =>
+                {
+                    b.Navigation("Witnesses");
                 });
 
             modelBuilder.Entity("SchoolManagement.Web.Entities.ManagementTask", b =>
@@ -10918,6 +18721,11 @@ namespace SchoolManagement.Web.Data.Migrations
                     b.Navigation("Areas");
                 });
 
+            modelBuilder.Entity("SchoolManagement.Web.Entities.SchoolPolicy", b =>
+                {
+                    b.Navigation("Attachments");
+                });
+
             modelBuilder.Entity("SchoolManagement.Web.Entities.SessionAttendanceRecord", b =>
                 {
                     b.Navigation("Corrections");
@@ -10946,6 +18754,11 @@ namespace SchoolManagement.Web.Data.Migrations
             modelBuilder.Entity("SchoolManagement.Web.Entities.StudentArrivalRecord", b =>
                 {
                     b.Navigation("Corrections");
+                });
+
+            modelBuilder.Entity("SchoolManagement.Web.Entities.StudentWithdrawal", b =>
+                {
+                    b.Navigation("Clearances");
                 });
 
             modelBuilder.Entity("SchoolManagement.Web.Entities.TeachingRosterEntry", b =>

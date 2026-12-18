@@ -1,0 +1,203 @@
+@model SchoolManagement.Web.Services.HealthClinic.HealthRecordPage
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → a student's health record (ProfilesView; the opening is logged). The profile shows "Not recorded" until
+    the clinic records it. Conditions, clinical notes and history are shown only with a valid consent covering clinic records;
+    otherwise they are withheld (nothing is deleted). Sharing a staff notice needs approval and a consent covering staff
+    safety notices, checked again at every read.
+*@
+@{
+    ViewData["Title"] = $"{Model.Student.FullName} · Health record";
+    ViewData["Nav"] = "HealthClinic";
+    var s = Model.Student;
+    var p = Model.Profile;
+    string Val(string? v) => string.IsNullOrWhiteSpace(v) ? HealthLabels.NotRecorded : v;
+    string ShareText(NoticeShareState st) => st switch
+    {
+        NoticeShareState.NotProposed => "Not shared with staff",
+        NoticeShareState.AwaitingApproval => "Sharing proposed: awaiting the doctor's or clinic lead's approval",
+        NoticeShareState.Shared => "Shared with staff in reach",
+        NoticeShareState.NotSharedNoConsent => "Not shared: no valid consent covering staff safety notices",
+        _ => "Ended",
+    };
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("students")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/students">Students</a></li><li dir="auto">@s.FullName</li></ol>
+            <h1 class="page-title">Health record</h1>
+        </div>
+    </div>
+    <partial name="~/Views/HealthClinic/_StudentHead.cshtml" model='(s, "record")' />
+
+    @if (Model.ClinicalWithheld)
+    {
+        <p class="hc-banner hc-banner--warn" role="status">@Ui.Icon("lock")<span>Clinical records withheld: @HealthConsentGate.Describe(Model.ClinicRecords.State, ConsentScopes.ClinicRecords). Conditions, clinical notes and history are not shown or saved until a valid health data consent covering clinic records is recorded.</span></p>
+    }
+
+    <div class="hc-grid">
+        <section class="card" aria-labelledby="profile-title">
+            <div class="card__head">
+                <div><h2 class="card__title" id="profile-title">@Ui.Icon("activity")Health profile</h2>
+                    <p class="card__sub">@(p is null ? "Not recorded yet." : $"Last changed {Ui.DateTime(p.UpdatedAt)}{(p.UpdatedBy is null ? "" : " by " + p.UpdatedBy)}")</p></div>
+                @if (Model.CanManage) { <a class="btn btn--secondary btn--sm" href="/clinic/students/@s.Id/profile">@Ui.Icon(p is null ? "plus" : "pencil", "icon--sm")@(p is null ? "Record profile" : "Edit")</a> }
+            </div>
+            <div class="card__body">
+                @if (p is null)
+                {
+                    <p class="hc-muted">Not recorded. A profile is created when the clinic first records it.</p>
+                }
+                else
+                {
+                    <dl class="hc-facts">
+                        <div><dt>Blood group</dt><dd>@HealthLabels.Blood(p.BloodGroup, p.Rh)</dd></div>
+                        <div><dt>Family doctor</dt><dd dir="auto">@Val(p.FamilyDoctorName)@(p.FamilyDoctorPhone is null ? "" : " · " + p.FamilyDoctorPhone)</dd></div>
+                        <div><dt>Insurance</dt><dd dir="auto">@HealthLabels.Insurance(p.InsuranceType)@(p.InsuranceProvider is null ? "" : " · " + p.InsuranceProvider)@(p.InsuranceNumber is null ? "" : " · No. " + p.InsuranceNumber)</dd></div>
+                        <div><dt>Dietary notes</dt><dd dir="auto">@Val(p.DietaryNotes)</dd></div>
+                        @if (!Model.ClinicalWithheld)
+                        {
+                            <div><dt>Regular medicines</dt><dd dir="auto">@Val(p.RegularMedicationsNote)</dd></div>
+                            <div><dt>History</dt><dd dir="auto">@Val(p.HistoryNote)</dd></div>
+                        }
+                        <div><dt>Yearly review</dt><dd>@(p.LastReviewedAt is { } rv ? $"{Ui.Date(rv)}{(p.LastReviewedBy is null ? "" : " by " + p.LastReviewedBy)}" : HealthLabels.NotRecorded)</dd></div>
+                    </dl>
+                }
+            </div>
+        </section>
+
+        <section class="card" aria-labelledby="consent-title">
+            <div class="card__head"><div><h2 class="card__title" id="consent-title">@Ui.Icon("file-check")Consent</h2><p class="card__sub">Checked now, every time this page opens.</p></div>
+                <a class="btn btn--ghost btn--sm" href="/clinic/students/@s.Id/consents">Consents</a></div>
+            <div class="card__body">
+                <dl class="hc-facts">
+                    <div><dt>Clinic records</dt><dd>@HealthConsentGate.Describe(Model.ClinicRecords.State, ConsentScopes.ClinicRecords)</dd></div>
+                    <div><dt>Staff safety notices</dt><dd>@HealthConsentGate.Describe(Model.StaffNotices.State, ConsentScopes.StaffSafetyNotices)</dd></div>
+                </dl>
+            </div>
+        </section>
+    </div>
+
+    <section class="card" aria-labelledby="conditions-title">
+        <div class="card__head">
+            <div><h2 class="card__title" id="conditions-title">@Ui.Icon("alert-circle")Conditions</h2><p class="card__sub">Name, reaction and clinical detail stay in the clinic. Staff see only an approved short notice and action.</p></div>
+            @if (Model.CanManage && !Model.ClinicalWithheld) { <a class="btn btn--primary btn--sm" href="/clinic/students/@s.Id/conditions/new">@Ui.Icon("plus", "icon--sm")Record condition</a> }
+        </div>
+        <div class="card__body">
+            @if (Model.ClinicalWithheld)
+            {
+                <p class="hc-muted">Withheld: no valid consent covering clinic records.</p>
+            }
+            else if (Model.Conditions.Count == 0)
+            {
+                <p class="hc-muted">No condition recorded.</p>
+            }
+            else
+            {
+                <ul class="hc-conditions">
+                    @foreach (var c in Model.Conditions)
+                    {
+                        <li class="hc-condition @(c.Active ? "" : "is-ended")">
+                            <div class="hc-condition__head">
+                                <h3 class="hc-condition__name" dir="auto">@c.Name</h3>
+                                <span class="hc-pill">@HealthLabels.Category(c.Category)</span>
+                                <span class="hc-pill @HealthLabels.SeverityTone(c.Severity)">Severity: @HealthLabels.Severity(c.Severity)</span>
+                                @if (!c.Active) { <span class="hc-pill">Ended</span> }
+                            </div>
+                            <dl class="hc-facts hc-facts--compact">
+                                @if (c.Category == HealthConditionCategory.Allergy) { <div><dt>Allergen</dt><dd dir="auto">@HealthLabels.Allergen(c.AllergenType)@(c.AllergyClass is null ? "" : " · " + c.AllergyClass)</dd></div> }
+                                <div><dt>Reaction</dt><dd dir="auto">@Val(c.Reaction)</dd></div>
+                                <div><dt>Epinephrine</dt><dd dir="auto">@(c.RequiresEpinephrine ? "Required" + (c.EpinephrineLocation is null ? "" : " · " + c.EpinephrineLocation) : "Not required")</dd></div>
+                                <div><dt>Clinical detail</dt><dd dir="auto" class="hc-pre">@Val(c.ClinicalDetail)</dd></div>
+                                <div><dt>Source</dt><dd>@HealthLabels.Source(c.Source)@(c.DiagnosedOn is { } d ? " · " + SaUi.Day(d) : "")</dd></div>
+                                <div><dt>Staff notice</dt><dd dir="auto">@Val(c.StaffNotice)</dd></div>
+                                <div><dt>Staff action</dt><dd dir="auto">@Val(c.StaffAction)</dd></div>
+                                <div><dt>Sharing</dt><dd>@ShareText(c.Share)@(c.ShareApprovedAt is { } at ? $" (approved {Ui.DateTime(at)} by {c.ShareApprovedBy})" : "")</dd></div>
+                                @if (!c.Active) { <div><dt>Ended</dt><dd dir="auto">@(c.EndedAt is { } e ? Ui.Date(e) : "")@(c.EndedReason is null ? "" : " · " + c.EndedReason)</dd></div> }
+                            </dl>
+                            @if (c.Active && (Model.CanManage || Model.CanApproveNotices))
+                            {
+                                <div class="hc-actions">
+                                    @if (Model.CanManage) { <a class="btn btn--secondary btn--sm" href="/clinic/students/@s.Id/conditions/@c.Id">@Ui.Icon("pencil", "icon--sm")Edit</a> }
+                                    @if (Model.CanApproveNotices && c.Share == NoticeShareState.AwaitingApproval)
+                                    {
+                                        <form method="post" action="/clinic/conditions/@c.Id/approve" class="hc-inline"
+                                              data-confirm="Staff in this student's reach (teachers, floor team, Student Records holders) will see the notice “@c.StaffNotice” and the action, only while a valid consent covers staff safety notices. Every display is logged."
+                                              data-confirm-title="Approve sharing with staff?" data-confirm-button="Approve sharing">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="studentId" value="@s.Id" /><input type="hidden" name="version" value="@c.Version" />
+                                            <button class="btn btn--primary btn--sm" type="submit">@Ui.Icon("check", "icon--sm")Approve sharing</button>
+                                        </form>
+                                    }
+                                    @if (Model.CanApproveNotices && c.ShareApprovedAt is not null)
+                                    {
+                                        <details class="hc-details">
+                                            <summary class="btn btn--ghost btn--sm">Withdraw sharing</summary>
+                                            <form method="post" action="/clinic/conditions/@c.Id/withdraw" class="hc-form hc-form--inline"
+                                                  data-confirm="Staff will no longer see this notice." data-confirm-title="Withdraw sharing?" data-confirm-button="Withdraw">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="studentId" value="@s.Id" /><input type="hidden" name="version" value="@c.Version" />
+                                                <label class="label" for="withdraw-@c.Id">Reason</label>
+                                                <input class="input" id="withdraw-@c.Id" name="reason" maxlength="300" required dir="auto" />
+                                                <button class="btn btn--secondary btn--sm" type="submit">Withdraw sharing</button>
+                                            </form>
+                                        </details>
+                                    }
+                                    @if (Model.CanManage)
+                                    {
+                                        <details class="hc-details">
+                                            <summary class="btn btn--ghost btn--sm">End condition</summary>
+                                            <form method="post" action="/clinic/conditions/@c.Id/end" class="hc-form hc-form--inline"
+                                                  data-confirm="The condition is kept in the record as ended, and any staff notice stops showing." data-confirm-title="End this condition?" data-confirm-button="End condition">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="studentId" value="@s.Id" /><input type="hidden" name="version" value="@c.Version" />
+                                                <label class="label" for="end-@c.Id">Reason</label>
+                                                <input class="input" id="end-@c.Id" name="reason" maxlength="300" required dir="auto" placeholder="e.g. resolved, recorded in error" />
+                                                <button class="btn btn--danger btn--sm" type="submit">End condition</button>
+                                            </form>
+                                        </details>
+                                    }
+                                </div>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </section>
+
+    @if (!Model.ClinicalWithheld)
+    {
+        <section class="card" aria-labelledby="history-title">
+            <div class="card__head"><div><h2 class="card__title" id="history-title">@Ui.Icon("clock")History</h2><p class="card__sub">Every change, with the earlier value (latest 100).</p></div></div>
+            @if (Model.History.Count == 0)
+            {
+                <div class="card__body"><p class="hc-muted">No change recorded yet.</p></div>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="table table--stack hc-table">
+                        <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Record</th><th scope="col">Field</th><th scope="col">Change</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+                        <tbody>
+                            @foreach (var h in Model.History)
+                            {
+                                <tr>
+                                    <td data-label="When">@Ui.DateTime(h.At)</td>
+                                    <td data-label="Who">@(h.By ?? HealthLabels.NotRecorded)</td>
+                                    <td data-label="Record">@(h.RecordType == HealthProfileService.ProfileRecordType ? "Profile" : "Condition")</td>
+                                    <td data-label="Field">@h.Field</td>
+                                    <td data-label="Change">@HealthLabels.Change(h.Kind)</td>
+                                    <td data-label="Before" dir="auto">@(h.Before ?? "—")</td>
+                                    <td data-label="After" dir="auto">@(h.After ?? "—")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+</div>

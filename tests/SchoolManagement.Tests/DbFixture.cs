@@ -18,10 +18,30 @@ namespace SchoolManagement.Tests;
 /// </summary>
 public sealed class DbFixture : IAsyncLifetime
 {
-    public const string ConnectionString =
-        "Server=.;Database=SchoolManagementDb_Tests;Trusted_Connection=True;TrustServerCertificate=True";
+    public static readonly string ConnectionString =
+        $"Server=.;Database={TestDatabaseName()};Trusted_Connection=True;TrustServerCertificate=True";
+
+    /// <summary>
+    /// SchoolManagementDb_Tests, or another isolated test database named by THRYD_TEST_DB (used when an orphaned
+    /// SchoolManagementDb_Tests.mdf blocks the default name). Only SchoolManagementDb_Test* names are accepted, so a run can
+    /// never point at the live SchoolManagementDb or another database.
+    /// </summary>
+    private static string TestDatabaseName()
+    {
+        var name = Environment.GetEnvironmentVariable("THRYD_TEST_DB");
+        if (string.IsNullOrWhiteSpace(name)) return "SchoolManagementDb_Tests";
+        if (!name.StartsWith("SchoolManagementDb_Test", StringComparison.Ordinal) || !name.All(c => char.IsLetterOrDigit(c) || c == '_'))
+            throw new InvalidOperationException("THRYD_TEST_DB must name an isolated test database (SchoolManagementDb_Test…).");
+        return name;
+    }
 
     public WebApplicationFactory<Program> Factory { get; private set; } = null!;
+
+    /// <summary>Where this test run stores encrypted clinic files.</summary>
+    public static readonly string ClinicFileRoot = Path.Combine(Path.GetTempPath(), "thryd-tests", "clinic-files-run");
+
+    /// <summary>Where this test run stores School Policies attachments.</summary>
+    public static readonly string PolicyFileRoot = Path.Combine(Path.GetTempPath(), "thryd-tests", "policy-files");
 
     /// <summary>Where this test run stores task attachment files.</summary>
     public static readonly string AttachmentRoot = Path.Combine(Path.GetTempPath(), "thryd-tests", "task-attachments");
@@ -32,6 +52,9 @@ public sealed class DbFixture : IAsyncLifetime
         // The existing suite exercises the modules without signing in ("Working as" / Administration mode); the sign-in and
         // least-privilege tests use their own host with sign-in required (AuthTests).
         Environment.SetEnvironmentVariable("Authentication__Enabled", "false");
+        // appsettings.json no longer migrates on startup (pending migrations need the owner's approval for the live database);
+        // the isolated test database is always built by the migrations.
+        Environment.SetEnvironmentVariable("Database__MigrateOnStartup", "true");
         // The background alert sweep would add alerts to other tests' data while they run.
         Environment.SetEnvironmentVariable("Attendance__AlertSweep", "false");
         // Automatic finalization would record other tests' unrecorded students as absent.
@@ -43,9 +66,28 @@ public sealed class DbFixture : IAsyncLifetime
         Environment.SetEnvironmentVariable("Storage__StaffDocuments", Path.Combine(Path.GetTempPath(), "thryd-tests", "staff-documents"));
         // Student profile photos likewise (the test database's student ids would otherwise match real students' photo files).
         Environment.SetEnvironmentVariable("Storage__StudentPhotos", PhotoRoot);
+        // Student Affairs document files likewise.
+        Environment.SetEnvironmentVariable("Storage__StudentDocuments", Path.Combine(Path.GetTempPath(), "thryd-tests", "student-documents"));
+        // School Policies attachments likewise.
+        Environment.SetEnvironmentVariable("Storage__PolicyFiles", PolicyFileRoot);
+        // Health & Clinic: encrypted clinic files and the development key of the test run, never the development App_Data or key.
+        Environment.SetEnvironmentVariable("Storage__ClinicFiles", ClinicFileRoot);
+        Environment.SetEnvironmentVariable("HealthClinic__DevelopmentKeyDirectory", Path.Combine(Path.GetTempPath(), "thryd-tests", "clinic-dev-keys"));
+        // appsettings.json switches Health & Clinic on with clinical records locked (the live school). The test database is synthetic,
+        // so the suite records clinic data under the test run's development key; the locked mode has its own hosts and tests.
+        Environment.SetEnvironmentVariable("HealthClinic__SyntheticDataOnly", "true");
+        // The synthetic test run never approves real data and never names a production key ring, whatever appsettings.json says.
+        Environment.SetEnvironmentVariable("HealthClinic__RealDataApproved", "false");
+        Environment.SetEnvironmentVariable("HealthClinic__KeyRing__Directory", "");
+        Environment.SetEnvironmentVariable("HealthClinic__KeyRing__CertificateThumbprint", "");
         await using (var db = NewContext()) await db.Database.EnsureDeletedAsync();
         Factory = new WebApplicationFactory<Program>();
         _ = Factory.Server; // starts the app: applies both migrations to the empty test database
+        // Health & Clinic O11: the migration leaves every document type "Not assessed" (protected, no uploads). The test run
+        // classifies the synthetic seeded types as not health documents here, in the isolated test database only; health
+        // tests classify their own types explicitly.
+        await using (var db = NewContext())
+            await db.Database.ExecuteSqlRawAsync("UPDATE [StudentDocumentTypes] SET [IsHealthDocument] = 0 WHERE [IsHealthDocument] IS NULL");
     }
 
     public async Task DisposeAsync()
@@ -142,6 +184,21 @@ public sealed class DbFixture : IAsyncLifetime
         var result = await Students(db).CreateAsync(name, classId);
         Assert.True(result.Succeeded, string.Join("; ", result.Errors.Select(e => e.Value)));
         return (result.EntityId!.Value, name);
+    }
+
+    /// <summary>
+    /// Opens or locks a grade (G11, G12) directly. The test database is shared, so a test that activates a grade puts it back
+    /// with <c>SetGradeAsync(code, false)</c> in a finally block: locked again, as seeded (no activation record).
+    /// </summary>
+    public async Task SetGradeAsync(string code, bool active)
+    {
+        await using var db = NewContext();
+        var changed = await db.SchoolGrades.Where(g => g.Code == code).ExecuteUpdateAsync(u => u
+            .SetProperty(g => g.IsActive, active)
+            .SetProperty(g => g.ActivatedAt, active ? DateTime.UtcNow : null)
+            .SetProperty(g => g.ActivatedBy, active ? "Test runner" : null)
+            .SetProperty(g => g.ActivatedByStaffId, (int?)null));
+        Assert.Equal(1, changed);
     }
 
     /// <summary>Creates a new active class (so a test can count exactly its own students).</summary>

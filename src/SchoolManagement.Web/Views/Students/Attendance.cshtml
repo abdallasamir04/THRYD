@@ -1,4 +1,5 @@
 @model StudentAttendanceViewModel
+@inject SchoolManagement.Web.Services.IAttendanceExcuseLabels ExcuseLabels
 @*
     Student profile → Attendance & Records: the Arrival & Attendance History. Statistics use recorded days only: a day
     with no arrival record is not counted at all (it is never treated as an absence). The figures, filters and the
@@ -8,6 +9,7 @@
     var st = Model.Student;
     var h = Model.History;
     var s = h.Summary;
+    var excusedDays = await ExcuseLabels.ExcusedDaysAsync(st.Id);
     ViewData["Title"] = $"Attendance · {st.FullName}";
     ViewData["Nav"] = "Students";
     ViewData["StudentTab"] = "attendance";
@@ -111,7 +113,7 @@
                             var outcome = r.Outcome!.Value;
                             <tr class="@(outcome == ArrivalOutcome.Late ? "is-late" : "")">
                                 <td data-label="Date" class="nowrap"><strong>@r.Date.ToString("ddd d MMM yyyy", inv)</strong>@if (r.ClassName != st.ClassName) { <div class="person__meta">in @r.ClassName</div> }</td>
-                                <td data-label="Attendance"><span class="badge @Arrivals.Badge(outcome) badge--dot">@Arrivals.Label(outcome)</span>@if (r.AfterCutoff) { <div class="person__meta">arrived after the @r.CutoffUsed?.ToString("HH:mm") cutoff</div> }</td>
+                                <td data-label="Attendance"><span class="badge @Arrivals.Badge(outcome) badge--dot">@Arrivals.Label(outcome)</span>@if (outcome == ArrivalOutcome.Absent && excusedDays.Contains(r.Date)) { <div class="person__meta">@SchoolManagement.Web.Services.IAttendanceExcuseLabels.ExcusedMedical</div> }@if (r.AfterCutoff) { <div class="person__meta">arrived after the @TimeText.Of(r.CutoffUsed, "") cutoff</div> }</td>
                                 <td data-label="Arrival time" class="num">
                                     @if (r.Time is { } t)
                                     {

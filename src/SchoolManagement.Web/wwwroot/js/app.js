@@ -765,6 +765,38 @@
         }
     }
 
+    /**
+     * Shows the pressed button as busy while the browser sends the form (no second click on it).
+     * A disabled button is left out of the data the browser sends, so a button that carries a value
+     * (intent=finalize, Op=Apply, verified=true…) would reach the server without it. The pressed
+     * button's name and value are therefore copied into a hidden field first. Only a button the person
+     * actually pressed (event.submitter) is copied: a form submitted from code sends no button, as before.
+     */
+    function holdSubmitter(form, button, pressed) {
+        $$("input[data-submitter-copy]", form).forEach(function (old) { old.remove(); });
+        if (pressed && pressed.name && !pressed.disabled && (pressed.type || "").toLowerCase() === "submit") {
+            var copy = doc.createElement("input");
+            copy.type = "hidden";
+            copy.name = pressed.name;
+            copy.value = pressed.value;
+            copy.setAttribute("data-submitter-copy", "");
+            form.appendChild(copy);
+        }
+        setBusy(button, true);
+    }
+
+    // A page shown again from the browser's back/forward cache still has the busy button and the copied
+    // value of the earlier submit: release them so the form can be used again.
+    window.addEventListener("pageshow", function (e) {
+        if (!e.persisted) return;
+        $$("input[data-submitter-copy]").forEach(function (old) { old.remove(); });
+        $$("button.is-busy, input.is-busy").forEach(function (b) {
+            setBusy(b, false);
+            var s = b.querySelector(".spinner");
+            if (s) s.remove();
+        });
+    });
+
     doc.addEventListener("submit", function (e) {
         var form = e.target;
         var submitter = e.submitter || form.querySelector("[type=submit]");
@@ -790,7 +822,7 @@
                     // Submit again through the browser, keeping the button that was pressed.
                     if (form.requestSubmit) {
                         if (submitter && submitter.form === form && !submitter.disabled) form.requestSubmit(submitter); else form.requestSubmit();
-                    } else { setBusy(submitter, true); Unsaved.suspend(); form.submit(); }
+                    } else { holdSubmitter(form, submitter, e.submitter); Unsaved.suspend(); form.submit(); }
                 });
             return;
         }
@@ -804,7 +836,7 @@
         if (navigates) {
             // The form's own values are being sent: nothing is lost, so no browser prompt.
             Unsaved.suspend();
-            if (form.dataset.confirmed || form.hasAttribute("data-loading")) setBusy(submitter, true);
+            if (form.dataset.confirmed || form.hasAttribute("data-loading")) holdSubmitter(form, submitter, e.submitter);
         }
     });
 

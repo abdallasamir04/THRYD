@@ -1,0 +1,49 @@
+@model string
+@inject IStudentAffairsOverviewService Overview
+@*
+    The Student Affairs module tabs (below the page head on every page): one tab per area the person may open, in one
+    underlined row that scrolls sideways when the page is narrower than the tabs (student-affairs.js shows the arrows and
+    scrolls the current tab into view). Reports, Settings and Permissions follow a divider. Tabs follow the permissions;
+    each page still checks its own permission on the server. Tab labels are short; each page's title gives the full name
+    (Pickup & dismissal, Transfers & withdrawals, Attendance follow-up).
+*@
+@{
+    var can = await Overview.AbilitiesAsync();
+    var work = new List<(string Key, string Href, string Label, string Icon, bool Show)>
+    {
+        ("overview", "/student-affairs", "Overview", "dashboard", can.Overview),
+        ("admissions", "/student-affairs/admissions", "Admissions", "user-plus", can.Admissions),
+        ("records", "/student-affairs/records", "Records", "users", can.Records),
+        ("guardians", "/student-affairs/guardians", "Guardians", "shield-check", can.Guardians),
+        ("consents", "/student-affairs/consents", "Consents", "file-check", can.Consents),
+        ("dismissals", "/student-affairs/dismissals", "Dismissals", "door", can.Dismissals),
+        ("withdrawals", "/student-affairs/withdrawals", "Withdrawals", "swap", can.Withdrawals),
+        ("documents", "/student-affairs/documents", "Documents", "file-check", can.Documents),
+        ("register", "/student-affairs/register", "Register", "clipboard-check", can.Register),
+        ("attendance", "/student-affairs/attendance", "Attendance", "clipboard-check", can.Attendance),
+    };
+    var admin = new List<(string Key, string Href, string Label, string Icon, bool Show)>
+    {
+        ("reports", "/student-affairs/reports", "Reports", "chart", can.Reports),
+        ("settings", "/student-affairs/settings", "Settings", "settings", can.Settings),
+        ("permissions", "/student-affairs/permissions", "Permissions", "lock", can.IsSuperAdmin),
+    };
+    var shownWork = work.Where(t => t.Show).ToList();
+    var shownAdmin = admin.Where(t => t.Show).ToList();
+}
+<nav class="saf-tabs saf-nav" aria-label="Student Affairs" data-saf-tabs>
+    <button class="saf-tabs__scroll saf-tabs__scroll--prev" type="button" tabindex="-1" aria-hidden="true" data-saf-tabs-prev>@Ui.Icon("chevron-left")</button>
+    <div class="saf-tabs__track" data-saf-tabs-track>
+        @foreach (var t in shownWork)
+        {
+            <a class="saf-tab" href="@t.Href" aria-current="@(t.Key == Model ? "page" : null)">@Ui.Icon(t.Icon)<span>@t.Label</span></a>
+        }
+        @if (shownWork.Count > 0 && shownAdmin.Count > 0) { <span class="saf-tabs__sep" aria-hidden="true"></span> }
+        @foreach (var t in shownAdmin)
+        {
+            <a class="saf-tab" href="@t.Href" aria-current="@(t.Key == Model ? "page" : null)">@Ui.Icon(t.Icon)<span>@t.Label</span></a>
+        }
+    </div>
+    <button class="saf-tabs__scroll saf-tabs__scroll--next" type="button" tabindex="-1" aria-hidden="true" data-saf-tabs-next>@Ui.Icon("chevron-right")</button>
+</nav>
+<script src="~/js/student-affairs.js" asp-append-version="true" defer></script>

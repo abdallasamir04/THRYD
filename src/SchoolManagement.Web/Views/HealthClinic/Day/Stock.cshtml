@@ -1,0 +1,176 @@
+@model SchoolManagement.Web.Services.HealthClinic.StockPage
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → medicine stock (StockView; changes need StockManage). Batches with expiry, supplier and place; every
+    movement is a row (receipt, issue, adjustment, damaged, expired, count, reversal), and the balance never goes below zero.
+    The school's interaction list (kept by the doctor) is here too.
+*@
+@{
+    ViewData["Title"] = "Stock · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    var f = Model.Form;
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("stock")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li>Stock</li></ol>
+            <h1 class="page-title">Medicine stock</h1>
+            <p class="page-sub">Held by the clinic. Expired batches are never given.</p>
+        </div>
+        <div class="page-head__actions"><a class="btn btn--secondary" href="/clinic/settings/medicines">Medicine catalogue</a></div>
+    </div>
+    <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
+
+    <section class="card" aria-labelledby="sk-list">
+        <div class="card__head"><h2 class="card__title" id="sk-list">@Ui.Icon("package")Medicines and batches</h2></div>
+        <div class="card__body">
+            @if (Model.Medicines.Count == 0) { <p class="hc-muted">The catalogue is empty.</p> }
+            @foreach (var m in Model.Medicines)
+            {
+                <details class="hc-stock" open="@(m.Low || m.ExpiredBatches > 0)">
+                    <summary>
+                        <strong dir="auto">@m.Label</strong>
+                        <span>@ClinicVisitMedicationService.Amount(m.Available) @(m.Unit ?? "")</span>
+                        @if (m.Batches.Count == 0) { <span class="hc-pill">Not stocked</span> }
+                        @if (m.Low) { <span class="hc-pill hc-pill--warn">Below minimum @ClinicVisitMedicationService.Amount(m.Minimum!.Value)</span> }
+                        @if (m.ExpiredBatches > 0) { <span class="hc-pill hc-pill--bad">@m.ExpiredBatches expired batch(es)</span> }
+                        @if (m.NextExpiry is { } ne) { <span class="hc-muted">next expiry @ne.ToString("d MMM yyyy")</span> }
+                    </summary>
+                    @if (m.Batches.Count > 0)
+                    {
+                        <div class="table-wrap">
+                            <table class="table hc-table">
+                                <thead><tr><th scope="col">Batch</th><th scope="col">Expiry</th><th scope="col">Balance / received</th><th scope="col">Supplier</th><th scope="col">Place</th>@if (Model.CanManage) { <th scope="col"><span class="visually-hidden">Actions</span></th> }</tr></thead>
+                                <tbody>
+                                    @foreach (var b in m.Batches)
+                                    {
+                                        <tr>
+                                            <td>@b.BatchNumber</td>
+                                            <td>@b.ExpiresOn.ToString("d MMM yyyy") @if (b.Expired) { <span class="hc-pill hc-pill--bad">Expired</span> } else if (b.ExpiringSoon) { <span class="hc-pill hc-pill--warn">Soon</span> }</td>
+                                            <td>@ClinicVisitMedicationService.Amount(b.Balance) / @ClinicVisitMedicationService.Amount(b.Received) @b.Unit</td>
+                                            <td>@(b.Supplier ?? HealthLabels.NotRecorded)</td>
+                                            <td>@(b.Location ?? HealthLabels.NotRecorded)</td>
+                                            @if (Model.CanManage)
+                                            {
+                                                <td>
+                                                    <details class="hc-more"><summary class="btn btn--ghost btn--sm">Movement</summary>
+                                                        <div class="hc-more__body">
+                                                            <form method="post" action="/clinic/stock/batches/@b.Id/adjust" class="hc-inline">
+                                                                @Html.AntiForgeryToken()
+                                                                <select class="select" name="kind" aria-label="Kind"><option value="@StockTransactionKind.Damaged">Damaged</option><option value="@StockTransactionKind.Expired">Expired (removed)</option><option value="@StockTransactionKind.Adjustment">Adjustment (+/-)</option></select>
+                                                                <input class="input" name="quantity" type="number" step="0.001" aria-label="Quantity" placeholder="Qty" required />
+                                                                <input class="input" name="reason" maxlength="300" aria-label="Reason" placeholder="Reason" required dir="auto" />
+                                                                <button class="btn btn--secondary btn--sm" type="submit">Record</button>
+                                                            </form>
+                                                            <form method="post" action="/clinic/stock/batches/@b.Id/count" class="hc-inline">
+                                                                @Html.AntiForgeryToken()
+                                                                <input class="input" name="counted" type="number" step="0.001" min="0" aria-label="Counted on the shelf" placeholder="Counted" required />
+                                                                <input class="input" name="reason" maxlength="300" aria-label="Reason if different" placeholder="Reason if different" dir="auto" />
+                                                                <button class="btn btn--secondary btn--sm" type="submit">Count</button>
+                                                            </form>
+                                                        </div>
+                                                    </details>
+                                                </td>
+                                            }
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </details>
+            }
+        </div>
+    </section>
+
+    <div class="hc-grid">
+        @if (Model.CanManage)
+        {
+            <section class="card hc-form-card" aria-labelledby="sk-in">
+                <div class="card__head"><h2 class="card__title" id="sk-in">@Ui.Icon("plus")Receive stock</h2></div>
+                <form method="post" action="/clinic/stock/receipts" class="hc-form" data-loading>
+                    @Html.AntiForgeryToken()
+                    <div class="form-grid form-grid--2">
+                        <div class="field"><label class="label" for="rc-med">Medicine</label><select class="select" id="rc-med" name="MedicineId" required><option value="">Choose</option>@foreach (var (id, label) in Model.MedicineOptions) { <option value="@id" selected="@(f.MedicineId == id)">@label</option> }</select>@Html.ValidationMessage("MedicineId", null, new { @class = "field-validation-error" })</div>
+                        <div class="field"><label class="label" for="rc-batch">Batch (lot) number</label><input class="input" id="rc-batch" name="BatchNumber" value="@f.BatchNumber" maxlength="60" required />@Html.ValidationMessage("BatchNumber", null, new { @class = "field-validation-error" })</div>
+                        <div class="field"><label class="label" for="rc-exp">Expiry date</label><input class="input picker" id="rc-exp" name="ExpiresOn" type="date" value="@f.ExpiresOn?.ToString("yyyy-MM-dd")" required />@Html.ValidationMessage("ExpiresOn", null, new { @class = "field-validation-error" })</div>
+                        <div class="field"><label class="label" for="rc-qty">Quantity</label><input class="input" id="rc-qty" name="Quantity" type="number" step="0.001" min="0.001" value="@f.Quantity" required />@Html.ValidationMessage("Quantity", null, new { @class = "field-validation-error" })</div>
+                        <div class="field"><label class="label" for="rc-unit">Unit</label><input class="input" id="rc-unit" name="Unit" value="@f.Unit" maxlength="20" required placeholder="tablet, bottle, ml" />@Html.ValidationMessage("Unit", null, new { @class = "field-validation-error" })</div>
+                        <div class="field"><label class="label" for="rc-sup">Supplier</label><input class="input" id="rc-sup" name="Supplier" value="@f.Supplier" maxlength="200" dir="auto" /></div>
+                        <div class="field"><label class="label" for="rc-loc">Storage place</label><input class="input" id="rc-loc" name="StorageLocation" value="@f.StorageLocation" maxlength="200" dir="auto" /></div>
+                        <div class="field"><label class="label" for="rc-on">Received on</label><input class="input picker" id="rc-on" name="ReceivedOn" type="date" value="@f.ReceivedOn?.ToString("yyyy-MM-dd")" /></div>
+                    </div>
+                    <div class="hc-form__foot"><button class="btn btn--primary" type="submit">Receive</button></div>
+                </form>
+            </section>
+        }
+        <section class="card" aria-labelledby="sk-int" id="interactions">
+            <div class="card__head"><h2 class="card__title" id="sk-int">@Ui.Icon("alert-triangle")Interaction list (kept by the school doctor)</h2></div>
+            <div class="card__body">
+                @if (Model.Interactions.Count == 0) { <p class="hc-muted">No pair is listed: THRYD warns about interactions only from this list.</p> }
+                else
+                {
+                    <ul class="hc-list">
+                        @foreach (var i in Model.Interactions)
+                        {
+                            <li class="@(i.IsActive ? "" : "hc-muted")"><strong>@i.A + @i.B</strong>@(i.Note is { } n ? $" · {n}" : "")
+                                @if (Model.CanManageInteractions)
+                                {
+                                    <form method="post" action="/clinic/stock/interactions/@i.Id/active" class="hc-inline-form">@Html.AntiForgeryToken()<input type="hidden" name="active" value="@((!i.IsActive).ToString().ToLowerInvariant())" /><button class="btn btn--ghost btn--sm" type="submit">@(i.IsActive ? "Deactivate" : "Re-activate")</button></form>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+                @if (Model.CanManageInteractions)
+                {
+                    <form method="post" action="/clinic/stock/interactions" class="hc-inline">
+                        @Html.AntiForgeryToken()
+                        <input class="input" name="a" maxlength="120" aria-label="Active ingredient A" placeholder="Ingredient A" required />
+                        <input class="input" name="b" maxlength="120" aria-label="Active ingredient B" placeholder="Ingredient B" required />
+                        <input class="input" name="note" maxlength="300" aria-label="Note" placeholder="Note" dir="auto" />
+                        <button class="btn btn--secondary btn--sm" type="submit">Add pair</button>
+                    </form>
+                }
+            </div>
+        </section>
+    </div>
+
+    <section class="card" aria-labelledby="sk-moves">
+        <div class="card__head"><h2 class="card__title" id="sk-moves">@Ui.Icon("list")Latest movements</h2></div>
+        <div class="card__body">
+            @if (Model.Movements.Count == 0) { <p class="hc-muted">No movement yet.</p> }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="table hc-table">
+                        <thead><tr><th scope="col">When</th><th scope="col">Medicine</th><th scope="col">Batch</th><th scope="col">Movement</th><th scope="col">Qty</th><th scope="col">Balance</th><th scope="col">By</th>@if (Model.CanManage) { <th scope="col"><span class="visually-hidden">Reverse</span></th> }</tr></thead>
+                        <tbody>
+                            @foreach (var t in Model.Movements)
+                            {
+                                <tr>
+                                    <td>@ClinicDayKit.DateTimeText(t.At)</td><td dir="auto">@t.Medicine</td><td>@t.BatchNumber</td>
+                                    <td>@ClinicDayLabels.StockKind(t.Kind)@(t.Reason is { } r ? $" · {r}" : "")@(t.AdministrationId is not null ? " · dose" : "")</td>
+                                    <td>@(t.Quantity > 0 ? "+" : "")@ClinicVisitMedicationService.Amount(t.Quantity)</td><td>@ClinicVisitMedicationService.Amount(t.BalanceAfter)</td><td>@t.By</td>
+                                    @if (Model.CanManage)
+                                    {
+                                        <td>
+                                            @if (t.Reversed) { <span class="hc-pill">Reversed</span> }
+                                            else if (t.Kind != StockTransactionKind.Reversal)
+                                            {
+                                                <form method="post" action="/clinic/stock/movements/@t.Id/reverse" class="hc-inline">@Html.AntiForgeryToken()<input class="input" name="reason" maxlength="300" aria-label="Reason for the reversal" placeholder="Reason" required dir="auto" /><button class="btn btn--ghost btn--sm" type="submit">Reverse</button></form>
+                                            }
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </section>
+</div>

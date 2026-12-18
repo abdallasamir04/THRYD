@@ -1,0 +1,211 @@
+@model SchoolManagement.Web.Services.HealthClinic.ClinicSetupPage
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → facilities & setup (SetupManage). The single school clinic: profile, hours, emergency contacts and
+    procedure, operating status, alert ranges (none by default), equipment, observation beds and guardian message templates.
+*@
+@{
+    ViewData["Title"] = "Facilities & setup · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    var f = Model.Form;
+    var templates = ViewData["Templates"] as IReadOnlyList<TemplateRow>;
+    string[] dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    var today = SchoolTime.Current.Today;
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("setup")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/settings">Settings</a></li><li>Facilities &amp; setup</li></ol>
+            <h1 class="page-title">Facilities &amp; setup</h1>
+            <p class="page-sub">@Model.Profile.StatusText@(Model.Profile.AreaName is { } a ? $" · location: {a}" : "")</p>
+        </div>
+        <div class="page-head__actions"><a class="btn btn--ghost" href="/clinic/settings/readiness">@Ui.Icon("list-checks")Setup checklist</a></div>
+    </div>
+    <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
+    <nav class="hc-subtabs" aria-label="Sections"><a class="hc-subtab" href="#profile">Clinic</a><a class="hc-subtab" href="#alerts">Alert ranges</a><a class="hc-subtab" href="#facilities">Equipment</a><a class="hc-subtab" href="#beds">Beds</a><a class="hc-subtab" href="#templates">Messages</a><a class="hc-subtab" href="#photos">Photos</a></nav>
+
+    <section class="card hc-form-card" id="profile" aria-labelledby="su-p">
+        <div class="card__head"><h2 class="card__title" id="su-p">@Ui.Icon("home")The clinic</h2></div>
+        <form method="post" action="/clinic/setup/profile" class="hc-form" data-loading>
+            @Html.AntiForgeryToken()<input type="hidden" name="Version" value="@f.Version" />
+            <fieldset class="hc-fieldset"><legend>Identity</legend>
+                <div class="form-grid form-grid--2">
+                    <div class="field"><label class="label" for="cp-n">Name</label><input class="input" id="cp-n" name="Name" value="@f.Name" maxlength="120" required dir="auto" />@Html.ValidationMessage("Name", null, new { @class = "field-validation-error" })</div>
+                    <div class="field"><label class="label" for="cp-c">Code</label><input class="input" id="cp-c" name="Code" value="@f.Code" maxlength="20" /></div>
+                    <div class="field hc-span"><label class="label" for="cp-d">Description</label><input class="input" id="cp-d" name="Description" value="@f.Description" maxlength="500" dir="auto" /></div>
+                    <div class="field"><label class="label" for="cp-r">Room / directions</label><input class="input" id="cp-r" name="RoomNote" value="@f.RoomNote" maxlength="200" dir="auto" /><p class="hint">The location is the clinic area in Clinic settings@(Model.Profile.AreaName is { } an ? $" ({an})" : "").</p></div>
+                    <div class="field"><label class="label" for="cp-ph">Clinic phone</label><input class="input" id="cp-ph" name="Phone" value="@f.Phone" maxlength="40" dir="ltr" /></div>
+                </div>
+            </fieldset>
+            <fieldset class="hc-fieldset"><legend>Hours and status</legend>
+                <div class="hc-checks" role="group" aria-label="Working days">@for (var i = 0; i < 7; i++) { <label class="hc-check"><input type="checkbox" name="Days" value="@i" checked="@f.Days.Contains(i)" /> @dayNames[i]</label> }</div>
+                <div class="form-grid form-grid--4">
+                    <div class="field"><label class="label" for="cp-o">Opens</label><input class="input" id="cp-o" name="OpensAt" type="time" value="@f.OpensAt?.ToString("HH:mm")" /></div>
+                    <div class="field"><label class="label" for="cp-cl">Closes</label><input class="input" id="cp-cl" name="ClosesAt" type="time" value="@f.ClosesAt?.ToString("HH:mm")" />@Html.ValidationMessage("ClosesAt", null, new { @class = "field-validation-error" })</div>
+                    <div class="field"><label class="label" for="cp-st">Status override</label><select class="select" id="cp-st" name="StatusOverride"><option value="">Follow the hours</option>@foreach (var s in Enum.GetValues<ClinicOperatingStatus>()) { <option value="@s" selected="@(f.StatusOverride == s)">@ClinicDayLabels.Operating(s)</option> }</select></div>
+                    <div class="field"><label class="label" for="cp-sn">Status note</label><input class="input" id="cp-sn" name="StatusNote" value="@f.StatusNote" maxlength="200" dir="auto" /></div>
+                    <div class="field"><label class="label" for="cp-w">Waiting places</label><input class="input" id="cp-w" name="WaitingPlaces" type="number" min="0" max="200" value="@f.WaitingPlaces" /></div>
+                    <div class="field"><label class="label" for="cp-oi">Observation reading every (min)</label><input class="input" id="cp-oi" name="ObservationIntervalMinutes" type="number" min="1" max="240" value="@f.ObservationIntervalMinutes" /></div>
+                    <div class="field"><label class="label" for="cp-wa">Waiting alert after (min)</label><input class="input" id="cp-wa" name="WaitingAlertMinutes" type="number" min="1" max="240" value="@f.WaitingAlertMinutes" /></div>
+                </div>
+            </fieldset>
+            <fieldset class="hc-fieldset"><legend>Emergency</legend>
+                <div class="form-grid form-grid--2">
+                    <div class="field"><label class="label" for="cp-en">Emergency contact (name)</label><input class="input" id="cp-en" name="EmergencyContactName" value="@f.EmergencyContactName" maxlength="120" dir="auto" /></div>
+                    <div class="field"><label class="label" for="cp-ep">Emergency contact phone</label><input class="input" id="cp-ep" name="EmergencyContactPhone" value="@f.EmergencyContactPhone" maxlength="40" dir="ltr" /></div>
+                    <div class="field"><label class="label" for="cp-am">Ambulance number</label><input class="input" id="cp-am" name="AmbulanceNumber" value="@f.AmbulanceNumber" maxlength="40" dir="ltr" placeholder="123" /></div>
+                    <div class="field"><label class="label" for="cp-h">Nearest hospital</label><input class="input" id="cp-h" name="NearestHospital" value="@f.NearestHospital" maxlength="200" dir="auto" /></div>
+                    <div class="field"><label class="label" for="cp-hp">Hospital phone</label><input class="input" id="cp-hp" name="NearestHospitalPhone" value="@f.NearestHospitalPhone" maxlength="40" dir="ltr" /></div>
+                    <div class="field hc-span"><label class="label" for="cp-pr">Emergency procedure (shown on the emergency panel and assessment)</label><textarea class="input" id="cp-pr" name="EmergencyProcedure" rows="5" maxlength="4000" dir="auto">@f.EmergencyProcedure</textarea></div>
+                </div>
+            </fieldset>
+            <div class="hc-form__foot"><button class="btn btn--primary" type="submit">@Ui.Icon("check")Save clinic</button></div>
+        </form>
+    </section>
+
+    <div class="hc-grid">
+        <section class="card" id="alerts" aria-labelledby="su-a">
+            <div class="card__head"><h2 class="card__title" id="su-a">@Ui.Icon("activity")Vital sign alert ranges</h2></div>
+            <div class="card__body">
+                <p class="hint">Set by the school doctor. Empty means "not configured": THRYD then flags nothing. Readings outside a range need the nurse's confirmation.</p>
+                <form method="post" action="/clinic/setup/alerts" class="hc-form">
+                    @Html.AntiForgeryToken()
+                    <table class="table hc-table">
+                        <thead><tr><th scope="col">Reading</th><th scope="col">Low</th><th scope="col">High</th></tr></thead>
+                        <tbody>
+                            @foreach (var r in Model.Alerts)
+                            {
+                                <tr><th scope="row">@r.Label</th>
+                                    <td><input class="input hc-input--short" name="alert.@(r.Key)Low" value="@r.Low?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" inputmode="decimal" aria-label="@r.Label low" /></td>
+                                    <td><input class="input hc-input--short" name="alert.@(r.Key)High" value="@r.High?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" inputmode="decimal" aria-label="@r.Label high" /></td></tr>
+                            }
+                        </tbody>
+                    </table>
+                    <button class="btn btn--secondary" type="submit">Save ranges</button>
+                </form>
+            </div>
+        </section>
+
+        <section class="card" id="beds" aria-labelledby="su-b">
+            <div class="card__head"><h2 class="card__title" id="su-b">@Ui.Icon("bed")Observation beds</h2></div>
+            <div class="card__body">
+                @if (Model.Beds.Count == 0) { <p class="hc-muted">No bed yet.</p> }
+                else
+                {
+                    <ul class="hc-list">
+                        @foreach (var b in Model.Beds)
+                        {
+                            <li><strong>@b.Label</strong> · @ClinicDayLabels.Bed(b.Status)@(b.Notes is { } n ? $" · {n}" : "")
+                                @if (b.Status != ClinicBedStatus.Occupied)
+                                {
+                                    <form method="post" action="/clinic/setup/beds/@b.Id/archive" class="hc-inline-form">@Html.AntiForgeryToken()<button class="btn btn--ghost btn--sm" type="submit">Archive</button></form>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+                <form method="post" action="/clinic/setup/beds" class="hc-inline">
+                    @Html.AntiForgeryToken()
+                    <input class="input" name="label" maxlength="40" required aria-label="Bed label" placeholder="Bed label (e.g. Bed 1)" />
+                    <input class="input" name="notes" maxlength="200" aria-label="Notes" placeholder="Notes" />
+                    <button class="btn btn--secondary btn--sm" type="submit">Add bed</button>
+                </form>
+                <p class="hint">Capacity = the number of beds. Each bed holds one student at a time.</p>
+            </div>
+        </section>
+    </div>
+
+    <section class="card" id="facilities" aria-labelledby="su-f">
+        <div class="card__head"><h2 class="card__title" id="su-f">@Ui.Icon("package")Equipment and facilities</h2></div>
+        <div class="card__body">
+            @if (Model.Facilities.Count == 0) { <p class="hc-muted">Nothing recorded yet.</p> }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="table hc-table">
+                        <thead><tr><th scope="col">Item</th><th scope="col">Qty</th><th scope="col">Condition</th><th scope="col">Last check</th><th scope="col">Next check</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+                        <tbody>
+                            @foreach (var x in Model.Facilities)
+                            {
+                                <tr class="@(x.IsEssential && x.Condition != ClinicEquipmentCondition.Good ? "hc-row--due" : "")">
+                                    <td><strong dir="auto">@x.Name</strong> <span class="hc-muted">@ClinicDayLabels.Facility(x.Kind)</span>@if (x.IsEssential) { <span class="hc-pill">Essential</span> }</td>
+                                    <td>@x.Quantity</td>
+                                    <td>@ClinicDayLabels.Condition(x.Condition)</td>
+                                    <td>@(x.LastCheckedOn?.ToString("d MMM yyyy") ?? "Not recorded")</td>
+                                    <td>@(x.NextCheckDue?.ToString("d MMM yyyy") ?? "Not recorded")@if (x.NextCheckDue is { } nd && nd < today) { <span class="hc-pill hc-pill--warn">Overdue</span> }</td>
+                                    <td>
+                                        <details class="hc-more"><summary class="btn btn--ghost btn--sm">Edit</summary>
+                                            <form method="post" action="/clinic/setup/facilities" class="hc-inline hc-more__body">
+                                                @Html.AntiForgeryToken()<input type="hidden" name="Id" value="@x.Id" /><input type="hidden" name="Kind" value="@x.Kind" /><input type="hidden" name="Name" value="@x.Name" />
+                                                <input class="input hc-input--short" name="Quantity" type="number" min="0" max="999" value="@x.Quantity" aria-label="Quantity" />
+                                                <select class="select" name="Condition" aria-label="Condition">@foreach (var c in Enum.GetValues<ClinicEquipmentCondition>()) { <option value="@c" selected="@(c == x.Condition)">@ClinicDayLabels.Condition(c)</option> }</select>
+                                                <label class="hc-check"><input type="checkbox" name="IsEssential" value="true" checked="@x.IsEssential" /> Essential</label>
+                                                <input class="input picker" name="LastCheckedOn" type="date" value="@x.LastCheckedOn?.ToString("yyyy-MM-dd")" aria-label="Last checked" />
+                                                <input class="input picker" name="NextCheckDue" type="date" value="@x.NextCheckDue?.ToString("yyyy-MM-dd")" aria-label="Next check" />
+                                                <input class="input" name="Notes" value="@x.Notes" maxlength="500" aria-label="Notes" dir="auto" />
+                                                <button class="btn btn--secondary btn--sm" type="submit">Save</button>
+                                            </form>
+                                            <form method="post" action="/clinic/setup/facilities/@x.Id/archive" class="hc-inline-form">@Html.AntiForgeryToken()<button class="btn btn--ghost btn--sm" type="submit">Archive</button></form>
+                                        </details>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            <form method="post" action="/clinic/setup/facilities" class="hc-form">
+                @Html.AntiForgeryToken()
+                <h3 class="hc-h3">Add an item</h3>
+                <div class="form-grid form-grid--4">
+                    <div class="field"><label class="label" for="fa-k">Kind</label><select class="select" id="fa-k" name="Kind">@foreach (var k in Enum.GetValues<ClinicFacilityKind>()) { <option value="@k">@ClinicDayLabels.Facility(k)</option> }</select></div>
+                    <div class="field"><label class="label" for="fa-n">Name</label><input class="input" id="fa-n" name="Name" maxlength="120" required dir="auto" /></div>
+                    <div class="field"><label class="label" for="fa-q">Quantity</label><input class="input" id="fa-q" name="Quantity" type="number" min="0" max="999" value="1" /></div>
+                    <div class="field"><label class="label" for="fa-c">Condition</label><select class="select" id="fa-c" name="Condition">@foreach (var c in Enum.GetValues<ClinicEquipmentCondition>()) { <option value="@c">@ClinicDayLabels.Condition(c)</option> }</select></div>
+                    <div class="field"><label class="hc-check"><input type="checkbox" name="IsEssential" value="true" /> Essential</label></div>
+                    <div class="field"><label class="label" for="fa-l">Last checked</label><input class="input picker" id="fa-l" name="LastCheckedOn" type="date" /></div>
+                    <div class="field"><label class="label" for="fa-x">Next check</label><input class="input picker" id="fa-x" name="NextCheckDue" type="date" /></div>
+                    <div class="field"><label class="label" for="fa-no">Notes</label><input class="input" id="fa-no" name="Notes" maxlength="500" dir="auto" /></div>
+                </div>
+                <button class="btn btn--secondary" type="submit">Add</button>
+            </form>
+        </div>
+    </section>
+
+    @if (templates is not null)
+    {
+        <section class="card" id="templates" aria-labelledby="su-t">
+            <div class="card__head"><h2 class="card__title" id="su-t">@Ui.Icon("bell")Guardian message templates</h2></div>
+            <div class="card__body">
+                <p class="hint">General wording only: never a diagnosis, a medicine name or a photo. {student}, {time} and {phone} are filled in. Empty restores the built-in text.</p>
+                @foreach (var g in templates.GroupBy(t => t.Event))
+                {
+                    <details class="hc-more"><summary>@ClinicDayLabels.NotificationEvent(g.Key)@(g.Any(t => t.Custom) ? " · edited" : "")</summary>
+                        <div class="hc-more__body">
+                            @foreach (var t in g)
+                            {
+                                <form method="post" action="/clinic/setup/templates" class="hc-form">
+                                    @Html.AntiForgeryToken()<input type="hidden" name="ev" value="@t.Event" /><input type="hidden" name="language" value="@t.Language" />
+                                    <label class="label" for="tp-@t.Event-@t.Language">Message to the guardian</label>
+                                    <textarea class="input" id="tp-@t.Event-@t.Language" name="body" rows="3" maxlength="500">@t.Body</textarea>
+                                    <button class="btn btn--secondary btn--sm" type="submit">Save</button>
+                                </form>
+                            }
+                        </div>
+                    </details>
+                }
+            </div>
+        </section>
+    }
+
+    <section class="card" id="photos" aria-labelledby="su-ph">
+        <div class="card__head"><h2 class="card__title" id="su-ph">@Ui.Icon("image")Medical photo retention</h2></div>
+        <div class="card__body">
+            <p>Photos are kept @ClinicPhotoService.DefaultRetentionYears years after capture unless the school sets the AppSetting <code>@ClinicPhotoService.RetentionSettingKey</code>, or a legal hold is placed. The retention period is a school decision to confirm against Egyptian requirements.</p>
+            <form method="post" action="/clinic/photos/destroy-expired" class="hc-inline-form">@Html.AntiForgeryToken()<button class="btn btn--secondary btn--sm" type="submit">Securely delete photo files past retention</button></form>
+        </div>
+    </section>
+</div>

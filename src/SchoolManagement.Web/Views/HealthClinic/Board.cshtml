@@ -1,0 +1,43 @@
+@model SchoolManagement.Web.Services.HealthClinic.ClinicBoardPage
+@inject SchoolManagement.Web.Services.HealthClinic.IClinicWorkflowStore BoardWorkflow
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → Board (BoardView): who is on the way to the clinic, in it, under observation and waiting for a guardian.
+    Names, class and times only: no complaint, diagnosis or clinical detail appears on the board. The board part refreshes in
+    place every 30 seconds while the page is visible; each refresh is a logged view.
+*@
+@{
+    ViewData["Title"] = "Board · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("board")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/clinic">Health &amp; Clinic</a></li><li>Board</li></ol>
+            <h1 class="page-title">Currently in the clinic</h1>
+            <p class="page-sub">Students on the way, in the clinic and waiting for a guardian. Open a visit for its details.</p>
+        </div>
+        @if (Model.CanLog)
+        {
+            <div class="page-head__actions"><a class="btn btn--primary" href="/clinic/visits/new">@Ui.Icon("plus")Check in a student</a></div>
+        }
+    </div>
+
+    <form class="hc-board-search" method="get" action="/clinic/board" role="search">
+        <label class="sr-only" for="board-q">Find a student on the board</label>
+        <input class="input" type="search" id="board-q" name="q" value="@Model.Search" placeholder="Find a student by name" maxlength="100" dir="auto" />
+        <button class="btn btn--secondary" type="submit">@Ui.Icon("search")Find</button>
+        @if (Model.Search is not null) { <a class="btn btn--ghost" href="/clinic/board">Clear</a> }
+    </form>
+
+    <div id="hc-board" data-hc-refresh="@((await BoardWorkflow.GetAsync()).BoardRefreshSeconds)" data-hc-board="/clinic/board@(Model.Search is null ? "" : "?q=" + Uri.EscapeDataString(Model.Search))" aria-live="polite">
+        <partial name="~/Views/HealthClinic/_Board.cshtml" model="Model" />
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/health-clinic.js" asp-append-version="true"></script>
+}

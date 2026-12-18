@@ -1,0 +1,63 @@
+@model SchoolManagement.Web.Services.HealthClinic.ClinicReportsPage
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → operational reports (ReportsView; the PDF needs ReportsExport). Counts only, for a period of up to a year.
+    Complaint categories are counted only for visits recorded with, and still covered by, the clinic-records consent.
+*@
+@{
+    ViewData["Title"] = "Reports · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    var from = Model.From.ToString("yyyy-MM-dd");
+    var to = Model.To.ToString("yyyy-MM-dd");
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("reports")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li>Reports</li></ol>
+            <h1 class="page-title">Clinic reports</h1>
+            <p class="page-sub">@Model.From.ToString("d MMM yyyy") – @Model.To.ToString("d MMM yyyy") · counts only</p>
+        </div>
+        <div class="page-head__actions">
+            <a class="btn btn--secondary" href="/clinic/register?From=@from&amp;To=@to">@Ui.Icon("list")Clinic register</a>
+            @if (Model.CanExport) { <a class="btn btn--secondary" href="/clinic/reports/pdf?From=@from&amp;To=@to" rel="nofollow">@Ui.Icon("file-pdf")Export (PDF)</a> }
+        </div>
+    </div>
+
+    <section class="card">
+        <form class="hc-filters hc-filters--top" method="get" action="/clinic/reports">
+            <div class="field"><label class="label" for="r-from">From</label><input class="input picker" type="date" id="r-from" name="From" value="@from" /></div>
+            <div class="field"><label class="label" for="r-to">To</label><input class="input picker" type="date" id="r-to" name="To" value="@to" /></div>
+            <button class="btn btn--secondary" type="submit">@Ui.Icon("filter")Show</button>
+        </form>
+        <div class="hc-stats"><div class="summary-tile"><span class="summary-tile__value">@Model.Visits</span><span class="summary-tile__label">Visits</span></div></div>
+    </section>
+
+    <div class="hc-report-grid">
+        <section class="card" aria-labelledby="r-class">
+            <div class="card__head"><h2 class="card__title" id="r-class">Visits by class</h2></div>
+            <div class="card__body">
+                @if (Model.ByClass.Count == 0) { <p class="hc-muted">None in this period.</p> }
+                else
+                {
+                    <table class="table hc-table hc-table--counts">
+                        <thead><tr><th scope="col">Class</th><th scope="col">Visits</th><th scope="col">Sent home</th></tr></thead>
+                        <tbody>@foreach (var c in Model.ByClass) { <tr><td>@c.Class</td><td>@c.Visits</td><td>@c.SentHome</td></tr> }</tbody>
+                    </table>
+                }
+            </div>
+        </section>
+        <partial name="~/Views/HealthClinic/_CountCard.cshtml" model="@(("Visits by complaint category", Model.ByComplaint, (string?)$"Only visits recorded with, and still covered by, the clinic-records consent. {Model.WithoutCategory} visit(s) are not counted by category."))" />
+        <partial name="~/Views/HealthClinic/_CountCard.cshtml" model="@(("Visit outcomes", Model.ByDisposition, (string?)null))" />
+        <partial name="~/Views/HealthClinic/_CountCard.cshtml" model="@(("Sent home", Model.SentHome, (string?)"A request is not a departure: only a collection confirmed by Student Affairs counts as sent home."))" />
+        <partial name="~/Views/HealthClinic/_CountCard.cshtml" model="@(("Medication administration", Model.Doses, (string?)"Corrected records are counted once, as corrected."))" />
+        <partial name="~/Views/HealthClinic/_CountCard.cshtml" model="@(("Medication errors by kind", Model.ErrorsByType, (string?)null))" />
+        <partial name="~/Views/HealthClinic/_CountCard.cshtml" model="@(("Medication errors by review state", Model.ErrorsByStatus, (string?)null))" />
+        <partial name="~/Views/HealthClinic/_CountCard.cshtml" model="@(("Injuries by place", Model.InjuriesByLocation, (string?)null))" />
+        <partial name="~/Views/HealthClinic/_CountCard.cshtml" model="@(("Injury reports by state", Model.InjuriesByStatus, (string?)null))" />
+        <partial name="~/Views/HealthClinic/_CountCard.cshtml" model="@(("Sick-leave certificates", Model.Certificates, (string?)null))" />
+        <partial name="~/Views/HealthClinic/_CountCard.cshtml" model="@(("Attendance excuses", Model.Excuses, (string?)"Attendance decides; approval changes no attendance record."))" />
+    </div>
+</div>

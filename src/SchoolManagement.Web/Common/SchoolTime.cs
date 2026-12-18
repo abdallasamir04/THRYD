@@ -188,5 +188,5 @@ public static class SchoolTime
     public static string LongDate(DateTime local) => local.ToString("dddd, d MMMM yyyy", CultureInfo.InvariantCulture);
 
     /// <summary>"07:27:45 PM".</summary>
-    public static string Clock(DateTime local) => local.ToString("hh:mm:ss tt", CultureInfo.InvariantCulture);
+    public static string Clock(DateTime local) => TimeText.WithSeconds(local);
 }

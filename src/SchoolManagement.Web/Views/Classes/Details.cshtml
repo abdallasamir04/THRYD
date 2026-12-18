@@ -274,7 +274,7 @@ else
                             @foreach (var ev in team.History)
                             {
                                 <tr>
-                                    <td data-label="When" class="num">@SchoolTime.Current.ToLocal(ev.At).ToString("d MMM yyyy HH:mm", dateFmt)</td>
+                                    <td data-label="When" class="num">@SchoolTime.Current.ToLocal(ev.At).ToString("d MMM yyyy " + TimeText.Pattern, dateFmt)</td>
                                     <td data-label="Year">@ev.Year</td>
                                     <td data-label="Staff" dir="auto">@ev.StaffName</td>
                                     <td data-label="Change">@ClassTeachingRoles.Label(ev.Operation)@(ev.Details is null ? "" : $" — {ev.Details}")</td>

@@ -1,0 +1,109 @@
+@model SchoolManagement.Web.Services.HealthClinic.InjuryFormPage
+@using SchoolManagement.Web.Entities
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → an injury report draft (InjuriesReport). Operational facts are always recordable; the clinical part is
+    offered only while the clinic-records consent is valid (O20). The lists are the blueprint's; no severity is inferred.
+*@
+@{
+    var f = Model.Form;
+    var editing = Model.EditId is not null;
+    ViewData["Title"] = (editing ? $"{Model.Number}" : "New injury report") + " · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    var clinical = Model.Consent.IsValid;
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("injuries")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/injuries">Injuries</a></li><li>@(editing ? Model.Number : "New report")</li></ol>
+            <h1 class="page-title">@(editing ? $"Injury report {Model.Number}" : "New injury report")</h1>
+            <p class="page-sub">Saved as a draft until you submit it.</p>
+        </div>
+    </div>
+    <partial name="~/Views/HealthClinic/_StudentBand.cshtml" model="Model.Student" />
+    @if (!clinical)
+    {
+        <p class="hc-banner hc-banner--warn" role="status">@Ui.Icon("lock")<span>Only operational facts can be recorded: @HealthConsentGate.Describe(Model.Consent.State, ConsentScopes.ClinicRecords)</span></p>
+    }
+
+    <section class="card hc-form-card">
+        <form method="post" action="@(editing ? $"/clinic/injuries/{Model.EditId}" : "/clinic/injuries")" class="hc-form" data-loading>
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="StudentId" value="@Model.Student.Id" />
+            <input type="hidden" name="ClinicVisitId" value="@f.ClinicVisitId" />
+            <input type="hidden" name="Version" value="@f.Version" />
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" role="alert"></div>
+            <fieldset class="hc-fieldset">
+                <legend>What happened where</legend>
+                <div class="form-grid form-grid--2">
+                    <div class="field"><label class="label" for="in-at">When <span class="req" aria-hidden="true">*</span></label><input class="input" type="datetime-local" id="in-at" name="OccurredAt" value="@f.OccurredAt?.ToString("yyyy-MM-ddTHH:mm")" required />@Html.ValidationMessage("OccurredAt", null, new { @class = "field-validation-error" })</div>
+                    <div class="field">
+                        <label class="label" for="in-loc">Where <span class="req" aria-hidden="true">*</span></label>
+                        <select class="select" id="in-loc" name="LocationKind" required>
+                            <option value="">Choose</option>
+                            @foreach (var l in Enum.GetValues<InjuryLocationKind>()) { <option value="@l" selected="@(f.LocationKind == l)">@InjuryLabels.Location(l)</option> }
+                        </select>
+                        @Html.ValidationMessage("LocationKind", null, new { @class = "field-validation-error" })
+                    </div>
+                    <div class="field">
+                        <label class="label" for="in-area">Area</label>
+                        <select class="select" id="in-area" name="FloorAreaId">
+                            <option value="">Not recorded</option>
+                            @foreach (var (id, label) in Model.Areas) { <option value="@id" selected="@(f.FloorAreaId == id)">@label</option> }
+                        </select>
+                    </div>
+                    <div class="field"><label class="label" for="in-loct">Place details</label><input class="input" id="in-loct" name="LocationText" value="@f.LocationText" maxlength="@InjuryReport.ShortMaxLength" dir="auto" /></div>
+                    <div class="field"><label class="label" for="in-act">Activity</label><input class="input" id="in-act" name="Activity" value="@f.Activity" maxlength="@InjuryReport.ShortMaxLength" dir="auto" /></div>
+                    <div class="field">
+                        <label class="label" for="in-sup">Supervising staff</label>
+                        <select class="select" id="in-sup" name="SupervisingStaffId">
+                            <option value="">Not recorded</option>
+                            @foreach (var (id, name) in Model.Staff) { <option value="@id" selected="@(f.SupervisingStaffId == id)">@name</option> }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label class="label" for="in-wit">Staff witnesses</label>
+                        <select class="select" id="in-wit" name="WitnessStaffIds" multiple size="4">
+                            @foreach (var (id, name) in Model.Staff) { <option value="@id" selected="@f.WitnessStaffIds.Contains(id)">@name</option> }
+                        </select>
+                    </div>
+                    <div class="field"><label class="label" for="in-witn">Other witnesses (one name per line)</label><textarea class="input" id="in-witn" name="WitnessNames" rows="3" dir="auto">@f.WitnessNames</textarea></div>
+                </div>
+            </fieldset>
+            @if (clinical)
+            {
+                <fieldset class="hc-fieldset">
+                    <legend>Clinical details</legend>
+                    <div class="form-grid form-grid--2">
+                        <div class="field">
+                            <label class="label" for="in-type">Injury type</label>
+                            <select class="select" id="in-type" name="InjuryType">
+                                <option value="">Not recorded</option>
+                                @foreach (var t in Enum.GetValues<InjuryType>()) { <option value="@t" selected="@(f.InjuryType == t)">@InjuryLabels.Type(t)</option> }
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label class="label" for="in-sev">Severity (nurse's judgement)</label>
+                            <select class="select" id="in-sev" name="Severity">
+                                <option value="">Not recorded</option>
+                                @foreach (var s in Enum.GetValues<InjurySeverity>()) { <option value="@s" selected="@(f.Severity == s)">@InjuryLabels.Severity(s)</option> }
+                            </select>
+                        </div>
+                        <div class="field hc-span"><label class="label" for="in-body">Body parts</label><input class="input" id="in-body" name="BodyParts" value="@f.BodyParts" maxlength="1000" dir="auto" /></div>
+                        <div class="field hc-span"><label class="label" for="in-how">How it happened</label><textarea class="input" id="in-how" name="HowItHappened" rows="3" maxlength="@InjuryReport.TextMaxLength" dir="auto">@f.HowItHappened</textarea></div>
+                        <div class="field hc-span"><label class="label" for="in-fa">First aid given</label><textarea class="input" id="in-fa" name="FirstAid" rows="3" maxlength="@InjuryReport.TextMaxLength" dir="auto">@f.FirstAid</textarea></div>
+                        <label class="hc-check"><input type="checkbox" name="HeadInjury" value="true" checked="@f.HeadInjury" /><span>Head injury</span></label>
+                        <label class="hc-check"><input type="checkbox" name="HospitalReferral" value="true" checked="@f.HospitalReferral" /><span>Referred to hospital</span></label>
+                    </div>
+                </fieldset>
+            }
+            <div class="hc-form__foot">
+                <a class="btn btn--ghost" href="@(editing ? $"/clinic/injuries/{Model.EditId}" : "/clinic/injuries")">Cancel</a>
+                <button class="btn btn--primary" type="submit">@Ui.Icon("check")Save draft</button>
+            </div>
+        </form>
+    </section>
+</div>

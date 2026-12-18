@@ -121,7 +121,7 @@ public partial class SessionAttendanceLiveTests(DbFixture fx) : IAsyncLifetime
         // 8:20: Math is in progress — period, subject, teacher and times from the timetable.
         var during = (await DbFixture.SessionsAt(db, CairoAt(day, 8, 20)).ClassDayAsync(c.ClassId, day, null))!;
         var now = during.Current!.Lesson;
-        Assert.Equal((c.Math, "Math", "Period 1", "8:00–8:45 AM", c.MathTeacher), (now.SessionId, now.Subject, now.Period, now.Times12, now.Teacher));
+        Assert.Equal((c.Math, "Math", "Period 1", "8:00 AM – 8:45 AM", c.MathTeacher), (now.SessionId, now.Subject, now.Period, now.Times12, now.Teacher));
         Assert.Equal(during.Current, during.Selected); // opens by itself
         Assert.Equal([LessonPhase.InProgress, LessonPhase.Upcoming, LessonPhase.Upcoming], during.Lessons.Select(l => l.Phase));
         Assert.Equal(c.English, during.Next!.Lesson.SessionId);
@@ -177,7 +177,7 @@ public partial class SessionAttendanceLiveTests(DbFixture fx) : IAsyncLifetime
         Assert.True(a.Saved, a.Message);
         Assert.NotNull(a.AlertText);
         var studentName = rows[present].Name;
-        Assert.Contains($"{studentName} was recorded as Present at School on Mon 10 Feb 2025 (arrived 7:30 AM) but was marked Absent in Math — {c.ClassName}, Period 1 (8:00–8:45 AM), teacher {c.MathTeacher}.", a.AlertText);
+        Assert.Contains($"{studentName} was recorded as Present at School on Mon 10 Feb 2025 (arrived 7:30 AM) but was marked Absent in Math — {c.ClassName}, Period 1 (8:00 AM – 8:45 AM), teacher {c.MathTeacher}.", a.AlertText);
         Assert.True(a.Row!.Alert);
         Assert.Equal(1, await LessonAlertsAsync(db, present, c.Math, day));
 
@@ -304,7 +304,7 @@ public partial class SessionAttendanceLiveTests(DbFixture fx) : IAsyncLifetime
         Assert.Contains($"/attendance/sessions/class/{c.ClassId}?date=2025-02-24", picker);
 
         var page = WebUtility.HtmlDecode(await client.GetStringAsync($"/attendance/sessions/class/{c.ClassId}?date=2025-02-24&lesson={c.Math}"));
-        foreach (var part in new[] { "Math", "Period 1", "8:00–8:45 AM", c.MathTeacher, "Finished", "School Absent", "School: Not Recorded", "data-mark=\"Absent\"" })
+        foreach (var part in new[] { "Math", "Period 1", "8:00 AM – 8:45 AM", c.MathTeacher, "Finished", "School Absent", "School: Not Recorded", "data-mark=\"Absent\"" })
             Assert.Contains(part, page);
         Assert.DoesNotContain("name=\"slotId\"", page); // nothing chosen by hand that the timetable gives
         var token = Regex.Match(page, "name=\"__RequestVerificationToken\" type=\"hidden\" value=\"([^\"]+)\"").Groups[1].Value;

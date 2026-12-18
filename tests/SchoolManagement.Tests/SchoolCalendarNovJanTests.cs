@@ -1,5 +1,9 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using SchoolManagement.Web.Common;
+using SchoolManagement.Web.Data;
 using SchoolManagement.Web.Entities;
 using SchoolManagement.Web.Services;
 
@@ -97,11 +101,35 @@ public sealed class SchoolCalendarNovJanTests(DbFixture fx)
         Assert.Equal(expected.OrderBy(k => k.Key), cells.OrderBy(k => k.Key));
     }
 
+    private sealed class FixedClock(DateTimeOffset utc) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => utc;
+    }
+
+    /// <summary>
+    /// The page as the calendar renders it when the school's "today" is <paramref name="today"/> (10:00 Cairo time), whatever
+    /// day the tests run on. Only the calendar service gets the fixed clock: the app-wide school clock is left alone.
+    /// </summary>
+    private async Task<string> PageOnAsync(int yearId, DateOnly today)
+    {
+        var clock = new SchoolTimeService(new FixedClock(new DateTimeOffset(today.ToDateTime(new TimeOnly(10, 0)), TimeSpan.FromHours(2))));
+        Assert.Equal(today, clock.Today);
+        var host = fx.Factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+            s.AddScoped<ISchoolCalendarService>(sp => new SchoolCalendarService(sp.GetRequiredService<SchoolDbContext>(), clock))));
+        return WebUtility.HtmlDecode(await host.CreateClient().GetStringAsync($"/school-calendar?year={yearId}"));
+    }
+
     [Fact]
     public async Task The_page_keeps_list_and_date_colours_apart()
     {
         var yearId = await LoadedYearAsync();
-        var html = WebUtility.HtmlDecode(await fx.Factory.CreateClient().GetStringAsync($"/school-calendar?year={yearId}"));
+        // A day inside the printed months that the assertions below do not pin, so the page is the same on every run day.
+        var today = new DateOnly(2026, 12, 15);
+        var html = await PageOnAsync(yearId, today);
+
+        // Today's cell (and only it) carries the today style, next to its own colour classes.
+        Assert.Single(Regex.Matches(html, "<td class=\"sc-day[^\"]*\\bis-today\\b"));
+        Assert.Matches("<td class=\"sc-day[^\"]*\\bis-today\\b[^\"]*\">\\s*<a[^>]*aria-label=\"Tuesday 15 December 2026", html);
         string Month(string id) => Regex.Match(html, $"<article class=\"sc-month\" id=\"m-{id}\".*?</article>", RegexOptions.Singleline).Value;
         int Lines(string month) => Regex.Matches(month, "<li class=\"sc-ev").Count;
         Assert.Equal(6, Lines(Month("2026-11")));

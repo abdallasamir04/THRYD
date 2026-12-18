@@ -1,0 +1,71 @@
+@model SchoolManagement.Web.Services.HealthClinic.StudentHistoryPage
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → a student's clinic history (HistoryView; the view is logged). Clinical detail only with the clinic-records
+    consent (or, per visit, the emergency basis).
+*@
+@{
+    ViewData["Title"] = $"Clinic history · {Model.Student.FullName}";
+    ViewData["Nav"] = "HealthClinic";
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("students")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/students">Students</a></li><li>Clinic history</li></ol>
+            <h1 class="page-title" dir="auto">@Model.Student.FullName</h1>
+            <p class="page-sub">@(Model.Student.ClassName ?? HealthLabels.NotRecorded) · consent: @Model.ConsentText · @Model.Notifications guardian message(s)</p>
+        </div>
+        <div class="page-head__actions"><a class="btn btn--secondary" href="/clinic/students/@Model.Student.Id">Health profile</a></div>
+    </div>
+    @if (!Model.ClinicalAllowed) { <p class="hc-banner hc-banner--warn">@Ui.Icon("lock")<span>Clinical detail withheld: @Model.ConsentText. Visits recorded under the emergency basis still show theirs.</span></p> }
+
+    <section class="card" aria-labelledby="hi-v">
+        <div class="card__head"><h2 class="card__title" id="hi-v">@Ui.Icon("clipboard-check")Visits</h2></div>
+        <div class="card__body">
+            @if (Model.Visits.Count == 0) { <p class="hc-muted">No clinic visit.</p> }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="table hc-table">
+                        <thead><tr><th scope="col">Visit</th><th scope="col">When</th><th scope="col">Urgency</th><th scope="col">Reasons</th><th scope="col">Doctor</th><th scope="col">Care</th><th scope="col">Outcome</th></tr></thead>
+                        <tbody>
+                            @foreach (var v in Model.Visits)
+                            {
+                                <tr>
+                                    <td><a href="/clinic/visits/@v.Id">@v.Number</a>@if (v.EmergencyBasis) { <span class="hc-pill hc-pill--warn">Emergency basis</span> }</td>
+                                    <td>@ClinicDayKit.DateTimeText(v.ArrivedAt)@(v.LeftAt is { } l ? $" – {ClinicDayKit.Time(l)}" : "")</td>
+                                    <td><span class="hc-urg @ClinicDayLabels.UrgencyCss(v.Urgency)">@ClinicDayLabels.Urgency(v.Urgency)</span></td>
+                                    <td dir="auto">@(v.Reasons ?? "Withheld")</td>
+                                    <td dir="auto">@(v.Diagnosis ?? "")@(v.Plan is { } p ? $" · plan: {p}" : "")</td>
+                                    <td>@v.Vitals reading(s) · @v.Doses dose(s)@(v.Observation ? " · observation" : "")@(v.Photos > 0 ? $" · {v.Photos} photo(s)" : "")@(v.HeadInjury ? " · head injury" : "")</td>
+                                    <td>@(v.Disposition is { } d ? ClinicVisitLabels.Disposition(d) : ClinicDayLabels.Stage(v.Stage))@(v.Referral is { } r ? $" · referred to {r}" : "")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </section>
+    <div class="hc-grid">
+        <section class="card" aria-labelledby="hi-d">
+            <div class="card__head"><h2 class="card__title" id="hi-d">@Ui.Icon("list-checks")Medicines given</h2></div>
+            <div class="card__body">
+                @if (Model.Doses.Count == 0) { <p class="hc-muted">@(Model.ClinicalAllowed ? "None." : "Withheld.")</p> }
+                else { <ul class="hc-list">@foreach (var d in Model.Doses) { <li>@ClinicDayKit.DateTimeText(d.At) · <span dir="auto">@d.Medicine</span> · @MedicationLabels.Outcome(d.Outcome)@(d.DoseGiven is { } g ? $" · {g}" : "") · @d.By</li> }</ul> }
+                @if (Model.Reactions.Count > 0) { <h3 class="hc-h3">Adverse reactions</h3><ul class="hc-list">@foreach (var (at, sev) in Model.Reactions) { <li>@ClinicDayKit.DateTimeText(at) · @sev</li> }</ul> }
+            </div>
+        </section>
+        <section class="card" aria-labelledby="hi-i">
+            <div class="card__head"><h2 class="card__title" id="hi-i">@Ui.Icon("flag")Injuries and follow-ups</h2></div>
+            <div class="card__body">
+                @if (Model.Injuries.Count == 0) { <p class="hc-muted">No injury report.</p> }
+                else { <ul class="hc-list">@foreach (var (num, at, st) in Model.Injuries) { <li>@num · @ClinicDayKit.DateTimeText(at) · @st</li> }</ul> }
+                @if (Model.FollowUps.Count > 0) { <h3 class="hc-h3">Follow-ups</h3><ul class="hc-list">@foreach (var f in Model.FollowUps) { <li>@f.DueOn.ToString("d MMM yyyy") · @f.Status · <span dir="auto">@(f.What ?? "Withheld")</span></li> }</ul> }
+            </div>
+        </section>
+    </div>
+</div>

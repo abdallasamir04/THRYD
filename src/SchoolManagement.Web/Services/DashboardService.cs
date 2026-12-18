@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SchoolManagement.Web.Common;
 using SchoolManagement.Web.Data;
 using SchoolManagement.Web.Entities;
 
@@ -28,6 +29,13 @@ public sealed record CapacityTotals(int Students, int Capacity, int Available, i
     }
 }
 
+/// <summary>
+/// A grade the school opens itself (G11, G12): not activated yet, or activated later. The Students by class chart shows it at
+/// the end of its axis while it has no class of its own: greyed and locked, or (activated) empty. It is never a class, has no
+/// students or capacity and counts in no total.
+/// </summary>
+public sealed record DashboardGrade(ClassGrade Grade, string Href, bool IsActive);
+
 public sealed class DashboardData
 {
     public int TotalStudents { get; init; }
@@ -38,6 +46,9 @@ public sealed class DashboardData
     public int ClassesWithoutStudents { get; init; }
     public int TeachersWithoutContact { get; init; }
     public IReadOnlyList<ClassDistribution> Distribution { get; init; } = [];
+
+    /// <summary>Grades the school opens itself, in school order (structure only: no counts).</summary>
+    public IReadOnlyList<DashboardGrade> Grades { get; init; } = [];
     public DateTime GeneratedAtUtc { get; init; }
 }
 
@@ -63,6 +74,8 @@ public sealed class DashboardService(SchoolDbContext db) : IDashboardService
             .OrderBy(c => c.SortOrder).ThenBy(c => c.Name)
             .Select(c => new ClassDistribution(c.Id, c.Name, c.IsActive, c.Students.Count, c.Capacity))
             .ToListAsync(ct);
+        var managed = await db.SchoolGrades.AsNoTracking().Where(g => !g.IsActive || g.ActivatedAt != null)
+            .ToDictionaryAsync(g => g.Code, g => g.IsActive, StringComparer.OrdinalIgnoreCase, ct);
 
         return new DashboardData
         {
@@ -75,6 +88,8 @@ public sealed class DashboardService(SchoolDbContext db) : IDashboardService
             ClassesWithoutStudents = distribution.Count(d => d.IsActive && d.Count == 0),
             TeachersWithoutContact = await db.Teachers.CountAsync(t => t.ArchivedAt == null && t.NormalizedContact == "", ct),
             Distribution = distribution,
+            Grades = ClassStages.Grades.Where(x => managed.ContainsKey(x.Grade.Key))
+                .Select(x => new DashboardGrade(x.Grade, $"/classes/grades/{x.Grade.Slug}", managed[x.Grade.Key])).ToList(),
             GeneratedAtUtc = DateTime.UtcNow,
         };
     }

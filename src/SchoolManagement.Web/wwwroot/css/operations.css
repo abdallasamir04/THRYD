@@ -928,6 +928,10 @@ a.ses-slot__link:hover { text-decoration: none; border-color: var(--color-primar
 .ses-school--late { background: var(--color-warning-soft); color: var(--color-warning-ink); }
 .ses-school--out { background: var(--color-error-soft); color: var(--color-error-ink); }
 .ses-school--none { background: var(--color-surface-soft); color: var(--color-text-muted); border: 1px dashed var(--color-border-strong); }
+/* Health & Clinic presence (times only): sits under the school chip and changes no mark. */
+.ses-row__school:has([data-clinic-presence]) { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.ses-school--clinic { background: var(--color-info-soft); color: var(--color-info-ink); }
+.ses-school--clinic-was { background: var(--color-surface-soft); color: var(--color-text-muted); }
 .ses-row__marks { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .ses-row__why { font-size: 0.74rem; color: var(--color-text-muted); }
 .ses-marks { display: inline-flex; gap: 6px; }
@@ -969,6 +973,7 @@ a.ses-slot__link:hover { text-decoration: none; border-color: var(--color-primar
     .ses-tiles, .ses-tiles--7 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .ses-row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "who" "school" "marks" "time"; padding: 12px 16px; }
     .ses-row__school { justify-self: start; }
+    .ses-row__school:has([data-clinic-presence]) { align-items: flex-start; }
     .ses-row__time { align-items: flex-start; text-align: start; flex-direction: row; flex-wrap: wrap; gap: 8px; }
     .ses-marks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
     .ses-mark { min-width: 0; padding: 10px 6px; }
@@ -1323,3 +1328,7 @@ a.ses-slot__link:hover { text-decoration: none; border-color: var(--color-primar
 .att-note { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--color-text-muted); font-size: 0.78rem; line-height: 1.5; }
 .att-note .icon { flex: none; margin-top: 2px; color: var(--color-text-faint); }
 .att-alert-list .att-alert:first-child { border-top-color: var(--color-border-subtle); }
+
+/* Attendance → Excuses: the status filter scrolls inside itself on a narrow screen instead of widening the page. */
+.excuse-filter { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.excuse-filter a { white-space: nowrap; flex: none; }

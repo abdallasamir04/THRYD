@@ -35,7 +35,7 @@ public sealed partial class ExcelExportService
         for (var i = 0; i < widths.Length; i++) ws.Column(i + 1).Width = widths[i];
         ws.Column(Col(ImportDefinitions.Description)).Style.Alignment.WrapText = true;
         ws.Range(2, Col(ImportDefinitions.DueDate), TemplateRows + 1, Col(ImportDefinitions.DueDate)).Style.DateFormat.Format = "yyyy-mm-dd";
-        ws.Range(2, Col(ImportDefinitions.DueTime), TemplateRows + 1, Col(ImportDefinitions.DueTime)).Style.DateFormat.Format = "hh:mm";
+        ws.Range(2, Col(ImportDefinitions.DueTime), TemplateRows + 1, Col(ImportDefinitions.DueTime)).Style.DateFormat.Format = TimeText.ExcelPattern;
         ws.SheetView.FreezeRows(1);
 
         // Pick lists (warnings only: a value typed by hand is still checked in the preview).
@@ -148,8 +148,8 @@ public sealed partial class ExcelExportService
                     case null: break;
                     case string s: cell.SetValue(s); break; // text exactly as stored (Arabic and English); never a formula
                     case DateOnly d: cell.Value = d.ToDateTime(TimeOnly.MinValue); cell.Style.DateFormat.Format = "yyyy-mm-dd"; break;
-                    case TimeOnly tm: cell.Value = tm.ToTimeSpan(); cell.Style.DateFormat.Format = "hh:mm"; break;
-                    case DateTime dt: cell.Value = dt; cell.Style.DateFormat.Format = "yyyy-mm-dd hh:mm"; break;
+                    case TimeOnly tm: cell.Value = tm.ToTimeSpan(); cell.Style.DateFormat.Format = TimeText.ExcelPattern; break;
+                    case DateTime dt: cell.Value = dt; cell.Style.DateFormat.Format = "yyyy-mm-dd " + TimeText.ExcelPattern; break;
                 }
             }
             r++;

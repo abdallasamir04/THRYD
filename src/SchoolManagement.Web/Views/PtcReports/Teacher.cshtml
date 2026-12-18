@@ -46,7 +46,7 @@ else
             {
                 <tr><td data-label="Event · class">@i.EventTitle · @i.ClassName</td><td data-label="Subject">@i.Subject <span class="ptc-muted">(@i.Department)</span></td>
                     <td data-label="Date · Round">@i.Date.ToString("ddd d MMM", c) · R@i.RoundNumber</td><td data-label="Planned">@ScheduleRules.Times(i.PlannedStart, i.PlannedEnd)</td>
-                    <td data-label="Actual (server)">@(i.ActualStart is { } s ? SchoolTime.Current.ToLocal(s).ToString("HH:mm", c) : "—") – @(i.ActualEnd is { } e ? SchoolTime.Current.ToLocal(e).ToString("HH:mm", c) : "—")</td>
+                    <td data-label="Actual (server)">@(i.ActualStart is { } s ? TimeText.OfUtc(s) : "—") – @(i.ActualEnd is { } e ? TimeText.OfUtc(e) : "—")</td>
                     <td data-label="State"><span class="badge @PtcLiveRules.Badge(i.State)">@PtcLiveRules.Label(i.State)</span></td><td data-label="Booking"><code>@i.BookingReference</code></td></tr>
             }</tbody>
         </table></div>

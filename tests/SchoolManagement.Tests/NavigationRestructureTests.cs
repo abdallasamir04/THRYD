@@ -35,7 +35,7 @@ public partial class HttpTests
         foreach (var gone in new[] { "href=\"/pe\"", "<span>P.E.</span>", "href=\"/belongings\"", "href=\"/arrivals\"", "Staff Duty Records", "view=duties", "<span>Belongings</span>", "Student Attendance" })
             Assert.DoesNotContain(gone, sidebar);
         // Unrelated items are kept.
-        foreach (var kept in new[] { "href=\"/import-export\"", "href=\"/settings\"", "School QA" })
+        foreach (var kept in new[] { "href=\"/import-export\"", "href=\"/settings\"", "href=\"/school-policies\"" })
             Assert.Contains(kept, sidebar);
     }
 
@@ -158,7 +158,7 @@ public partial class HttpTests
 
         // Add Class grades: bounded groups offer their range; High School offers its grades plus the next one.
         Assert.Equal([1, 2, 3], ClassStages.AddableGrades(ClassStages.FindGroup("lower")!.Value.Group, []));
-        Assert.Equal([10, 11], ClassStages.AddableGrades(ClassStages.FindGroup("high")!.Value.Group, ["G10A", "G7A"]));
+        Assert.Equal([10, 11, 12], ClassStages.AddableGrades(ClassStages.FindGroup("high")!.Value.Group, ["G10A", "G7A"]));
         // Pre-K has one "grade" (Pre-K itself); its classes are PreK + section (PreKB).
         Assert.Equal([0], ClassStages.AddableGrades(ClassStages.FindGroup("prek")!.Value.Group, ["PreK"]));
     }
@@ -267,19 +267,37 @@ public partial class HttpTests
             Assert.False((await DbFixture.Classes(direct).CreateInGradeAsync("PREK", 0, "A", 25, true)).Succeeded);
         }
 
-        // High School can start a new grade; it appears under High School only.
+        // High School: Add class offers Grade 10 only while Grades 11 and 12 are not activated, and refuses a posted G11.
         var high = await client.GetStringAsync("/classes/create?group=high");
-        var nextGrade = ClassStages.AddableGrades(ClassStages.FindGroup("high")!.Value.Group, await db.Classes.AsNoTracking().Select(c => c.Name).ToListAsync()).Max();
-        Assert.Contains($"G{nextGrade} (new grade)", high);
-        Assert.Equal(HttpStatusCode.OK, (await PostAsync(client, "/classes/create", token, new()
-            { ["Group"] = "high", ["GradeNumber"] = nextGrade.ToString(), ["Capacity"] = "30", ["IsActive"] = "true" })).StatusCode);
-        Assert.Contains(Code($"G{nextGrade}A"), await client.GetStringAsync("/classes/stages/high"));
-        Assert.DoesNotContain(Code($"G{nextGrade}A"), await client.GetStringAsync("/classes/stages/middle"));
+        var gradeList = Regex.Match(high, "<select[^>]*GradeNumber[\\s\\S]*?</select>").Value;
+        Assert.Contains("value=\"10\"", gradeList);
+        Assert.DoesNotContain("value=\"11\"", gradeList);
+        Assert.DoesNotContain("value=\"12\"", gradeList);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await PostAsync(client, "/classes/create", token, new()
+            { ["Group"] = "high", ["GradeNumber"] = "11", ["Capacity"] = "30", ["IsActive"] = "true" })).StatusCode);
+        Assert.False(await db.Classes.AnyAsync(c => c.Name.StartsWith("G11")));
 
-        // Exactly two classes were added; every existing class kept its Id, name, capacity and students.
-        await using var after = fx.NewContext();
-        var now = await after.Classes.AsNoTracking().Select(c => new { c.Id, c.Name, c.Capacity, Students = c.Students.Count }).ToListAsync();
-        Assert.Equal(before.Count + 2, now.Count);
-        Assert.All(before, b => Assert.Contains(b, now));
+        // Once Grade 11 is activated its first class is G11A; it appears under High School only.
+        await fx.SetGradeAsync("G11", true);
+        try
+        {
+            Assert.Contains("value=\"11\"", Regex.Match(await client.GetStringAsync("/classes/create?group=high"), "<select[^>]*GradeNumber[\\s\\S]*?</select>").Value);
+            Assert.Equal(HttpStatusCode.OK, (await PostAsync(client, "/classes/create", token, new()
+                { ["Group"] = "high", ["GradeNumber"] = "11", ["Capacity"] = "30", ["IsActive"] = "true" })).StatusCode);
+            Assert.Contains(Code("G11A"), await client.GetStringAsync("/classes/stages/high"));
+            Assert.DoesNotContain(Code("G11A"), await client.GetStringAsync("/classes/stages/middle"));
+
+            // Exactly two classes were added; every existing class kept its Id, name, capacity and students.
+            await using var after = fx.NewContext();
+            var now = await after.Classes.AsNoTracking().Select(c => new { c.Id, c.Name, c.Capacity, Students = c.Students.Count }).ToListAsync();
+            Assert.Equal(before.Count + 2, now.Count);
+            Assert.All(before, b => Assert.Contains(b, now));
+        }
+        finally
+        {
+            await using var cleanup = fx.NewContext();
+            await cleanup.Classes.Where(c => c.Name == "G11A").ExecuteDeleteAsync();
+            await fx.SetGradeAsync("G11", false);
+        }
     }
 }

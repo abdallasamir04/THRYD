@@ -425,7 +425,7 @@ public sealed class HrRequestService(SchoolDbContext db, IHrAccess access, ICurr
         r.StaffMember.Department != null ? r.StaffMember.Department.Name : null, r.Type, r.Subject, r.Status, r.SubmittedAt, r.LastSubmittedAt, r.DecidedAt, r.DecidedBy));
 
     private static HrDutyOption DutyOption(DutyAssignment d) =>
-        new(d.Id, d.DutyDate, $"{d.DutyDate:ddd d MMM} · {d.StartTime:HH\\:mm}–{d.EndTime:HH\\:mm} · {d.Description}");
+        new(d.Id, d.DutyDate, $"{d.DutyDate:ddd d MMM} · {Common.TimeText.Range(d.StartTime, d.EndTime)} · {d.Description}");
 
     private static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 }

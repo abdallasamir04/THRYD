@@ -52,7 +52,7 @@ public sealed record PtcCoverageConflict(int ScheduleId, string PtcClassName, Da
 
     /// <summary>Why the teacher is unavailable, in words (and what covers it).</summary>
     public string Explanation =>
-        $"{TeacherName} has a {Subject} lesson with {LessonClassName} from {LessonStart:HH\\:mm} to {LessonEnd:HH\\:mm} during {PtcClassName}'s Round {RoundNumber} ({ScheduleRules.Times(RoundStart, RoundEnd)})."
+        $"{TeacherName} has a {Subject} lesson with {LessonClassName} from {TimeText.Of(LessonStart)} to {TimeText.Of(LessonEnd)} during {PtcClassName}'s Round {RoundNumber} ({ScheduleRules.Times(RoundStart, RoundEnd)})."
         + Status switch
         {
             PtcCoverageStatus.Covered => $" Covered by {Cover!.SubstituteName}.",

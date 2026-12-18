@@ -111,11 +111,11 @@ public class OfficialTimetableTests(DbFixture fx)
     }
 
     [Theory]
-    [InlineData(8, 0, 9, 0, "08:00 AM – 09:00 AM")]
-    [InlineData(9, 45, 10, 30, "09:45 AM – 10:30 AM")]
+    [InlineData(8, 0, 9, 0, "8:00 AM – 9:00 AM")]
+    [InlineData(9, 45, 10, 30, "9:45 AM – 10:30 AM")]
     [InlineData(11, 0, 11, 45, "11:00 AM – 11:45 AM")]
-    [InlineData(12, 30, 13, 15, "12:30 PM – 01:15 PM")]
-    [InlineData(14, 0, 14, 45, "02:00 PM – 02:45 PM")]
+    [InlineData(12, 30, 13, 15, "12:30 PM – 1:15 PM")]
+    [InlineData(14, 0, 14, 45, "2:00 PM – 2:45 PM")]
     [InlineData(11, 30, 12, 0, "11:30 AM – 12:00 PM")]   // noon is PM
     [InlineData(23, 30, 0, 0, "11:30 PM – 12:00 AM")]    // midnight is AM
     [InlineData(0, 0, 0, 45, "12:00 AM – 12:45 AM")]

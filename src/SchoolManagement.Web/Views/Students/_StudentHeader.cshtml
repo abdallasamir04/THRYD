@@ -1,4 +1,5 @@
 @model StudentPageModel
+@inject SchoolManagement.Web.Services.HealthClinic.IHealthNoticeService HealthNotices
 @*
     The identity header of every student profile tab: the profile photo (or an initials placeholder when none is stored —
     never a stock picture), the name with its official name-list marks, the student ID, grade / class, academic year and
@@ -30,6 +31,8 @@
     }
 </ol>
 
+@{ var healthNotices = await HealthNotices.ForStudentsAsync([st.Id], SchoolManagement.Web.Services.HealthClinic.HealthNoticeLocation.ProfileHeader); }
+<partial name="~/Views/HealthClinic/_HealthNoticeHost.cshtml" model="healthNotices" />
 <section class="stu-hero" aria-label="Student">
     <div class="stu-hero__main">
         <div class="sp-portrait stu-hero__portrait @(h.PhotoUrl is null ? "sp-portrait--empty" : null)">
@@ -49,7 +52,7 @@
         </div>
 
         <div class="stu-hero__identity">
-            <h1 class="stu-hero__name" dir="auto">@st.FullName<span class="profile-marks"><partial name="_StudentMarks" model="st" /></span></h1>
+            <h1 class="stu-hero__name" dir="auto">@st.FullName<span class="profile-marks"><partial name="_StudentMarks" model="st" /></span>@SchoolManagement.Web.Services.HealthClinic.HealthNoticeUi.Icon(healthNotices, st.Id, st.FullName)</h1>
             <dl class="stu-hero__facts">
                 <div><dt>Student ID</dt><dd class="num">#@st.Id</dd></div>
                 <div>

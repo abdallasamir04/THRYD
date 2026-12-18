@@ -111,7 +111,7 @@ public class StudentListColumnsTests(DbFixture fx)
         await SetLanguage(b.Id, "F");
         var one = await List($"classId={cls}");
         Assert.True(HasLanguageColumn(one));
-        Assert.Equal(1, Regex.Matches(one, ">French</td>").Count);
+        Assert.Single(Regex.Matches(one, ">French</td>"));
         Assert.Equal(2, Regex.Matches(one, "class=\"col-lang\"[^>]*>—</td>").Count);
 
         // 3. Several students with different languages.

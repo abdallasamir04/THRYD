@@ -101,7 +101,7 @@ public class TimetableUploadTests(DbFixture fx)
     public async Task Upload_Timetable_is_on_the_Timetables_page_and_on_each_class_timetable()
     {
         var client = Client();
-        Assert.Contains("<a class=\"btn btn--secondary\" href=\"/timetables/upload\">", await client.GetStringAsync("/timetables"));
+        Assert.Contains("<a class=\"btn btn--secondary\" href=\"/timetables/upload\">", await client.GetStringAsync("/timetables?category=class"));   // Class Timetables
         var cls = await fx.NewClassAsync();
         Assert.Contains($"href=\"/timetables/upload?classId={cls}\"", await client.GetStringAsync($"/timetable/classes/{cls}"));
         var page = await client.GetStringAsync($"/timetables/upload?classId={cls}");
@@ -222,7 +222,7 @@ public class TimetableUploadTests(DbFixture fx)
         var timetable = WebUtility.HtmlDecode(await client.GetStringAsync($"/timetable/classes/{cls}"));
         Assert.Contains($"Hana{u} Noor{u}", timetable);
         Assert.Contains("Break", timetable);
-        Assert.Contains("08:00", timetable);
+        Assert.Contains("8:00 AM", timetable);
     }
 
     [Fact]

@@ -1,0 +1,129 @@
+@model SchoolManagement.Web.Services.HealthClinic.AssessmentPage
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → nurse assessment (AssessmentRecord). Several assessments and readings per visit; readings outside the
+    school's alert ranges need a confirmation. THRYD gives no diagnosis: the nurse decides the next step.
+*@
+@{
+    ViewData["Title"] = $"Assessment · {Model.Visit.Number}";
+    ViewData["Nav"] = "HealthClinic";
+    var f = Model.Form;
+    var rangesSet = Model.Alerts.Any(a => a.Low is not null || a.High is not null);
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("care")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/queue">Queue</a></li><li>Nurse assessment</li></ol>
+            <h1 class="page-title">Nurse assessment</h1>
+        </div>
+    </div>
+    <partial name="~/Views/HealthClinic/Day/_Care.cshtml" model="@((Model.Visit, "assessment"))" />
+    <partial name="~/Views/HealthClinic/Day/_Alerts.cshtml" model="Model.HealthAlerts" />
+    <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
+    @if (Model.Warnings.Count > 0)
+    {
+        <section class="hc-banner hc-banner--warn" role="alert">@Ui.Icon("alert-triangle")<div><strong>Outside the school's alert ranges:</strong><ul>@foreach (var w in Model.Warnings) { <li>@w</li> }</ul><span>Check the reading, then tick "I confirm these readings" to save.</span></div></section>
+    }
+
+    <div class="hc-grid hc-grid--visit">
+        <div class="hc-stack">
+            @if (Model.CanRecord)
+            {
+                <section class="card hc-form-card" aria-labelledby="as-new">
+                    <div class="card__head"><h2 class="card__title" id="as-new">@Ui.Icon("activity")New assessment</h2></div>
+                    <form method="post" action="/clinic/visits/@Model.Visit.VisitId/assessment" class="hc-form" data-loading>
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="Version" value="@Model.Visit.Version" />
+                        <fieldset class="hc-fieldset">
+                            <legend>Complaint</legend>
+                            <div class="form-grid form-grid--2">
+                                <div class="field hc-span"><label class="label" for="as-c">Main complaint</label><input class="input" id="as-c" name="MainComplaint" value="@f.MainComplaint" maxlength="500" dir="auto" />@Html.ValidationMessage("MainComplaint", null, new { @class = "field-validation-error" })</div>
+                                <div class="field"><label class="label" for="as-s">Symptoms</label><textarea class="input" id="as-s" name="Symptoms" rows="2" maxlength="2000" dir="auto">@f.Symptoms</textarea></div>
+                                <div class="field"><label class="label" for="as-o">Onset</label><input class="input" id="as-o" name="Onset" value="@f.Onset" maxlength="200" dir="auto" placeholder="e.g. since the morning" /></div>
+                            </div>
+                        </fieldset>
+                        <fieldset class="hc-fieldset">
+                            <legend>Vital signs</legend>
+                            <div class="form-grid form-grid--4">
+                                <div class="field"><label class="label" for="as-t">Temperature °C</label><input class="input" id="as-t" name="TemperatureC" value="@f.TemperatureC" inputmode="decimal" type="number" step="0.1" min="30" max="45" />@Html.ValidationMessage("TemperatureC", null, new { @class = "field-validation-error" })</div>
+                                <div class="field"><label class="label" for="as-hr">Heart rate</label><input class="input" id="as-hr" name="Pulse" value="@f.Pulse" type="number" min="20" max="250" />@Html.ValidationMessage("Pulse", null, new { @class = "field-validation-error" })</div>
+                                <div class="field"><label class="label" for="as-rr">Respiratory rate</label><input class="input" id="as-rr" name="RespiratoryRate" value="@f.RespiratoryRate" type="number" min="4" max="80" />@Html.ValidationMessage("RespiratoryRate", null, new { @class = "field-validation-error" })</div>
+                                <div class="field"><label class="label" for="as-sp">SpO₂ %</label><input class="input" id="as-sp" name="SpO2" value="@f.SpO2" type="number" min="50" max="100" />@Html.ValidationMessage("SpO2", null, new { @class = "field-validation-error" })</div>
+                                <div class="field"><label class="label" for="as-bps">BP systolic</label><input class="input" id="as-bps" name="Systolic" value="@f.Systolic" type="number" min="40" max="250" />@Html.ValidationMessage("Systolic", null, new { @class = "field-validation-error" })</div>
+                                <div class="field"><label class="label" for="as-bpd">BP diastolic</label><input class="input" id="as-bpd" name="Diastolic" value="@f.Diastolic" type="number" min="20" max="160" />@Html.ValidationMessage("Diastolic", null, new { @class = "field-validation-error" })</div>
+                                <div class="field"><label class="label" for="as-w">Weight kg</label><input class="input" id="as-w" name="WeightKg" value="@f.WeightKg" type="number" step="0.1" min="2" max="250" />@Html.ValidationMessage("WeightKg", null, new { @class = "field-validation-error" })</div>
+                                <div class="field"><label class="label" for="as-p">Pain 0–10</label><input class="input" id="as-p" name="PainScore" value="@f.PainScore" type="number" min="0" max="10" />@Html.ValidationMessage("PainScore", null, new { @class = "field-validation-error" })</div>
+                            </div>
+                            @if (!rangesSet) { <p class="hint">No alert ranges are configured (Facilities &amp; setup → Alert ranges), so THRYD flags no reading.</p> }
+                            @if (Model.Warnings.Count > 0) { <label class="hc-check"><input type="checkbox" name="ConfirmOutOfRange" value="true" /> I confirm these readings</label> }
+                        </fieldset>
+                        <fieldset class="hc-fieldset">
+                            <legend>Examination</legend>
+                            <div class="form-grid form-grid--2">
+                                <div class="field"><label class="label" for="as-avpu">Consciousness (AVPU)</label>
+                                    <select class="select" id="as-avpu" name="Avpu"><option value="">Not recorded</option>@foreach (var a in Enum.GetValues<AvpuLevel>()) { <option value="@a" selected="@(f.Avpu == a)">@ClinicDayLabels.Avpu(a)</option> }</select></div>
+                                <div class="field"><span class="label">Visible injury</span><label class="hc-check"><input type="checkbox" name="VisibleInjury" value="true" checked="@f.VisibleInjury" /> Yes</label></div>
+                                <div class="field hc-span"><label class="label" for="as-inj">Injury description</label><input class="input" id="as-inj" name="InjuryDescription" value="@f.InjuryDescription" maxlength="1000" dir="auto" /></div>
+                                <div class="field hc-span"><label class="label" for="as-obs">Observations</label><textarea class="input" id="as-obs" name="Observations" rows="3" maxlength="2000" dir="auto">@f.Observations</textarea></div>
+                            </div>
+                        </fieldset>
+                        <fieldset class="hc-fieldset">
+                            <legend>Decision</legend>
+                            <div class="form-grid form-grid--2">
+                                <div class="field"><label class="label" for="as-urg">Urgency</label>
+                                    <select class="select" id="as-urg" name="Urgency">@foreach (var u in Enum.GetValues<ClinicUrgency>()) { <option value="@u" selected="@(f.Urgency == u)">@ClinicDayLabels.Urgency(u)</option> }</select></div>
+                                <div class="field"><label class="label" for="as-dec">Next step</label>
+                                    <select class="select" id="as-dec" name="Decision">@foreach (var d in Enum.GetValues<AssessmentDecision>()) { <option value="@d" selected="@(f.Decision == d)">@ClinicDayLabels.Decision(d)</option> }</select>
+                                    @Html.ValidationMessage("Decision", null, new { @class = "field-validation-error" })</div>
+                            </div>
+                        </fieldset>
+                        <div class="hc-form__foot"><button class="btn btn--primary" type="submit">@Ui.Icon("check")Save assessment</button></div>
+                    </form>
+                </section>
+            }
+            <section class="card" aria-labelledby="as-list">
+                <div class="card__head"><h2 class="card__title" id="as-list">@Ui.Icon("list")Assessments on this visit</h2></div>
+                <div class="card__body">
+                    @if (Model.Assessments.Count == 0) { <p class="hc-muted">None recorded yet.</p> }
+                    else
+                    {
+                        <ol class="hc-timeline">
+                            @foreach (var a in Model.Assessments)
+                            {
+                                <li>
+                                    <strong>@ClinicDayKit.Time(a.At)</strong> <span class="hc-muted">@a.By</span> · <span class="hc-urg @ClinicDayLabels.UrgencyCss(a.Urgency)">@ClinicDayLabels.Urgency(a.Urgency)</span> · @ClinicDayLabels.Decision(a.Decision)
+                                    @if (a.Complaint is { } c) { <p dir="auto"><strong>Complaint:</strong> @c</p> }
+                                    @if (a.Symptoms is { } s) { <p dir="auto"><strong>Symptoms:</strong> @s</p> }
+                                    @if (a.Onset is { } o) { <p dir="auto"><strong>Onset:</strong> @o</p> }
+                                    <p><partial name="~/Views/HealthClinic/Day/_Vitals.cshtml" model="a.Vitals" />@(a.WeightKg is { } w ? $" · weight {w:0.0} kg" : "") @(a.Avpu is { } av ? $" · {ClinicDayLabels.Avpu(av)}" : "")@if (a.OutOfRangeConfirmed) { <span class="hc-pill hc-pill--warn">Out of range, confirmed</span> }</p>
+                                    @if (a.VisibleInjury) { <p dir="auto"><strong>Injury:</strong> @(a.Injury ?? "visible injury")</p> }
+                                    @if (a.Observations is { } ob) { <p dir="auto">@ob</p> }
+                                </li>
+                            }
+                        </ol>
+                    }
+                </div>
+            </section>
+        </div>
+        <aside class="hc-stack">
+            <section class="card" aria-labelledby="as-proc">
+                <div class="card__head"><h2 class="card__title" id="as-proc">@Ui.Icon("alert-triangle")Emergency procedure</h2></div>
+                <div class="card__body">
+                    <p><a class="btn btn--danger" href="tel:@(Model.Clinic.Profile.AmbulanceNumber ?? "123")">Ambulance @(Model.Clinic.Profile.AmbulanceNumber ?? "123")</a> <a class="btn btn--secondary" href="/clinic/visits/@Model.Visit.VisitId/emergency">Emergency panel</a></p>
+                    @if (Model.Clinic.Profile.EmergencyProcedure is { } proc) { <div class="hc-procedure" dir="auto">@proc</div> } else { <p class="hc-muted">No emergency procedure is recorded.</p> }
+                </div>
+            </section>
+            <section class="card" aria-labelledby="as-ranges">
+                <div class="card__head"><h2 class="card__title" id="as-ranges">Alert ranges</h2></div>
+                <div class="card__body">
+                    <table class="table hc-table hc-table--counts">
+                        <tbody>@foreach (var r in Model.Alerts) { <tr><th scope="row">@r.Label</th><td>@(r.Low is null && r.High is null ? "Not configured" : $"{r.Low?.ToString("0.#") ?? "–"} – {r.High?.ToString("0.#") ?? "–"}")</td></tr> }</tbody>
+                    </table>
+                </div>
+            </section>
+        </aside>
+    </div>
+</div>

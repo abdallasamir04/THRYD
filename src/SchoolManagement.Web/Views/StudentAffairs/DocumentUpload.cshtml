@@ -1,0 +1,67 @@
+@model DocumentUploadForm
+@* Add a document to a student's file (or to an application): a scan, or the note that a paper copy was received. *@
+@{
+    var modal = Context.Request.IsAjax();
+    if (modal) { Layout = null; }
+    else { ViewData["Title"] = "Add document"; ViewData["Nav"] = "StudentAffairs"; }
+}
+<div class="@(modal ? "modal__content saf-form" : "card form-page saf-form")">
+    <form action="/student-affairs/documents/upload" method="post" enctype="multipart/form-data" asp-antiforgery="true" data-ajax-form="@(modal ? "" : null)" data-loading style="display:contents">
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon("upload", "icon--lg")</span>
+            <div><h2 class="modal__title">@Model.TypeName</h2><p class="modal__sub" dir="auto">@Model.OwnerName</p></div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body">
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px"></div>
+            <input type="hidden" asp-for="StudentId" />
+            <input type="hidden" asp-for="ApplicationId" />
+            <input type="hidden" asp-for="TypeId" />
+            <input type="hidden" asp-for="TypeName" />
+            <input type="hidden" asp-for="OwnerName" />
+            <input type="hidden" asp-for="TracksExpiry" />
+            <input type="hidden" asp-for="RecordsComputerIssued" />
+            <div class="form-grid">
+                <div class="field">
+                    <label class="label" for="doc-file">File (PDF, PNG or JPG, up to 15 MB)</label>
+                    <input class="input" type="file" id="doc-file" name="File" accept="@StudentDocumentFiles.Accept" />
+                    <span asp-validation-for="File" class="field-validation-error"></span>
+                </div>
+                <label class="switch"><input type="checkbox" name="PaperOnly" value="true" /><span class="switch__track" aria-hidden="true"></span><span>Paper copy received (no scan)</span></label>
+                <label class="switch"><input type="checkbox" name="OriginalSeen" value="true" /><span class="switch__track" aria-hidden="true"></span><span>I saw the original</span></label>
+                <div class="form-grid form-grid--2">
+                    <div class="field">
+                        <label class="label" asp-for="DocumentNumber">Document number</label>
+                        <input class="input" asp-for="DocumentNumber" maxlength="60" />
+                    </div>
+                    @if (Model.TracksExpiry)
+                    {
+                        <div class="field">
+                            <label class="label" for="ExpiryDate">Expiry date</label>
+                            <input class="input picker" type="date" id="ExpiryDate" name="ExpiryDate" value="@SaUi.Iso(Model.ExpiryDate)" />
+                        </div>
+                    }
+                </div>
+                @if (Model.RecordsComputerIssued)
+                {
+                    <div class="field">
+                        <label class="label" for="ComputerIssued">Computer-issued copy (مميكنة)?</label>
+                        <select class="select" id="ComputerIssued" name="ComputerIssued">
+                            <option value="" selected="@(string.IsNullOrEmpty(Model.ComputerIssued))">Not recorded</option>
+                            <option value="yes" selected="@(Model.ComputerIssued == "yes")">Yes, computer-issued</option>
+                            <option value="no" selected="@(Model.ComputerIssued == "no")">No, handwritten or older form</option>
+                        </select>
+                    </div>
+                }
+                <div class="field">
+                    <label class="label" asp-for="Note">Note</label>
+                    <input class="input" asp-for="Note" dir="auto" maxlength="500" />
+                </div>
+            </div>
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Cancel</button> }
+            <button class="btn btn--primary" type="submit">@Ui.Icon("check")Save</button>
+        </div>
+    </form>
+</div>

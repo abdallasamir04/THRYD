@@ -90,7 +90,7 @@ public static class StudentCredentialsWorkbook
         wb.Properties.Author = "";
         wb.Properties.Company = "";
         wb.Properties.Title = "Student login credentials";
-        var local = SchoolTime.Current.ToLocal(summary.GeneratedAtUtc).ToString("yyyy-MM-dd HH:mm", C);
+        var local = SchoolTime.Current.ToLocal(summary.GeneratedAtUtc).ToString("yyyy-MM-dd " + TimeText.Pattern, C);
         var names = SheetNames(classes);
         var byClass = issued.GroupBy(r => r.ClassId).ToDictionary(g => g.Key, g => g
             .OrderBy(r => r.ListNumber ?? int.MaxValue).ThenBy(r => r.FullName, StringComparer.OrdinalIgnoreCase).ToList());

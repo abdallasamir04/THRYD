@@ -1,0 +1,75 @@
+@model SchoolManagement.Web.Services.HealthClinic.DailyLogPage
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → the daily clinic log (VisitsView): the day's visits with their times and outcomes. A complaint category is
+    shown only for visits recorded with, and still covered by, the clinic-records consent. Dose and injury counts appear only
+    for readers who hold those permissions. The PDF is logged as a print.
+*@
+@{
+    ViewData["Title"] = "Daily clinic log · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    var iso = Model.Date.ToString("yyyy-MM-dd");
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("daily-log")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li>Daily log</li></ol>
+            <h1 class="page-title">Daily clinic log</h1>
+            <p class="page-sub">@Model.Date.ToString("dddd d MMMM yyyy")</p>
+        </div>
+        <div class="page-head__actions"><a class="btn btn--secondary" href="/clinic/daily-log/pdf?date=@iso" rel="nofollow">@Ui.Icon("file-pdf")Print (PDF)</a></div>
+    </div>
+
+    <section class="card">
+        <form class="hc-filters hc-filters--top" method="get" action="/clinic/daily-log">
+            <div class="field"><label class="label" for="dl-date">Day</label><input class="input picker" type="date" id="dl-date" name="date" value="@iso" /></div>
+            <button class="btn btn--secondary" type="submit">@Ui.Icon("filter")Show</button>
+        </form>
+        <div class="hc-stats">
+            <div class="summary-tile"><span class="summary-tile__value">@Model.Visits.Count</span><span class="summary-tile__label">Visits</span></div>
+            <div class="summary-tile"><span class="summary-tile__value">@Model.SentHome</span><span class="summary-tile__label">Sent home</span></div>
+            <div class="summary-tile"><span class="summary-tile__value">@Model.StillOpen</span><span class="summary-tile__label">Still open</span></div>
+            @if (Model.Injuries is { } inj) { <div class="summary-tile"><span class="summary-tile__value">@inj</span><span class="summary-tile__label">Injury reports</span></div> }
+        </div>
+        @if (Model.Visits.Count == 0)
+        {
+            <div class="empty"><span class="empty__icon">@Ui.Icon("inbox")</span><p class="empty__title">No visits on this day</p></div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table table--stack hc-table">
+                    <thead><tr><th scope="col">Visit</th><th scope="col">Student</th><th scope="col">Arrived</th><th scope="col">Left</th><th scope="col">Status</th><th scope="col">Outcome</th><th scope="col">Complaint</th></tr></thead>
+                    <tbody>
+                        @foreach (var v in Model.Visits)
+                        {
+                            <tr>
+                                <td data-label="Visit"><a href="/clinic/visits/@v.Id">@v.Number</a></td>
+                                <td data-label="Student"><span dir="auto">@v.StudentName</span><div class="person__meta">@(v.ClassName ?? HealthLabels.NotRecorded)</div></td>
+                                <td data-label="Arrived" class="nowrap">@ClinicVisitLabels.Time(v.ArrivedAt)</td>
+                                <td data-label="Left" class="nowrap">@(v.LeftAt is { } l ? ClinicVisitLabels.Time(l) : "—")</td>
+                                <td data-label="Status"><span class="hc-pill @ClinicVisitLabels.StatusTone(v.Status)">@ClinicVisitLabels.Status(v.Status)</span></td>
+                                <td data-label="Outcome">@(v.Disposition is null ? "—" : ClinicVisitLabels.Disposition(v.Disposition))</td>
+                                <td data-label="Complaint">@if (v.OperationalOnly) { <span class="hc-pill">Operational record only</span> } else { <span dir="auto">@(v.ComplaintCategory ?? "—")</span> }</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    @if (Model.Doses is { } doses)
+    {
+        <section class="card" aria-labelledby="dl-doses">
+            <div class="card__head"><h2 class="card__title" id="dl-doses">@Ui.Icon("list-checks")Medication administration</h2></div>
+            <div class="card__body">
+                @if (doses.Count == 0) { <p class="hc-muted">No dose recorded on this day.</p> }
+                else { <ul class="hc-list">@foreach (var (o, n) in doses) { <li>@MedicationLabels.Outcome(o): @n</li> }</ul> }
+            </div>
+        </section>
+    }
+</div>

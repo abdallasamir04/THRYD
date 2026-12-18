@@ -1,0 +1,16 @@
+@model (string Current, SchoolPolicyRights Rights)
+@* School Policies sections, for people who manage policies: Policies, Categories (Add and edit policies), Permissions (Super Admin). *@
+@if (Model.Rights.Manage || Model.Rights.SuperAdmin)
+{
+    <nav class="segmented pol-nav" aria-label="School Policies sections">
+        <a href="/school-policies" aria-current="@(Model.Current == "policies" ? "page" : null)">@Ui.Icon("file-text")Policies</a>
+        @if (Model.Rights.Manage)
+        {
+            <a href="/school-policies/categories" aria-current="@(Model.Current == "categories" ? "page" : null)">@Ui.Icon("folder")Categories</a>
+        }
+        @if (Model.Rights.SuperAdmin)
+        {
+            <a href="/school-policies/permissions" aria-current="@(Model.Current == "permissions" ? "page" : null)">@Ui.Icon("lock")Permissions</a>
+        }
+    </nav>
+}

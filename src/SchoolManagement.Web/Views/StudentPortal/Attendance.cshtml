@@ -33,7 +33,8 @@
             {
                 <tr>
                     <td>@r.Date.ToString("ddd d MMM yyyy")</td>
-                    <td>@if (r.Status == ArrivalStatus.Absent) { <span class="badge badge--error">Absent</span> }
+                    <td>@if (r.Status == ArrivalStatus.Absent && r.ExcusedMedical) { <span class="badge badge--info">Absent (excused – medical)</span> }
+                        else if (r.Status == ArrivalStatus.Absent) { <span class="badge badge--error">Absent</span> }
                         else if (r.Late == LateStatus.Late) { <span class="badge badge--warning">Late</span> }
                         else { <span class="badge badge--success">Present</span> }</td>
                     <td>@(r.ArrivalTime is { } t ? t.ToString("h:mm tt") : "—")</td>

@@ -76,7 +76,7 @@
             if (dateEl.parentNode && dateEl.parentNode.setAttribute) dateEl.parentNode.setAttribute("title", weekday + ", " + w.d + " " + MONTHS[w.mo - 1] + " " + w.y);
         }
         if (timeEl) {
-            var hm = pad(h12) + ":" + pad(w.mi);
+            var hm = h12 + ":" + pad(w.mi);
             if (hmsEl && ampmEl && secEl) { hmsEl.textContent = hm; secEl.textContent = ":" + pad(w.s); ampmEl.textContent = ampm; }
             else timeEl.textContent = hm + ":" + pad(w.s) + " " + ampm;
             timeEl.setAttribute("datetime", w.y + "-" + pad(w.mo) + "-" + pad(w.d) + "T" + pad(w.h) + ":" + pad(w.mi) + ":" + pad(w.s) + label.slice(3));
@@ -85,7 +85,7 @@
         // Other displays of the same school time (e.g. the dashboard hero): "15 Nov 2026 · 08:16 PM", same tick, no second timer.
         var others = document.querySelectorAll("[data-school-now]");
         for (var i = 0; i < others.length; i++)
-            others[i].textContent = w.d + " " + MONTHS[w.mo - 1].slice(0, 3) + " " + w.y + " · " + pad(h12) + ":" + pad(w.mi) + " " + ampm;
+            others[i].textContent = w.d + " " + MONTHS[w.mo - 1].slice(0, 3) + " " + w.y + " · " + h12 + ":" + pad(w.mi) + " " + ampm;
         return w;
     }
 

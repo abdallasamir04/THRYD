@@ -1,0 +1,179 @@
+@model PolicyListPage
+@*
+    School Administration → School Policies. People who manage policies see every policy (draft, published, archived) with
+    four figures, the category bar, search and filters, and the Add policy action; everyone else sees the published policies
+    only (the same list, without status filters or figures). Styles: school-policies.css (pol-*), on the shared kpis / card /
+    table / badge classes.
+*@
+@{
+    ViewData["Title"] = "School Policies";
+    ViewData["Nav"] = "SchoolPolicies";
+    var q = Model.Query;
+    var r = Model.Rights;
+    string Url(int? category = null, bool keepCategory = false)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(q.Search)) parts.Add("search=" + Uri.EscapeDataString(q.Search));
+        var c = keepCategory ? q.Category : category;
+        if (c is not null) parts.Add("category=" + c);
+        if (q.Status is not null) parts.Add("status=" + q.Status);
+        if (q.Review is not null) parts.Add("review=" + q.Review);
+        if (q.Sort != PolicySort.Updated) parts.Add("sort=" + q.Sort);
+        return "/school-policies" + (parts.Count > 0 ? "?" + string.Join("&", parts) : "");
+    }
+    var allCount = r.Manager ? Model.Total : Model.Published;
+}
+@section Head { <link rel="stylesheet" href="~/css/school-policies.css" asp-append-version="true" /> }
+
+<div class="pol-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><span aria-current="page">School Policies</span></li></ol>
+            <h1 class="page-title">School Policies</h1>
+            <p class="page-sub">@(r.Manager
+                ? "The school's policies: write and review them as drafts, publish them for every staff member, archive the ones no longer in force."
+                : "The school's policies in force. Open a policy to read it in full.")</p>
+        </div>
+        @if (r.Manage)
+        {
+            <div class="page-head__actions">
+                <a class="btn btn--primary btn--lg" href="/school-policies/new">@Ui.Icon("plus")Add policy</a>
+            </div>
+        }
+    </div>
+    <partial name="~/Views/SchoolPolicies/_Nav.cshtml" model="@(("policies", r))" />
+
+    @if (r.Manager)
+    {
+        <ul class="kpis pol-kpis" aria-label="Policy totals">
+            <li class="kpi kpi--teal">
+                <span class="kpi__icon">@Ui.Icon("check-circle")</span>
+                <p class="kpi__label">Published</p>
+                <p class="kpi__value">@Ui.Count(Model.Published)</p>
+                <p class="kpi__meta">Read by every staff member</p>
+            </li>
+            <li class="kpi kpi--orange">
+                <span class="kpi__icon">@Ui.Icon("pencil")</span>
+                <p class="kpi__label">Drafts</p>
+                <p class="kpi__value">@Ui.Count(Model.Drafts)</p>
+                <p class="kpi__meta">Not visible to staff yet</p>
+            </li>
+            <li class="kpi kpi--warn">
+                <span class="kpi__icon">@Ui.Icon("calendar")</span>
+                <p class="kpi__label">Review due</p>
+                <p class="kpi__value">@Ui.Count(Model.ReviewDue)</p>
+                <p class="kpi__meta">Within @SchoolPolicyService.ReviewSoonDays days or overdue</p>
+            </li>
+            <li class="kpi">
+                <span class="kpi__icon">@Ui.Icon("inbox")</span>
+                <p class="kpi__label">Archived</p>
+                <p class="kpi__value">@Ui.Count(Model.Archived)</p>
+                <p class="kpi__meta">No longer in force</p>
+            </li>
+        </ul>
+    }
+
+    @if (Model.Categories.Count > 0)
+    {
+        <nav class="pol-cats" aria-label="Categories">
+            <a href="@Url()" aria-current="@(q.Category is null ? "true" : null)">All<span class="pol-cats__n">@Ui.Count(allCount)</span></a>
+            @foreach (var c in Model.Categories)
+            {
+                <a href="@Url(c.Id)" aria-current="@(q.Category == c.Id ? "true" : null)" dir="auto">@c.Name<span class="pol-cats__n">@Ui.Count(c.Count)</span></a>
+            }
+        </nav>
+    }
+
+    <section class="card table-card" aria-labelledby="pol-list-title">
+        <form class="toolbar pol-toolbar" method="get" action="/school-policies" role="search" aria-label="Search policies">
+            @if (q.Category is not null) { <input type="hidden" name="category" value="@q.Category" /> }
+            <div class="toolbar__search input-icon">
+                @Ui.Icon("search")
+                <input class="input" type="search" name="search" value="@q.Search" placeholder="Title, reference or words in the policy…" aria-label="Search policies" dir="auto" />
+            </div>
+            @if (r.Manager)
+            {
+                <select class="select toolbar__filter" name="status" aria-label="Status" data-autosubmit>
+                    <option value="">All statuses</option>
+                    @foreach (var s in Enum.GetValues<SchoolPolicyStatus>()) { <option value="@s" selected="@(q.Status == s)">@PolicyUi.Status(s)</option> }
+                </select>
+                <select class="select toolbar__filter" name="review" aria-label="Review" data-autosubmit>
+                    <option value="">Any review date</option>
+                    <option value="due" selected="@(q.Review == "due")">Review due (@SchoolPolicyService.ReviewSoonDays days)</option>
+                </select>
+            }
+            <select class="select toolbar__filter" name="sort" aria-label="Order" data-autosubmit>
+                <option value="Updated" selected="@(q.Sort == PolicySort.Updated)">Recently updated</option>
+                <option value="Title" selected="@(q.Sort == PolicySort.Title)">Title A–Z</option>
+                <option value="Review" selected="@(q.Sort == PolicySort.Review)">Review date</option>
+            </select>
+            <div class="toolbar__end">
+                <button class="btn btn--primary btn--sm" type="submit">@Ui.Icon("search", "icon--sm")Search</button>
+                @if (q.HasFilters) { <a class="btn btn--ghost btn--sm" href="/school-policies">@Ui.Icon("x", "icon--sm")Clear</a> }
+            </div>
+        </form>
+
+        <h2 class="visually-hidden" id="pol-list-title">Policies</h2>
+        @if (Model.Rows.Count == 0)
+        {
+            <div class="empty">
+                <span class="empty__icon">@Ui.Icon("file-text")</span>
+                @if (q.HasFilters)
+                {
+                    <p class="empty__title">No policies match this search</p>
+                    <p class="empty__text">Change or clear the filters.</p>
+                }
+                else if (r.Manager)
+                {
+                    <p class="empty__title">No policies yet</p>
+                    <p class="empty__text">@(r.Manage ? "Add the first policy. It starts as a draft that only policy managers see." : "Policies appear here once someone adds them.")</p>
+                    @if (r.Manage) { <div class="empty__actions"><a class="btn btn--primary" href="/school-policies/new">@Ui.Icon("plus")Add policy</a></div> }
+                }
+                else
+                {
+                    <p class="empty__title">No published policies yet</p>
+                    <p class="empty__text">Policies appear here when the school publishes them.</p>
+                }
+            </div>
+        }
+        else
+        {
+            <p class="pol-count">@Ui.Plural(Model.Rows.Count, "policy", "policies")</p>
+            <div class="table-wrap">
+                <table class="table table--stack table--stack-md pol-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Policy</th>
+                            <th scope="col">Category</th>
+                            @if (r.Manager) { <th scope="col">Status</th> }
+                            <th scope="col">Dates</th>
+                            <th scope="col">Responsible</th>
+                            <th scope="col">Updated</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in Model.Rows)
+                        {
+                            var due = p.ReviewDue(Model.Today);
+                            <tr>
+                                <td data-label="Policy" class="pol-table__policy">
+                                    <a class="pol-title" href="/school-policies/@p.Id" dir="auto">@p.Title</a>
+                                    <span class="pol-ref">@p.Reference @if (p.Attachments > 0) { <span class="pol-ref__files" title="@Ui.Plural(p.Attachments, "attachment", "attachments")">@Ui.Icon("paperclip", "icon--sm")@p.Attachments</span> }</span>
+                                    <span class="pol-summary" dir="auto">@p.Summary</span>
+                                </td>
+                                <td data-label="Category" class="pol-table__cat" dir="auto">@p.Category</td>
+                                @if (r.Manager) { <td data-label="Status"><span class="@PolicyUi.Badge(p.Status)">@PolicyUi.Status(p.Status)</span></td> }
+                                <td data-label="Dates" class="pol-table__dates">
+                                    <span class="pol-date"><span class="pol-date__k">Effective</span>@if (p.EffectiveDate is null) { <span class="faint">@PolicyUi.NotRecorded</span> } else { <span>@PolicyUi.Day(p.EffectiveDate)</span> }</span>
+                                    <span class="pol-date"><span class="pol-date__k">Review</span>@if (p.ReviewDate is null) { <span class="faint">@PolicyUi.NotRecorded</span> } else { <span>@PolicyUi.Day(p.ReviewDate)</span> }@if (due) { <span class="badge badge--warning pol-due">@(p.ReviewDate < Model.Today ? "Overdue" : "Due soon")</span> }</span>
+                                </td>
+                                <td data-label="Responsible" class="pol-table__who" dir="auto">@if (p.Responsible is null) { <span class="faint">@PolicyUi.NotRecorded</span> } else { @p.Responsible }</td>
+                                <td data-label="Updated" class="nowrap"><time datetime="@p.UpdatedAt.ToString("O")" title="@Ui.DateTime(p.UpdatedAt)">@Ui.Date(p.UpdatedAt)</time></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>

@@ -1,0 +1,54 @@
+@model SchoolManagement.Web.Controllers.ClinicPickPage
+@using SchoolManagement.Web.Services.HealthClinic
+@* Health & Clinic → choose the student for a Phase 1d form (the form itself checks the permission and consent again). *@
+@{
+    ViewData["Title"] = $"{Model.Title} · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    var sep = Model.Action.Contains('?') ? "&" : "?";
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@Model.Tab" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li>@Model.Title</li></ol>
+            <h1 class="page-title">@Model.Title</h1>
+            <p class="page-sub">Find the student by name or list number.</p>
+        </div>
+    </div>
+
+    <section class="card">
+        <div class="card__body">
+            <form class="hc-board-search" method="get" action="@Model.Action.Split('?')[0]" role="search">
+                @if (Model.Action.Contains('?'))
+                {
+                    foreach (var pair in Model.Action.Split('?')[1].Split('&'))
+                    {
+                        var kv = pair.Split('=');
+                        <input type="hidden" name="@kv[0]" value="@(kv.Length > 1 ? kv[1] : "")" />
+                    }
+                }
+                <label class="label" for="pick-q">Student</label>
+                <input class="input" type="search" id="pick-q" name="q" value="@Model.Term" maxlength="100" dir="auto" autofocus />
+                <button class="btn btn--secondary" type="submit">@Ui.Icon("search")Find</button>
+            </form>
+            @if (Model.Term is not null && Model.Results.Count == 0)
+            {
+                <p class="hc-muted">No active student matches.</p>
+            }
+            @if (Model.Results.Count > 0)
+            {
+                <ul class="hc-results">
+                    @foreach (var r in Model.Results)
+                    {
+                        <li class="hc-result">
+                            <a href="@(Model.Target + r.Id)"><span dir="auto">@r.FullName</span></a>
+                            <span class="hc-muted">@(r.ClassName ?? HealthLabels.NotRecorded)@(r.ListNumber is { } n ? $" · No. {n}" : "")</span>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </section>
+</div>

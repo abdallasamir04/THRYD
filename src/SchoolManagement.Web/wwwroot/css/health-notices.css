@@ -1,0 +1,37 @@
+/*
+    Health & Clinic staff notices outside the clinic (icons in rosters and registers, the reveal dialog, the printed list).
+    Only the minimum notice and action are ever shown; the icon itself carries no health information.
+*/
+.hn-icon {
+    display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px; padding: 0; margin-inline-start: 6px;
+    border: 1px solid var(--color-warning); border-radius: 999px; background: var(--color-warning-soft); color: var(--color-warning-ink);
+    cursor: pointer; vertical-align: middle;
+}
+.hn-icon:hover { filter: brightness(0.96); }
+.hn-icon:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.hn-icon .icon { width: 15px; height: 15px; }
+@media (pointer: coarse) { .hn-icon { width: 36px; height: 36px; } }
+
+.hn-unavailable {
+    display: flex; align-items: center; gap: 8px; margin: 0 0 10px; padding: 8px 12px; border-radius: var(--radius-md, 10px);
+    border: 1px solid var(--color-warning); background: var(--color-warning-soft); color: var(--color-warning-ink); font-weight: 600; font-size: 0.88rem;
+}
+
+.hn-dialog { width: min(480px, calc(100vw - 24px)); }
+.hn-dialog__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.hn-dialog__item { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--color-border); background: var(--color-surface-soft); }
+.hn-dialog__notice { margin: 0; font-weight: 700; }
+.hn-dialog__action { margin: 4px 0 0; }
+.hn-dialog__meta { margin: 6px 0 0; color: var(--color-text-muted); font-size: 0.82rem; }
+.hn-dialog__foot-note { margin: 12px 0 0; color: var(--color-text-muted); font-size: 0.82rem; }
+
+/* The printable list (its own page, no layout). */
+.hn-print { font-family: system-ui, "Segoe UI", Arial, sans-serif; color: #111; background: #fff; margin: 24px; }
+.hn-print__head h1 { font-size: 1.3rem; margin: 0 0 4px; }
+.hn-print__head p { margin: 0 0 4px; }
+.hn-print__note { font-weight: 600; }
+.hn-print__button { margin: 8px 0 16px; padding: 6px 14px; font: inherit; cursor: pointer; }
+.hn-print__table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.hn-print__table th, .hn-print__table td { border: 1px solid #999; padding: 6px 8px; text-align: start; vertical-align: top; }
+.hn-print__table th { background: #eee; }
+@media print { .hn-print { margin: 0; } .hn-print__button { display: none; } .hn-print__table tr { break-inside: avoid; } }

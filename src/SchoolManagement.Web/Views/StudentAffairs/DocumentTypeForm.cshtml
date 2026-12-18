@@ -1,0 +1,72 @@
+@model DocumentTypeForm
+@{
+    var modal = Context.Request.IsAjax();
+    var heading = Model.Id is null ? "Add document type" : "Edit document type";
+    if (modal) { Layout = null; }
+    else { ViewData["Title"] = heading; ViewData["Nav"] = "StudentAffairs"; }
+}
+@if (!modal)
+{
+    @section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+}
+<div class="@(modal ? "modal__content saf-form" : "card form-page saf-form")">
+    <form action="/student-affairs/settings/document-types" method="post" asp-antiforgery="true" data-ajax-form="@(modal ? "" : null)" data-loading style="display:contents">
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon("file-check", "icon--lg")</span>
+            <div><h2 class="modal__title">@heading</h2><p class="modal__sub">A kind of document kept in the student's file.</p></div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body">
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px"></div>
+            <input type="hidden" asp-for="Id" />
+            <div class="form-grid saf-form-grid">
+                <div class="field">
+                    <label class="label" asp-for="Name">Name <span class="req" aria-hidden="true">*</span></label>
+                    <input class="input" asp-for="Name" maxlength="100" data-autofocus />
+                    <span asp-validation-for="Name" class="field-validation-error"></span>
+                </div>
+                <div class="field" style="grid-column:1/-1">
+                    <label class="label" asp-for="Description">Description</label>
+                    <input class="input" asp-for="Description" maxlength="300" />
+                </div>
+                <div class="field">
+                    <label class="label" asp-for="ResponsibleDepartment">Collected by (department, optional)</label>
+                    <input class="input" asp-for="ResponsibleDepartment" maxlength="100" dir="auto" />
+                </div>
+                <div class="field">
+                    <label class="label" asp-for="SortOrder">Order in the list</label>
+                    <input class="input" asp-for="SortOrder" type="number" min="0" max="999" />
+                </div>
+                <div class="field">
+                    <label class="label" asp-for="Applicability">Applies to</label>
+                    <select class="select" asp-for="Applicability">
+                        @foreach (var a in Enum.GetValues<DocumentApplicability>())
+                        {
+                            <option value="@a" selected="@(Model.Applicability == a)">@StudentCompleteness.ApplicabilityLabel(a)</option>
+                        }
+                    </select>
+                    <p class="hint">A type that does not apply to a student shows “Not applicable” with the reason and is not counted.</p>
+                </div>
+                <div class="field">
+                    <label class="label" asp-for="ApplicabilityNote">Condition in the school's words (optional)</label>
+                    <input class="input" asp-for="ApplicabilityNote" maxlength="300" dir="auto" />
+                </div>
+                <fieldset class="saf-fieldset" style="grid-column:1/-1">
+                <legend>Rules</legend>
+                <div class="saf-switches saf-switches--one">
+                    <label class="switch"><input type="checkbox" asp-for="IsRequired" /><span class="switch__track" aria-hidden="true"></span><span>Required for every student</span></label>
+                    <label class="switch"><input type="checkbox" asp-for="IsRecommended" /><span class="switch__track" aria-hidden="true"></span><span>Recommended (counted separately; ignored when required)</span></label>
+                    <label class="switch"><input type="checkbox" asp-for="RequiredForAdmission" /><span class="switch__track" aria-hidden="true"></span><span>Needed on an application</span></label>
+                    <label class="switch"><input type="checkbox" asp-for="TracksExpiry" /><span class="switch__track" aria-hidden="true"></span><span>Has an expiry date</span></label>
+                    <label class="switch"><input type="checkbox" asp-for="RecordsComputerIssued" /><span class="switch__track" aria-hidden="true"></span><span>Ask whether the copy is computer-issued (مميكنة)</span></label>
+                    <label class="switch"><input type="checkbox" asp-for="IsActive" /><span class="switch__track" aria-hidden="true"></span><span>Active</span></label>
+                </div>
+                </fieldset>
+            </div>
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Cancel</button> }
+            <button class="btn btn--primary" type="submit">@Ui.Icon("check")Save</button>
+        </div>
+    </form>
+</div>

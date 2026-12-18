@@ -1,0 +1,90 @@
+@model SchoolManagement.Web.Services.HealthClinic.VisitListPage
+@using SchoolManagement.Web.Services.HealthClinic
+@using SchoolManagement.Web.Services.StudentAffairs
+@*
+    Health & Clinic → Visits (VisitsView): visits of a day or a date range. The complaint category is clinical and appears only
+    while the student's clinic-records consent is valid; minimal operational records are marked.
+*@
+@{
+    ViewData["Title"] = "Visits · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    var q = Model.Query;
+    var rows = Model.Rows;
+    string Link(int page) => $"/clinic/visits?From={SaUi.Iso(q.From)}&To={SaUi.Iso(q.To)}&Status={q.Status}&Disposition={q.Disposition}&ClassId={q.ClassId}&Search={Uri.EscapeDataString(q.Search ?? "")}&Page={page}";
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("visits")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/clinic">Health &amp; Clinic</a></li><li>Visits</li></ol>
+            <h1 class="page-title">Visits</h1>
+            <p class="page-sub">Every clinic visit, newest first. Open a visit for its details and history.</p>
+        </div>
+        <div class="page-head__actions"><a class="btn btn--primary" href="/clinic/visits/new">@Ui.Icon("plus")Check in a student</a></div>
+    </div>
+
+    <section class="card">
+        <form class="hc-filters hc-filters--top" method="get" action="/clinic/visits">
+            <div class="field"><label class="label" for="f-from">From</label><input class="input picker" type="date" id="f-from" name="From" value="@SaUi.Iso(q.From)" /></div>
+            <div class="field"><label class="label" for="f-to">To</label><input class="input picker" type="date" id="f-to" name="To" value="@SaUi.Iso(q.To)" /></div>
+            <div class="field">
+                <label class="label" for="f-status">Status</label>
+                <select class="select" id="f-status" name="Status">
+                    <option value="">All</option>
+                    @foreach (var s in new[] { ClinicVisitStatus.InClinic, ClinicVisitStatus.Observation, ClinicVisitStatus.AwaitingPickup, ClinicVisitStatus.Closed, ClinicVisitStatus.Voided })
+                    { <option value="@s" selected="@(q.Status == s)">@ClinicVisitLabels.Status(s)</option> }
+                </select>
+            </div>
+            <div class="field">
+                <label class="label" for="f-disp">Outcome</label>
+                <select class="select" id="f-disp" name="Disposition">
+                    <option value="">All</option>
+                    @foreach (var d in Enum.GetValues<ClinicDisposition>()) { <option value="@d" selected="@(q.Disposition == d)">@ClinicVisitLabels.Disposition(d)</option> }
+                </select>
+            </div>
+            <div class="field">
+                <label class="label" for="f-class">Class</label>
+                <select class="select" id="f-class" name="ClassId">
+                    <option value="">All classes</option>
+                    @foreach (var (id, name) in Model.Classes) { <option value="@id" selected="@(q.ClassId == id)">@name</option> }
+                </select>
+            </div>
+            <div class="field"><label class="label" for="f-search">Student or number</label><input class="input" type="search" id="f-search" name="Search" value="@q.Search" maxlength="100" dir="auto" /></div>
+            <button class="btn btn--secondary" type="submit">@Ui.Icon("filter")Show</button>
+        </form>
+        @if (rows.Items.Count == 0)
+        {
+            <div class="empty"><span class="empty__icon">@Ui.Icon("inbox")</span><p class="empty__title">No visits match</p><p class="empty__text">Try another date or fewer filters.</p></div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table table--stack hc-table">
+                    <thead><tr><th scope="col">Visit</th><th scope="col">Student</th><th scope="col">Arrived</th><th scope="col">Left</th><th scope="col">Status</th><th scope="col">Outcome</th><th scope="col">Complaint</th></tr></thead>
+                    <tbody>
+                        @foreach (var v in rows.Items)
+                        {
+                            <tr>
+                                <td data-label="Visit"><a href="/clinic/visits/@v.Id">@v.Number</a><div class="person__meta">@ClinicVisitLabels.Source(v.Source)</div></td>
+                                <td data-label="Student"><span dir="auto">@v.StudentName</span><div class="person__meta">@(v.ClassName ?? HealthLabels.NotRecorded)</div></td>
+                                <td data-label="Arrived" class="nowrap">@ClinicVisitLabels.DateTime(v.ArrivedAt)</td>
+                                <td data-label="Left" class="nowrap">@(v.LeftAt is { } l ? ClinicVisitLabels.Time(l) : "—")</td>
+                                <td data-label="Status"><span class="hc-pill @ClinicVisitLabels.StatusTone(v.Status)">@ClinicVisitLabels.Status(v.Status)</span></td>
+                                <td data-label="Outcome">@(v.Disposition is null ? "—" : ClinicVisitLabels.Disposition(v.Disposition))</td>
+                                <td data-label="Complaint">@if (v.OperationalOnly) { <span class="hc-pill">Operational record only</span> } else { <span dir="auto">@(v.ComplaintCategory ?? "—")</span> }</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <nav class="hc-pager" aria-label="Pages">
+                <span class="hc-muted">@Ui.Plural(rows.TotalCount, "visit", "visits")</span>
+                @if (rows.Page > 1) { <a class="btn btn--ghost btn--sm" href="@Link(rows.Page - 1)">Previous</a> }
+                @if (rows.TotalPages > 1) { <span>Page @rows.Page of @rows.TotalPages</span> }
+                @if (rows.Page < rows.TotalPages) { <a class="btn btn--ghost btn--sm" href="@Link(rows.Page + 1)">Next</a> }
+            </nav>
+        }
+    </section>
+</div>

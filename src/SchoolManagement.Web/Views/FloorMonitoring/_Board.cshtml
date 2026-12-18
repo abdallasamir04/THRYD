@@ -19,7 +19,7 @@
     };
     string Minutes(int m) => m < 60 ? $"{m} min" : $"{m / 60} h {m % 60:00} min";
 }
-<div class="fmw-stack" data-updated="@Model.Now.ToString("HH:mm:ss", c)">
+<div class="fmw-stack" data-updated="@Model.Now.ToString(TimeText.PatternWithSeconds, c)">
     @if (!Model.IsSchoolDay)
     {
         <div class="notice">@Ui.Icon("info")<div class="notice__body"><strong>@(Model.Holiday is null ? "Not a school day." : $"School holiday: {Model.Holiday}.")</strong> There are no lessons to monitor on this date.</div></div>

@@ -1,0 +1,67 @@
+@model AgeRuleForm
+@{
+    var modal = Context.Request.IsAjax();
+    var heading = Model.Id is null ? "Add an admission age rule" : "Edit the admission age rule";
+    if (modal) { Layout = null; }
+    else { ViewData["Title"] = heading; ViewData["Nav"] = "StudentAffairs"; }
+}
+@if (!modal)
+{
+    @section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+}
+<div class="@(modal ? "modal__content saf-form" : "card form-page saf-form")">
+    <form action="/student-affairs/settings/age-rules" method="post" asp-antiforgery="true" data-ajax-form="@(modal ? "" : null)" data-loading style="display:contents">
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon("calendar", "icon--lg")</span>
+            <div><h2 class="modal__title">@heading</h2><p class="modal__sub">The applicant's age on the reference date (1 October unless set otherwise), inclusive, in completed years and months.</p></div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body">
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px"></div>
+            <input type="hidden" asp-for="Id" />
+            <input type="hidden" asp-for="Version" />
+            <div class="form-grid saf-form-grid">
+                <div class="field" style="grid-column:1/-1">
+                    <label class="label" asp-for="Grade">Grade <span class="req" aria-hidden="true">*</span></label>
+                    <select class="select" asp-for="Grade">
+                        <option value="">Choose…</option>
+                        @foreach (var (code, label) in GradeStage.Options()) { <option value="@code" selected="@(Model.Grade == code)">@label</option> }
+                    </select>
+                    <span asp-validation-for="Grade" class="field-validation-error"></span>
+                </div>
+                <div class="field">
+                    <label class="label" asp-for="MinYears">Minimum: years</label>
+                    <input class="input" asp-for="MinYears" type="number" min="0" max="30" />
+                    <span asp-validation-for="MinYears" class="field-validation-error"></span>
+                </div>
+                <div class="field">
+                    <label class="label" asp-for="MinMonths">and months</label>
+                    <input class="input" asp-for="MinMonths" type="number" min="0" max="11" />
+                </div>
+                <div class="field">
+                    <label class="label" asp-for="MaxYears">Maximum: years</label>
+                    <input class="input" asp-for="MaxYears" type="number" min="0" max="30" />
+                    <span asp-validation-for="MaxYears" class="field-validation-error"></span>
+                </div>
+                <div class="field">
+                    <label class="label" asp-for="MaxMonths">and months</label>
+                    <input class="input" asp-for="MaxMonths" type="number" min="0" max="11" />
+                </div>
+                <div class="field" style="grid-column:1/-1">
+                    <label class="label" asp-for="Source">Source (decree or circular) <span class="req" aria-hidden="true">*</span></label>
+                    <input class="input" asp-for="Source" maxlength="200" dir="auto" />
+                    <span asp-validation-for="Source" class="field-validation-error"></span>
+                </div>
+                <div class="field" style="grid-column:1/-1">
+                    <label class="label" asp-for="Notes">Notes (exceptions the decision allows, for example)</label>
+                    <input class="input" asp-for="Notes" maxlength="500" dir="auto" />
+                </div>
+                <label class="switch"><input type="checkbox" asp-for="IsActive" /><span class="switch__track" aria-hidden="true"></span><span>Active (applications are checked against it)</span></label>
+            </div>
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Cancel</button> }
+            <button class="btn btn--primary" type="submit">@Ui.Icon("check")Save</button>
+        </div>
+    </form>
+</div>

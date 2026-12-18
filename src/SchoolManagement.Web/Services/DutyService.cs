@@ -909,7 +909,7 @@ public sealed partial class DutyService(SchoolDbContext db, ICurrentUser current
     private static string Att(AttendanceStatus a) => a == AttendanceStatus.NotRecorded ? "attendance not recorded" : a.ToString().ToLowerInvariant();
 
     private static string Times(DutyAssignment d) =>
-        $"{d.DutyDate.ToString("d MMM yyyy", CultureInfo.InvariantCulture)} {d.StartTime:HH\\:mm}–{d.EndTime:HH\\:mm}";
+        $"{d.DutyDate.ToString("d MMM yyyy", CultureInfo.InvariantCulture)} {TimeText.Range(d.StartTime, d.EndTime)}";
 
     private static DateOnly? TryDate(string? value) =>
         DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;

@@ -2,12 +2,17 @@
 @*
     Classes → stage (KG Stages: Pre-K, KG1, KG2) or stage → group (Lower Elementary, Middle School…: one section per grade).
     Stage tabs and the page's totals on top, then a board with one column per grade: its totals, Add class (preselected
-    for that group and grade) and its class cards stacked inside it. Saves reload the page. Styles: classes.css.
+    for that group and grade) and its class cards stacked inside it. A grade that is not activated (G11, G12 until the
+    school opens them) is a locked column with no figures that opens its grade page. The grade page (/classes/grades/g11)
+    uses this view too: its state under the title, then its classes, or — not activated — the Activate panel.
+    Saves reload the page. Styles: classes.css.
 *@
 @{
     ViewData["Title"] = Model.Title;
     ViewData["Nav"] = "Classes";
     var cols = Math.Clamp(Model.Blocks.Count, 1, 3);
+    var grade = Model.Grade;
+    var locked = grade is { State.IsActive: false };
 }
 @section Head {
     <link rel="stylesheet" href="~/css/classes.css" asp-append-version="true" />
@@ -24,6 +29,23 @@
                 }
             </ol>
             <h1 class="page-title">@Model.Title</h1>
+            @if (grade is not null)
+            {
+                <p class="cls-gradestate">
+                    @if (locked)
+                    {
+                        <span class="badge badge--neutral cls-lock-badge">@Ui.Icon("lock", "icon--sm")Not activated</span>
+                    }
+                    else
+                    {
+                        <span class="badge badge--success badge--dot">Active</span>
+                        @if (grade.State.ActivatedAt is { } at)
+                        {
+                            <span class="cls-gradestate__when">Activated @SchoolTime.Current.ToLocal(at).ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)@(grade.State.ActivatedBy is { Length: > 0 } by ? $" by {by}" : "")</span>
+                        }
+                    }
+                </p>
+            }
             <p class="page-sub">@Model.Subtitle</p>
         </div>
         <div class="page-head__actions">
@@ -50,7 +72,33 @@
         </div>
     }
 
-    @{ ViewData["StatsLabel"] = $"{Model.Title} totals"; }
+    @if (locked)
+    {
+        var st = grade!.State;
+        <section class="card cls-activate" aria-labelledby="activate-title">
+            <span class="cls-activate__icon" aria-hidden="true">@Ui.Icon("lock")</span>
+            <div class="cls-activate__body">
+                <h2 class="cls-activate__title" id="activate-title">@st.Title is not activated</h2>
+                <p class="cls-activate__text">Activating @st.Title makes it available for class creation and school operations: Add class offers it, and the classes you add appear in Students, Timetables, Attendance and the dashboard. No class is created automatically.</p>
+                @if (grade.CanActivate)
+                {
+                    <form class="cls-activate__form" action="@st.ActivateHref" method="post" data-loading
+                          data-confirm="@st.Title becomes available for class creation and school operations. No class is created: you add its classes afterwards with Add class. This cannot be undone from this page."
+                          data-confirm-title="Activate @st.Title?" data-confirm-button="Activate @st.Title" data-confirm-tone="info">
+                        @Html.AntiForgeryToken()
+                        <button class="btn btn--primary" type="submit">@Ui.Icon("check-circle")Activate @st.Title</button>
+                    </form>
+                }
+                else
+                {
+                    <p class="cls-activate__note">@Ui.Icon("info", "icon--sm")<span>Only the Super Admin and staff authorized for student records can activate a grade.</span></p>
+                }
+            </div>
+        </section>
+    }
+    else
+    {
+        ViewData["StatsLabel"] = $"{Model.Title} totals";
     <partial name="_Stats" model="Model.Stats" />
 
     @if (Model.Note is not null)
@@ -62,6 +110,29 @@
         @foreach (var b in Model.Blocks)
         {
             var id = "block-" + b.Title.ToLowerInvariant().Replace(' ', '-').Replace("/", "");
+            if (b.Locked)
+            {
+                // A grade that is not activated: no figures and no Add class (nothing to count), only its state and its page.
+                <section class="cls-grade stage-block cls-grade--locked" aria-labelledby="@id">
+                    <header class="cls-grade__head">
+                        <div class="cls-grade__heading">
+                            <h2 class="cls-grade__title" id="@id"><a href="@b.OpenHref">@b.Title</a></h2>
+                            <p class="cls-grade__sub">@b.Subtitle</p>
+                        </div>
+                        <div class="stage-block__actions">
+                            <span class="badge badge--neutral cls-lock-badge">@Ui.Icon("lock", "icon--sm")Not activated</span>
+                            <a class="icon-btn icon-btn--bordered cls-grade__open" href="@b.OpenHref" title="Open @b.Subtitle" aria-label="Open @b.Subtitle">@Ui.Icon("arrow-right", "icon--sm")</a>
+                        </div>
+                    </header>
+                    <div class="cls-locked">
+                        <span class="cls-locked__icon" aria-hidden="true">@Ui.Icon("lock")</span>
+                        <p class="cls-locked__title">@b.Subtitle is locked</p>
+                        <p class="cls-locked__text">Not activated for the school yet. Activate it on its page, then add its classes.</p>
+                        <a class="btn btn--secondary btn--sm" href="@b.OpenHref">Open @b.Subtitle@Ui.Icon("arrow-right", "icon--sm")</a>
+                    </div>
+                </section>
+                continue;
+            }
             var s = ClassStats.Of(b.Classes);
             <section class="cls-grade stage-block" aria-labelledby="@id">
                 <header class="cls-grade__head">
@@ -126,4 +197,5 @@
             </section>
         }
     </div>
+    }
 </div>

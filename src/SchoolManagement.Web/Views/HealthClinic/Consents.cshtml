@@ -1,0 +1,119 @@
+@model SchoolManagement.Web.Services.HealthClinic.ClinicConsentsPage
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → a student's health consents. The clinic records purposes 6 (health data processing, with scopes) and 7
+    (standing medication); purpose 8 is reserved. Purpose 4 (emergency medical) belongs to Student Affairs and is read here.
+    Each answer is checked now (granted, not revoked, not superseded, inside its dates, scope). Opening is logged.
+*@
+@{
+    ViewData["Title"] = $"{Model.Student.FullName} · Health consents";
+    ViewData["Nav"] = "HealthClinic";
+    var s = Model.Student;
+    string Status(ConsentStatus st) => st switch { ConsentStatus.Granted => "Granted", ConsentStatus.Declined => "Declined", ConsentStatus.Requested => "Asked, no answer yet", _ => st.ToString() };
+    string Dates(ClinicConsentRow r) => $"{(r.ValidFrom is { } f ? SaUi.Day(f) : "From the answer")} – {(r.ValidUntil is { } u ? SaUi.Day(u) : "No end date")}";
+    string Scopes(string? stored)
+    {
+        var parsed = ConsentScopes.Parse(stored);
+        return parsed.Codes.Count == 0 ? "None (grants no use)" : string.Join(", ", parsed.Codes.Select(ConsentScopes.Label));
+    }
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("students")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/students">Students</a></li><li dir="auto">@s.FullName</li></ol>
+            <h1 class="page-title">Health consents</h1>
+        </div>
+    </div>
+    <partial name="~/Views/HealthClinic/_StudentHead.cshtml" model='(s, "consents")' />
+
+    @if (!Model.HasGuardian)
+    {
+        <p class="hc-banner hc-banner--warn" role="status">@Ui.Icon("alert-triangle")<span>No guardian is linked to this student in Student Affairs, so no consent can be recorded yet.</span></p>
+    }
+
+    @foreach (var line in Model.Lines)
+    {
+        var c = line.Current;
+        <section class="card" aria-labelledby="purpose-@((int)line.Purpose)">
+            <div class="card__head">
+                <div>
+                    <h2 class="card__title" id="purpose-@((int)line.Purpose)">@Ui.Icon("file-check")@ClinicConsentLabels.Purpose(line.Purpose)</h2>
+                    <p class="card__sub">@ClinicConsentLabels.Description(line.Purpose)</p>
+                </div>
+                <span class="hc-pill @(line.Check.IsValid ? "hc-pill--ok" : "hc-pill--warn")">@HealthConsentGate.Describe(line.Check.State)</span>
+            </div>
+            <div class="card__body">
+                @if (c is null)
+                {
+                    <p class="hc-muted">No consent recorded.</p>
+                }
+                else
+                {
+                    <dl class="hc-facts">
+                        <div><dt>Answer</dt><dd>@Status(c.Status)@(c.RevokedOn is { } ro ? $" · revoked {SaUi.Day(ro)}" : "")</dd></div>
+                        <div><dt>Guardian</dt><dd dir="auto">@c.GuardianName</dd></div>
+                        <div><dt>Wording version</dt><dd dir="auto">@c.WordingVersion</dd></div>
+                        <div><dt>Answered</dt><dd>@SaUi.Day(c.AnsweredOn)@(c.Method is { } m ? " · " + ConsentLabels.Method(m) : "")</dd></div>
+                        <div><dt>Valid</dt><dd>@Dates(c)</dd></div>
+                        @if (line.Purpose == ConsentScopes.ScopedPurpose) { <div><dt>Uses agreed</dt><dd>@Scopes(c.Scope)</dd></div> }
+                        @if (c.RevocationReason is not null) { <div><dt>Revocation reason</dt><dd dir="auto">@c.RevocationReason</dd></div> }
+                        <div><dt>Recorded</dt><dd>@Ui.DateTime(c.CreatedAt)@(c.RecordedBy is null ? "" : " by " + c.RecordedBy)</dd></div>
+                        <div><dt>Signed copy</dt><dd>@if (c.CopyFileId is { } fid && Model.CanOpenCopies) { <a href="/clinic/files/@fid" rel="noopener">Download (logged)</a> } else if (c.CopyFileId is not null) { <span>Kept by the clinic</span> } else { <span class="hc-muted">Not recorded</span> }</dd></div>
+                    </dl>
+                }
+                @if (Model.CanRecord && Model.HasGuardian)
+                {
+                    <div class="hc-actions">
+                        <a class="btn btn--primary btn--sm" href="/clinic/students/@s.Id/consents/new?purpose=@line.Purpose">@Ui.Icon("plus", "icon--sm")@(c is null ? "Record consent" : "Record a new answer")</a>
+                        @if (c is { Status: ConsentStatus.Granted, RevokedOn: null })
+                        {
+                            <details class="hc-details">
+                                <summary class="btn btn--ghost btn--sm">Revoke</summary>
+                                <form method="post" action="/clinic/consents/@c.Id/revoke" class="hc-form hc-form--inline"
+                                      data-confirm="Everything that depends on this consent stops at once (clinical records shown, staff notices). The answer stays in the history." data-confirm-title="Revoke this consent?" data-confirm-button="Revoke">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="studentId" value="@s.Id" />
+                                    <label class="label" for="revoked-@c.Id">Date of revocation</label>
+                                    <input class="input picker" type="date" id="revoked-@c.Id" name="revokedOn" value="@SaUi.Iso(SchoolTime.Current.Today)" required />
+                                    <label class="label" for="revoke-reason-@c.Id">Reason</label>
+                                    <input class="input" id="revoke-reason-@c.Id" name="reason" maxlength="300" required dir="auto" />
+                                    <button class="btn btn--danger btn--sm" type="submit">Revoke consent</button>
+                                </form>
+                            </details>
+                        }
+                    </div>
+                }
+                @if (line.History.Count > 1)
+                {
+                    <details class="hc-details hc-history">
+                        <summary>Earlier answers (@(line.History.Count - 1))</summary>
+                        <ul class="hc-list">
+                            @foreach (var h in line.History.Where(h => !h.IsCurrent))
+                            {
+                                <li>@Status(h.Status) · <span dir="auto">@h.GuardianName</span> · @SaUi.Day(h.AnsweredOn) · @h.WordingVersion@(h.RevokedOn is { } r ? $" · revoked {SaUi.Day(r)}" : "") · replaced @(h.SupersededAt is { } sa ? Ui.Date(sa) : "")</li>
+                            }
+                        </ul>
+                    </details>
+                }
+            </div>
+        </section>
+    }
+
+    <section class="card" aria-labelledby="purpose-4">
+        <div class="card__head">
+            <div><h2 class="card__title" id="purpose-4">@Ui.Icon("shield-check")@ConsentLabels.Purpose(ConsentPurpose.EmergencyMedical)</h2>
+                <p class="card__sub">Recorded by Student Affairs; shown here read-only.</p></div>
+        </div>
+        <div class="card__body">
+            <dl class="hc-facts">
+                <div><dt>Status</dt><dd>@ConsentLabels.State(Model.Emergency.State)</dd></div>
+                <div><dt>Guardian</dt><dd dir="auto">@(Model.Emergency.GuardianName ?? HealthLabels.NotRecorded)</dd></div>
+                <div><dt>Answered</dt><dd>@SaUi.Day(Model.Emergency.AnsweredOn)</dd></div>
+                <div><dt>Wording version</dt><dd dir="auto">@(Model.Emergency.WordingVersion ?? HealthLabels.NotRecorded)</dd></div>
+            </dl>
+        </div>
+    </section>
+</div>

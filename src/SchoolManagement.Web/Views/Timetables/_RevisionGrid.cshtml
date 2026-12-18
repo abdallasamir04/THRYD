@@ -1,0 +1,182 @@
+@model SchoolManagement.Web.Services.Timetables.Revision.RevisionTimetable
+@*
+    A revision timetable (RevisionTimetables: the school's revision PDF, read-only), designed for what it says: which day,
+    which period and time, which subject, whether it is an exam, how many periods it takes, where the breaks and free periods
+    are. Styles: the "Revision timetable" section of timetables.css (rv-*), on THRYD tokens and the subject colours
+    (SubjectColors via tt-subj--{tone}).
+    - Wide (grid): days down the side (date block + exam count), Breakfast / periods / Break across the top (number, times,
+      minutes), each session one card over the periods the PDF merges it across, with a segment per period and its time range.
+      Scrolls sideways (day column fixed) when the card is narrower than the grid; never shrinks text below readable.
+    - Narrow (agenda, container query): one card per day, sessions in time order with their times on the left.
+    An exam is a solid card with an EXAM badge (not colour alone); a session the PDF fills yellow has a flag marker (the PDF
+    gives no key, so it is only called "highlighted"). A break is a striped bar; a free period a dashed outline.
+*@
+@using SchoolManagement.Web.Services.Timetables.Revision
+@{
+    var t = Model;
+    var cols = t.Columns;
+    var today = SchoolWeek.Today;
+    // Times never break inside "9:00 AM".
+    string T(string times) => times.Replace(" AM", " AM").Replace(" PM", " PM");
+    bool NoSession(int row, int col) => t.Covering(row, col)?.Subject is null;
+    // Narrow break bars, readable period columns, a wider day column (the grid's minimum width sets when it scrolls).
+    var template = "minmax(108px, 0.85fr) " + string.Join(" ", cols.Select((c, i) =>
+        t.IsBreakBar(i) ? "48px" : c.IsBreak ? "minmax(80px, 0.8fr)" : "minmax(84px, 1fr)"));
+    // Beside a date block the grid names the day short (Mon); without one (the weekly KG timetables) in full.
+    bool HasBlock(int r) => t.Rows[r].Date is not null || t.NumbersDays;
+    string Label(RevisionCell cell)
+    {
+        var title = RevisionTimetables.SubjectTitle(cell.Subject!);
+        return $"{t.RowsLabel(cell)}, {t.ColumnsLabel(cell)} ({t.TimesLabel(cell)}): {title}"
+            + (title == cell.Subject ? "" : $" ({cell.Subject})")
+            + (cell.IsExam ? ", exam" : "") + (cell.IsHighlighted ? ", highlighted" : "")
+            + (cell.Cols > 1 ? $", {cell.Cols} periods, {t.Minutes(cell)} minutes" : "");
+    }
+
+    void DayBlock(int r)
+    {
+        var row = t.Rows[r];
+        if (row.Date is { } date)
+        {
+            <span class="rv-date" aria-hidden="true"><span class="rv-date__num">@date.Day</span><span class="rv-date__mon">@date.ToString("MMM", System.Globalization.CultureInfo.InvariantCulture)</span></span>
+        }
+        else if (t.NumbersDays)
+        {
+            <span class="rv-date rv-date--count" aria-hidden="true"><span class="rv-date__mon">Day</span><span class="rv-date__num">@(r + 1)</span></span>
+        }
+    }
+
+    void ExamCount(int r)
+    {
+        var n = t.ExamsOn(r);
+        if (n > 0) { <span class="rv-day__exams">@Ui.Icon("clipboard-check", "icon--sm")@Ui.Plural(n, "exam", "exams")</span> }
+    }
+
+    void Session(RevisionCell cell, bool agenda)
+    {
+        var code = cell.Subject!;
+        var title = RevisionTimetables.SubjectTitle(code);
+        <div class="rv-session tt-subj--@RevisionTimetables.Tone(code) @(cell.IsExam ? "is-exam" : "") @(cell.IsHighlighted ? "is-highlighted" : "") @(cell.Cols > 1 ? "is-long" : "")"
+             aria-label="@Label(cell)" title="@title@(title == code ? "" : $" ({code})") · @t.ColumnsLabel(cell) · @T(t.TimesLabel(cell))">
+            @if (cell.IsExam || cell.IsHighlighted)
+            {
+                <span class="rv-session__tags" aria-hidden="true">
+                    @if (cell.IsExam) { <span class="rv-badge rv-badge--exam">@Ui.Icon("clipboard-check", "icon--sm")Exam</span> }
+                    @if (cell.IsHighlighted) { <span class="rv-badge rv-badge--flag" title="Highlighted in the school's timetable">@Ui.Icon("flag", "icon--sm")<span class="rv-badge__text">Highlighted</span></span> }
+                </span>
+            }
+            <span class="rv-session__subject" aria-hidden="true">@title</span>
+            @if (cell.Cols > 1 && !agenda)
+            {
+                <span class="rv-session__span" aria-hidden="true">
+                    <span class="rv-session__segments">@for (var k = 0; k < cell.Cols; k++) { <i></i> }</span>
+                    <span class="rv-session__when">@t.ColumnsLabel(cell) · @t.Minutes(cell) min</span>
+                </span>
+            }
+        </div>
+    }
+}
+
+<p class="rv-scroll-hint" aria-hidden="true">@Ui.Icon("arrow-right", "icon--sm")Scroll sideways to see every period</p>
+<div class="rv-scroll" tabindex="0" role="region" aria-label="@t.ClassName revision timetable (scrolls sideways when narrow)">
+    <div class="rv-grid" role="table" aria-label="@t.ClassName revision timetable" style="--rv-template:@template">
+        <div class="rv-corner" role="columnheader"><span>Day</span></div>
+        @foreach (var col in cols)
+        {
+            <div class="rv-head @(col.IsBreak ? "rv-head--break" : "")" role="columnheader">
+                @if (col.IsBreak)
+                {
+                    <span class="rv-head__label">@col.Name</span>
+                }
+                else
+                {
+                    <span class="rv-head__eyebrow">Period</span>
+                    <span class="rv-head__num">@col.Number</span>
+                }
+                <span class="rv-head__time"><span>@T(TimeText.Of(col.Start))</span> <span>– @T(TimeText.Of(col.End))</span></span>
+                <span class="rv-head__mins">@col.Minutes min</span>
+            </div>
+        }
+        @for (var r = 0; r < t.Rows.Count; r++)
+        {
+            var row = t.Rows[r];
+            <div class="rv-day @(row.Date == today ? "is-today" : "")" role="rowheader" aria-label="@t.DayLabel(r)">
+                @{ DayBlock(r); }
+                <span class="rv-day__name" aria-hidden="true">@(HasBlock(r) ? row.DayShort : row.DayName)</span>
+                @{ ExamCount(r); }
+            </div>
+            @for (var i = 0; i < cols.Count; i++)
+            {
+                var col = cols[i];
+                if (col.IsBreak && NoSession(r, i))
+                {
+                    @* Consecutive days without a session in a Breakfast / Break column are one striped bar. *@
+                    if (r > 0 && NoSession(r - 1, i)) { continue; }
+                    var run = 1;
+                    while (r + run < t.Rows.Count && NoSession(r + run, i)) { run++; }
+                    <div class="rv-break @(run == 1 ? "rv-break--one" : "")" role="cell" style="grid-row:span @run"
+                         aria-label="@col.Name, @(run == t.Rows.Count ? "every day" : run == 1 ? t.DayLabel(r) : $"{t.DayLabel(r)} – {t.DayLabel(r + run - 1)}"), @col.Times">
+                        <span class="rv-break__label">@col.Name</span>
+                    </div>
+                    continue;
+                }
+                var cell = t.Covering(r, i);
+                if (cell?.Subject is not null)
+                {
+                    if (cell.Row != r || cell.Col != i) continue;   // inside a merged session, drawn by its first cell
+                    <div class="rv-cell" role="cell" style="@(cell.Cols > 1 ? $"grid-column:span {cell.Cols}" : null)">@{ Session(cell, agenda: false); }</div>
+                }
+                else
+                {
+                    <div class="rv-free" role="cell" aria-label="@t.DayLabel(r), @col.Name: free"></div>
+                }
+            }
+        }
+    </div>
+</div>
+
+@* Narrow screens: the same sessions as one card per day, in time order. *@
+<div class="rv-agenda" aria-label="@t.ClassName revision timetable by day">
+    @for (var r = 0; r < t.Rows.Count; r++)
+    {
+        var row = t.Rows[r];
+        <section class="rv-agenda__day @(row.Date == today ? "is-today" : "")" aria-label="@t.DayLabel(r)">
+            <header class="rv-agenda__head">
+                @{ DayBlock(r); }
+                <span class="rv-day__text">
+                    <span class="rv-day__name">@row.DayName</span>
+                    @{ ExamCount(r); }
+                </span>
+            </header>
+            <ol class="rv-agenda__list">
+                @for (var i = 0; i < cols.Count; i++)
+                {
+                    var col = cols[i];
+                    var cell = t.Covering(r, i);
+                    if (cell?.Subject is not null)
+                    {
+                        if (cell.Col != i) continue;
+                        <li class="rv-agenda__item">
+                            <span class="rv-agenda__when"><strong>@t.ColumnsLabel(cell)</strong><span>@T(t.TimesLabel(cell))</span>@if (cell.Cols > 1) { <span>@t.Minutes(cell) min</span> }</span>
+                            @{ Session(cell, agenda: true); }
+                        </li>
+                    }
+                    else if (col.IsBreak)
+                    {
+                        <li class="rv-agenda__item rv-agenda__item--break">
+                            <span class="rv-agenda__when"><strong>@col.Name</strong><span>@T(col.Times)</span></span>
+                            <span class="rv-break rv-break--row"><span class="rv-break__label">@col.Name · @col.Minutes min</span></span>
+                        </li>
+                    }
+                    else
+                    {
+                        <li class="rv-agenda__item rv-agenda__item--free">
+                            <span class="rv-agenda__when"><strong>@col.Name</strong><span>@T(col.Times)</span></span>
+                            <span class="rv-free rv-free--row">Free</span>
+                        </li>
+                    }
+                }
+            </ol>
+        </section>
+    }
+</div>

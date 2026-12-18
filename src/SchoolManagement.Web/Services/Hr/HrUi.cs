@@ -18,5 +18,5 @@ public static class HrUi
 
     /// <summary>A UTC instant in school time (Cairo).</summary>
     public static string When(DateTime? utc) => utc is { } u
-        ? Common.SchoolTime.Current.ToLocal(u).ToString("d MMM yyyy, HH:mm", System.Globalization.CultureInfo.InvariantCulture) : "—";
+        ? Common.TimeText.DateAndTimeOfUtc(u) : "—";
 }

@@ -1,0 +1,82 @@
+@model SchoolManagement.Web.Services.HealthClinic.ClinicStudentDocumentsPage
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    A student's health documents (permission 55; opening the page and every download are logged). Clinic files are encrypted;
+    Student Affairs files of health or not-yet-assessed types are read in place and never moved.
+*@
+@{
+    ViewData["Title"] = $"{Model.Student.FullName} · Health documents";
+    ViewData["Nav"] = "HealthClinic";
+    var s = Model.Student;
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("students")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/students">Students</a></li><li dir="auto">@s.FullName</li></ol>
+            <h1 class="page-title">Health documents</h1>
+            <p class="page-sub">Every download is logged. Files open as downloads only.</p>
+        </div>
+    </div>
+    <partial name="~/Views/HealthClinic/_StudentHead.cshtml" model='(s, "documents")' />
+
+    <section class="card" aria-labelledby="clinic-files">
+        <div class="card__head"><div><h2 class="card__title" id="clinic-files">@Ui.Icon("lock")Clinic storage</h2><p class="card__sub">Encrypted files kept by the clinic.</p></div></div>
+        @if (Model.ClinicFiles.Count == 0)
+        {
+            <div class="card__body"><p class="hc-muted">No file in clinic storage.</p></div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table table--stack hc-table">
+                    <thead><tr><th scope="col">Document</th><th scope="col">File</th><th scope="col">Size</th><th scope="col">Uploaded</th><th scope="col">From admission</th><th scope="col"><span class="sr-only">Download</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var f in Model.ClinicFiles)
+                        {
+                            <tr>
+                                <td data-label="Document">@(f.TypeName ?? (f.OwnerType == ClinicFileOwnerType.HealthConsent ? "Signed consent" : "Clinic file"))</td>
+                                <td data-label="File" dir="auto">@f.FileName</td>
+                                <td data-label="Size">@TaskAttachmentRules.SizeLabel(f.SizeBytes)</td>
+                                <td data-label="Uploaded">@Ui.DateTime(f.UploadedAt)@(f.UploadedBy is null ? "" : " · " + f.UploadedBy)</td>
+                                <td data-label="From admission">@(f.TransferredAt is { } at ? $"Moved at enrolment {Ui.DateTime(at)}{(f.TransferredBy is null ? "" : " by " + f.TransferredBy)}" : "—")</td>
+                                <td data-label="Download"><a class="btn btn--secondary btn--sm" href="/clinic/files/@f.Id" rel="noopener">@Ui.Icon("download", "icon--sm")Download</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <section class="card" aria-labelledby="sa-files">
+        <div class="card__head"><div><h2 class="card__title" id="sa-files">@Ui.Icon("folder")Student Affairs files of health or unassessed types</h2><p class="card__sub">Kept where they are; they open only here.</p></div></div>
+        @if (Model.StudentAffairsFiles.Count == 0)
+        {
+            <div class="card__body"><p class="hc-muted">None.</p></div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table table--stack hc-table">
+                    <thead><tr><th scope="col">Document</th><th scope="col">Classification</th><th scope="col">File</th><th scope="col">Size</th><th scope="col">Uploaded</th><th scope="col"><span class="sr-only">Download</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var f in Model.StudentAffairsFiles)
+                        {
+                            <tr>
+                                <td data-label="Document" dir="auto">@f.TypeName</td>
+                                <td data-label="Classification">@HealthDocumentLabels.Classification(f.IsHealthDocument)</td>
+                                <td data-label="File" dir="auto">@(f.FileName ?? HealthLabels.NotRecorded)</td>
+                                <td data-label="Size">@(f.SizeBytes is { } b ? TaskAttachmentRules.SizeLabel(b) : HealthLabels.NotRecorded)</td>
+                                <td data-label="Uploaded">@(f.UploadedAt is { } u ? Ui.DateTime(u) : HealthLabels.NotRecorded)@(f.UploadedBy is null ? "" : " · " + f.UploadedBy)</td>
+                                <td data-label="Download"><a class="btn btn--secondary btn--sm" href="/clinic/student-documents/@f.DocumentId" rel="noopener">@Ui.Icon("download", "icon--sm")Download</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>

@@ -77,7 +77,7 @@ public static class ImportDefinitions
             ["Status", "Task Status", "State", "الحالة", "حالة المهمة"]),
         new(DueDate, "Due Date", false, "An Excel date, YYYY-MM-DD or DD/MM/YYYY; not in the past for open tasks",
             ["Due Date", "Due", "Deadline", "Due On", "Due By", "تاريخ الاستحقاق", "الموعد النهائي", "تاريخ التسليم"]),
-        new(DueTime, "Due Time", false, "Optional, with a due date: 14:30 or 2:30 PM",
+        new(DueTime, "Due Time", false, "Optional, with a due date: 2:30 PM (14:30 also works)",
             ["Due Time", "Deadline Time", "Time Due", "وقت الاستحقاق", "وقت التسليم"]),
         new(Reviewer, "Reviewer", false, "Optional: the staff member the finished task is submitted to",
             ["Reviewer", "Submitted To", "Submitted To / Reviewer", "Approver", "Reviewed By", "المراجع", "يسلم إلى", "تسلم إلى"]),

@@ -1,0 +1,187 @@
+@model PolicyDetailsPage
+@*
+    One policy: the header (title, reference, category, status) with the actions the person holds (Edit, Publish / Unpublish,
+    Archive / Restore), then the readable document (summary and full text, rendered encoded by PolicyText) beside the details,
+    the attachments and, for people who manage policies, the history. Readers see published policies only (the service
+    answers 404 for anything else).
+*@
+@{
+    var p = Model.Policy;
+    var r = Model.Rights;
+    ViewData["Title"] = p.Title;
+    ViewData["Nav"] = "SchoolPolicies";
+    var archived = p.Status == SchoolPolicyStatus.Archived;
+    var canEdit = r.Manage && !archived;
+    var reviewDue = !archived && p.ReviewDate is { } rd && rd <= Model.Today.AddDays(SchoolPolicyService.ReviewSoonDays);
+}
+@section Head { <link rel="stylesheet" href="~/css/school-policies.css" asp-append-version="true" /> }
+
+<div class="pol-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/school-policies">School Policies</a></li><li><span aria-current="page" dir="auto">@p.Title</span></li></ol>
+            <h1 class="page-title" dir="auto">@p.Title</h1>
+            <ul class="pol-meta" aria-label="Policy">
+                <li><span class="@PolicyUi.Badge(p.Status)">@Ui.Icon(PolicyUi.Icon(p.Status), "icon--sm")@PolicyUi.Status(p.Status)</span></li>
+                <li>@Ui.Icon("hash", "icon--sm")@p.Reference</li>
+                <li dir="auto">@Ui.Icon("folder", "icon--sm")@Model.Category</li>
+                <li>@Ui.Icon("calendar", "icon--sm")Effective @PolicyUi.Day(p.EffectiveDate)</li>
+            </ul>
+        </div>
+        @if (canEdit || r.Publish || r.Archive)
+        {
+            <div class="page-head__actions pol-actions">
+                @if (canEdit)
+                {
+                    <a class="btn btn--secondary" href="/school-policies/@p.Id/edit">@Ui.Icon("pencil")Edit</a>
+                }
+                @if (r.Publish && p.Status == SchoolPolicyStatus.Draft)
+                {
+                    <form method="post" action="/school-policies/@p.Id/publish" data-loading
+                          data-confirm="Every staff member will be able to read “@p.Title”." data-confirm-title="Publish this policy?" data-confirm-button="Publish">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="version" value="@Model.Version" />
+                        <button class="btn btn--primary" type="submit">@Ui.Icon("send")Publish</button>
+                    </form>
+                }
+                @if (r.Publish && p.Status == SchoolPolicyStatus.Published)
+                {
+                    <form method="post" action="/school-policies/@p.Id/unpublish" data-loading
+                          data-confirm="“@p.Title” goes back to draft: staff will no longer see it." data-confirm-title="Unpublish this policy?" data-confirm-button="Unpublish">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="version" value="@Model.Version" />
+                        <button class="btn btn--secondary" type="submit">@Ui.Icon("x-circle")Unpublish</button>
+                    </form>
+                }
+                @if (r.Archive && !archived)
+                {
+                    <form method="post" action="/school-policies/@p.Id/archive" data-loading
+                          data-confirm="“@p.Title” will no longer be in force and staff will no longer see it. It is kept with its history and can be restored to draft." data-confirm-title="Archive this policy?" data-confirm-button="Archive">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="version" value="@Model.Version" />
+                        <button class="btn btn--soft-danger" type="submit">@Ui.Icon("inbox")Archive</button>
+                    </form>
+                }
+                @if (r.Archive && archived)
+                {
+                    <form method="post" action="/school-policies/@p.Id/restore" data-loading
+                          data-confirm="“@p.Title” becomes a draft again. It is published only when someone publishes it." data-confirm-title="Restore this policy?" data-confirm-button="Restore">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="version" value="@Model.Version" />
+                        <button class="btn btn--secondary" type="submit">@Ui.Icon("refresh")Restore to draft</button>
+                    </form>
+                }
+            </div>
+        }
+    </div>
+
+    @if (p.Status == SchoolPolicyStatus.Draft)
+    {
+        <p class="notice notice--warning">@Ui.Icon("pencil")<span><strong>Draft.</strong> Only people who manage policies see it. @(p.EffectiveDate is null ? "Add the effective date before it is published." : "Publish it when it is ready.")</span></p>
+    }
+    else if (archived)
+    {
+        <p class="notice">@Ui.Icon("inbox")<span><strong>@(p.ArchivedAt is { } at ? "Archived on " + Ui.DateTime(at) : "Archived").</strong> No longer in force; staff no longer see it.@(r.Archive ? " Restore it to draft to change it." : "")</span></p>
+    }
+
+    <div class="pol-layout">
+        <article class="card pol-doc" aria-labelledby="pol-doc-title">
+            <div class="card__body">
+                <h2 class="visually-hidden" id="pol-doc-title">Policy text</h2>
+                <p class="pol-doc__summary" dir="auto">@p.Summary</p>
+                <div class="pol-doc__text" dir="auto">@PolicyText.Render(p.Content)</div>
+            </div>
+        </article>
+
+        <div class="pol-side">
+            <section class="card" aria-labelledby="pol-details-title">
+                <div class="card__head"><div><h2 class="card__title" id="pol-details-title">@Ui.Icon("info")Details</h2></div></div>
+                <div class="card__body">
+                    <dl class="dl pol-dl">
+                        <dt>Category</dt><dd dir="auto">@Model.Category</dd>
+                        <dt>Status</dt><dd><span class="@PolicyUi.Badge(p.Status)">@PolicyUi.Status(p.Status)</span></dd>
+                        <dt>Effective date</dt><dd>@PolicyUi.Day(p.EffectiveDate)</dd>
+                        <dt>Review date</dt><dd>@PolicyUi.Day(p.ReviewDate) @if (reviewDue) { <span class="badge badge--warning pol-due">@(p.ReviewDate < Model.Today ? "Overdue" : "Due soon")</span> }</dd>
+                        <dt>Responsible</dt><dd dir="auto">@(Model.Responsible ?? PolicyUi.NotRecorded)</dd>
+                        @if (p.PublishedAt is { } pub)
+                        {
+                            <dt>@(p.Status == SchoolPolicyStatus.Published ? "Published" : "Last published")</dt><dd>@Ui.DateTime(pub) @if (p.PublishedBy is not null) { <span class="pol-by">by @p.PublishedBy</span> }</dd>
+                        }
+                        <dt>Created</dt><dd>@Ui.DateTime(p.CreatedAt) @if (r.Manager && p.CreatedBy is not null) { <span class="pol-by">by @p.CreatedBy</span> }</dd>
+                        <dt>Last updated</dt><dd>@Ui.DateTime(p.UpdatedAt) @if (r.Manager && p.UpdatedBy is not null) { <span class="pol-by">by @p.UpdatedBy</span> }</dd>
+                        <dt>Revision</dt><dd>@p.Revision</dd>
+                    </dl>
+                </div>
+            </section>
+
+            <section class="card" id="attachments" aria-labelledby="pol-files-title">
+                <div class="card__head"><div><h2 class="card__title" id="pol-files-title">@Ui.Icon("paperclip")Attachments</h2>
+                    <p class="card__sub">@(Model.Attachments.Count == 0 ? "No documents attached." : Ui.Plural(Model.Attachments.Count, "document", "documents"))</p></div></div>
+                @if (Model.Attachments.Count > 0 || canEdit)
+                {
+                    <div class="card__body">
+                        @if (Model.Attachments.Count > 0)
+                        {
+                            <ul class="pol-files">
+                                @foreach (var a in Model.Attachments)
+                                {
+                                    <li class="pol-file">
+                                        <span class="pol-file__icon" aria-hidden="true">@Ui.Icon(a.Icon)</span>
+                                        <span class="pol-file__main">
+                                            <a href="/school-policies/@p.Id/attachments/@a.Id" target="@(a.OpensInBrowser ? "_blank" : null)" rel="@(a.OpensInBrowser ? "noopener" : null)" dir="auto">@a.FileName</a>
+                                            <span class="pol-file__meta">@a.Kind · @a.Size · @Ui.DateTime(a.UploadedAt)</span>
+                                        </span>
+                                        <a class="icon-btn" href="/school-policies/@p.Id/attachments/@a.Id?download=true" aria-label="Download @a.FileName" title="Download">@Ui.Icon("download")</a>
+                                        @if (canEdit)
+                                        {
+                                            <form method="post" action="/school-policies/@p.Id/attachments/@a.Id/remove" data-loading
+                                                  data-confirm="“@a.FileName” will no longer be offered with this policy. The record that it was attached is kept." data-confirm-title="Remove this attachment?" data-confirm-button="Remove">
+                                                @Html.AntiForgeryToken()
+                                                <button class="icon-btn" type="submit" aria-label="Remove @a.FileName" title="Remove">@Ui.Icon("trash")</button>
+                                            </form>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        @if (canEdit && Model.Attachments.Count < SchoolPolicyFiles.MaxPerPolicy)
+                        {
+                            <form class="pol-upload" method="post" action="/school-policies/@p.Id/attachments" enctype="multipart/form-data" data-loading>
+                                @Html.AntiForgeryToken()
+                                <label class="label" for="pol-file">Attach a document</label>
+                                <input class="input" type="file" id="pol-file" name="file" accept="@TaskAttachmentRules.Accept" required />
+                                <p class="hint">PDF, Word, Excel, PowerPoint or PNG / JPG, up to @TaskAttachmentRules.SizeLabel(TaskAttachmentRules.MaxBytes).</p>
+                                <button class="btn btn--secondary btn--sm" type="submit">@Ui.Icon("upload", "icon--sm")Attach</button>
+                            </form>
+                        }
+                    </div>
+                }
+            </section>
+
+            @if (r.Manager)
+            {
+                <section class="card" aria-labelledby="pol-history-title">
+                    <div class="card__head"><div><h2 class="card__title" id="pol-history-title">@Ui.Icon("history")History</h2><p class="card__sub">Every change, who made it and when.</p></div></div>
+                    <div class="card__body">
+                        @if (Model.Timeline.Count == 0)
+                        {
+                            <p class="faint">No change has been recorded yet.</p>
+                        }
+                        else
+                        {
+                            <ol class="pol-timeline">
+                                @foreach (var a in Model.Timeline)
+                                {
+                                    <li>
+                                        <p class="pol-timeline__what"><strong>@a.Action</strong>@if (a.Summary is not null) { <span dir="auto"> · @a.Summary</span> }</p>
+                                        <p class="pol-timeline__meta">@(a.Actor ?? "System") · <time datetime="@a.At.ToString("O")">@Ui.DateTime(a.At)</time></p>
+                                    </li>
+                                }
+                            </ol>
+                        }
+                    </div>
+                </section>
+            }
+        </div>
+    </div>
+</div>

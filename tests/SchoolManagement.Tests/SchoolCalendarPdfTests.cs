@@ -128,7 +128,7 @@ public sealed class SchoolCalendarPdfTests(DbFixture fx)
         Assert.Contains(Squash("28 Oct – 3 Nov"), all);
         Assert.Contains("TOCONFIRM", all);
         Assert.Contains("Otherdates", all);
-        Assert.Contains(pages.SelectMany(p => p.Letters), l => l.FontName.Contains("NotoSansArabic", StringComparison.Ordinal));
+        Assert.Contains(pages.SelectMany(p => p.Letters), l => l.FontName?.Contains("NotoSansArabic", StringComparison.Ordinal) == true);
 
         // The oversized March runs over more than one page, but its lines stay whole and in date order (line 31, on the
         // 31st, is the month's last line; lines 32–45 fall on the 1st–14th).

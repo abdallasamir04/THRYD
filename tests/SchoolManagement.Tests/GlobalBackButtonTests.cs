@@ -49,11 +49,24 @@ public partial class HttpTests
         Assert.False(matches[0].Groups["href"].Value.StartsWith("//", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// The repository root (the folder holding SchoolManagement.sln): searched upwards from the test binary, and, when the
+    /// binary is built outside the repository (e.g. with ArtifactsPath), from this source file's own location.
+    /// </summary>
+    private static string? RepositoryRoot([System.Runtime.CompilerServices.CallerFilePath] string sourceFile = "")
+    {
+        static string? Up(string? dir)
+        {
+            while (dir is not null && !File.Exists(Path.Combine(dir, "SchoolManagement.sln"))) dir = Path.GetDirectoryName(dir);
+            return dir;
+        }
+        return Up(AppContext.BaseDirectory) ?? (sourceFile.Length > 0 ? Up(Path.GetDirectoryName(sourceFile)) : null);
+    }
+
     [Fact]
     public void No_view_hides_the_global_back_button()
     {
-        var dir = AppContext.BaseDirectory;
-        while (dir is not null && !File.Exists(Path.Combine(dir, "SchoolManagement.sln"))) dir = Path.GetDirectoryName(dir);
+        var dir = RepositoryRoot();
         Assert.NotNull(dir);
         var views = Path.Combine(dir, "src", "SchoolManagement.Web", "Views");
 

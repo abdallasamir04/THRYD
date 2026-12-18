@@ -26,7 +26,9 @@ public sealed record PortalStudent(int Id, string FullName, int ClassId, string 
     public string SecondLanguageText => StudentMarks.LanguageName(SecondLanguage) ?? "Not applicable";
 }
 
-public sealed record PortalAttendanceRow(DateOnly Date, ArrivalStatus Status, TimeOnly? ArrivalTime, LateStatus? Late, string ClassName);
+/// <param name="ExcusedMedical">An absent day covered by an approved attendance excuse from the clinic (blueprint D3, "Absent (excused – medical)").
+/// A label only: the stored record stays Absent.</param>
+public sealed record PortalAttendanceRow(DateOnly Date, ArrivalStatus Status, TimeOnly? ArrivalTime, LateStatus? Late, string ClassName, bool ExcusedMedical = false);
 
 public sealed record PortalAttendanceSummary(int Recorded, int Present, int Absent, int Late);
 
@@ -60,7 +62,8 @@ public interface IStudentPortalService
 }
 
 public sealed class StudentPortalService(SchoolDbContext db, ITimetableService timetable, IBelongingsService quarters, IClassTeamService years,
-    ISchoolCalendarService calendar, IStudentPhotoStore photos) : IStudentPortalService
+    ISchoolCalendarService calendar, IStudentPhotoStore photos,
+    Microsoft.Extensions.Options.IOptionsMonitor<HealthClinic.HealthClinicOptions>? clinic = null) : IStudentPortalService
 {
     public Task<PortalStudent?> StudentAsync(int me, CancellationToken ct = default) =>
         db.Students.AsNoTracking().Where(s => s.Id == me)
@@ -78,7 +81,7 @@ public sealed class StudentPortalService(SchoolDbContext db, ITimetableService t
     /// <summary>Every stored arrival record of the student, as stored (automatic absences included, nothing relabelled).</summary>
     private Task<List<PortalAttendanceRow>> RecordsAsync(int me, CancellationToken ct) =>
         db.StudentArrivals.AsNoTracking().Where(r => r.StudentId == me).OrderByDescending(r => r.ArrivalDate)
-            .Select(r => new PortalAttendanceRow(r.ArrivalDate, r.Status, r.ArrivalTime, r.LateStatus, r.SchoolClass.Name))
+            .Select(r => new PortalAttendanceRow(r.ArrivalDate, r.Status, r.ArrivalTime, r.LateStatus, r.SchoolClass.Name, false))
             .ToListAsync(ct);
 
     public async Task<PortalAttendance> AttendanceAsync(int me, DateOnly? month, CancellationToken ct = default)
@@ -89,7 +92,21 @@ public sealed class StudentPortalService(SchoolDbContext db, ITimetableService t
         var months = all.Select(r => new DateOnly(r.Date.Year, r.Date.Month, 1)).Distinct().OrderByDescending(m => m).ToList();
         var selected = month is { } m ? new DateOnly(m.Year, m.Month, 1) : (DateOnly?)null;
         var rows = selected is { } s ? all.Where(r => r.Date.Year == s.Year && r.Date.Month == s.Month).ToList() : all;
+        rows = await ExcusedAsync(me, rows, ct);
         return new PortalAttendance(Summarise(all), inQuarter is null ? null : Summarise(inQuarter), quarter?.Name, rows, months, selected);
+    }
+
+    /// <summary>
+    /// Marks absent days covered by an approved attendance excuse (only while Health &amp; Clinic is on: excuses come from the clinic,
+    /// and with it off nothing new is read). Excuses carry no clinical detail; the label is the student's own.
+    /// </summary>
+    private async Task<List<PortalAttendanceRow>> ExcusedAsync(int me, List<PortalAttendanceRow> rows, CancellationToken ct)
+    {
+        if (clinic?.CurrentValue.Enabled != true || !rows.Any(r => r.Status == ArrivalStatus.Absent)) return rows;
+        var excuses = await db.AttendanceExcuses.AsNoTracking().Where(e => e.StudentId == me && e.Status == AttendanceExcuseStatus.Approved)
+            .Select(e => new { e.FromDate, e.ToDate }).ToListAsync(ct);
+        if (excuses.Count == 0) return rows;
+        return rows.Select(r => r.Status == ArrivalStatus.Absent && excuses.Any(e => r.Date >= e.FromDate && r.Date <= e.ToDate) ? r with { ExcusedMedical = true } : r).ToList();
     }
 
     public async Task<PortalTimetable?> TimetableAsync(int me, DateOnly week, CancellationToken ct = default)

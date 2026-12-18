@@ -1,0 +1,58 @@
+﻿@model TimetablesHomeViewModel
+@*
+    Academics → Timetables (/timetables): the landing page. Two cards in the Classes stage-card language (hub-card +
+    cls-card__*, classes.css; cls-stages--pair = two equal columns): Class Timetables (/timetables?category=class, the
+    stage board) and Revision Timetables (/timetables/revision, the school's revision timetables). Every other category stays one click away
+    on Timetable Categories. Styles: classes.css + timetables.css.
+*@
+@{
+    ViewData["Title"] = "Timetables";
+    ViewData["Nav"] = "Timetables";
+    var m = Model;
+}
+@section Head {
+    <link rel="stylesheet" href="~/css/classes.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/timetables.css" asp-append-version="true" />
+}
+
+<div class="page-head">
+    <div class="page-head__text">
+        <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><span aria-current="page">Timetables</span></li></ol>
+        <h1 class="page-title">Timetables</h1>
+        <p class="page-sub">Choose the timetables to open.</p>
+    </div>
+    <div class="page-head__actions">
+        <a class="btn btn--secondary" href="/timetables/categories">@Ui.Icon("grid")Timetable Categories</a>
+    </div>
+</div>
+
+<nav class="cls-stages cls-stages--pair tt-home" aria-label="Timetables">
+    <a class="hub-card hub-card--violet" href="@TimetablesHomeViewModel.ClassHref">
+        <span class="cls-card__head">
+            <span class="cls-card__icon" aria-hidden="true">@Ui.Icon("calendar-days")</span>
+            <span class="cls-card__range">Weekly schedules</span>
+            <span class="cls-card__go" aria-hidden="true">@Ui.Icon("arrow-right")</span>
+        </span>
+        <span class="hub-card__title">Class Timetables</span>
+        <span class="cls-card__text">The school's class schedules, grouped by stage. Open a class, or download one, a selection or all of them.</span>
+        <span class="cls-card__stats">
+            <span class="cls-card__stat"><span class="cls-card__value num">@Ui.Count(m.ClassTimetables)</span><span class="cls-card__label">@(m.ClassTimetables == 1 ? "Class timetable" : "Class timetables")</span></span>
+            <span class="cls-card__stat"><span class="cls-card__value num">@Ui.Count(m.Stages)</span><span class="cls-card__label">@(m.Stages == 1 ? "Stage" : "Stages")</span></span>
+            <span class="cls-card__stat"><span class="cls-card__value num">@Ui.Count(m.Sessions)</span><span class="cls-card__label">Sessions a week</span></span>
+        </span>
+    </a>
+    <a class="hub-card hub-card--amber" href="@TimetablesHomeViewModel.RevisionHref">
+        <span class="cls-card__head">
+            <span class="cls-card__icon" aria-hidden="true">@Ui.Icon("book-open")</span>
+            <span class="cls-card__range">Revision schedules</span>
+            <span class="cls-card__go" aria-hidden="true">@Ui.Icon("arrow-right")</span>
+        </span>
+        <span class="hub-card__title">Revision Timetables</span>
+        <span class="cls-card__text">The school's revision schedules, kept apart from the weekly class timetables.</span>
+        <span class="cls-card__stats">
+            <span class="cls-card__stat"><span class="cls-card__value num">@Ui.Count(m.RevisionTimetables)</span><span class="cls-card__label">@(m.RevisionTimetables == 1 ? "Revision timetable" : "Revision timetables")</span></span>
+            <span class="cls-card__stat"><span class="cls-card__value">@(m.RevisionDates ?? "Not recorded")</span><span class="cls-card__label">Revision days</span></span>
+            <span class="cls-card__stat"><span class="cls-card__value num">@Ui.Count(m.RevisionExams)</span><span class="cls-card__label">@(m.RevisionExams == 1 ? "Exam" : "Exams")</span></span>
+        </span>
+    </a>
+</nav>

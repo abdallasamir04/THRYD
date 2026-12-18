@@ -1,0 +1,89 @@
+@model RevisionBoardViewModel
+@*
+    Academics → Timetables → Revision Timetables (/timetables/revision): reached from the landing page and from the second
+    Timetable Categories card. The school's revision timetables (RevisionTimetables: transcribed from its revision PDF,
+    read-only, kept apart from the class timetables) as cards in the Classes page's stages, like Class Timetables. Each card
+    opens the timetable (a stretched link) or downloads its PDF; one button downloads all of them in one PDF.
+    Styles: timetables.css (+ classes.css tones).
+*@
+@using SchoolManagement.Web.Services.Timetables.Revision
+@{
+    ViewData["Title"] = "Revision Timetables";
+    ViewData["Nav"] = "Timetables";
+    ViewData["BackButtonHref"] = "/timetables";
+    var m = Model;
+}
+@section Head {
+    <link rel="stylesheet" href="~/css/classes.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/timetables.css" asp-append-version="true" />
+}
+
+<div class="page-head">
+    <div class="page-head__text">
+        <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/timetables">Timetables</a></li><li><span aria-current="page">Revision Timetables</span></li></ol>
+        <h1 class="page-title">Revision Timetables</h1>
+        <p class="page-sub">The school's revision schedules, kept apart from the weekly class timetables.</p>
+    </div>
+    <div class="page-head__actions">
+        <a class="btn btn--secondary" href="/timetables">@Ui.Icon("arrow-left")Back to Timetables</a>
+    </div>
+</div>
+
+<div class="cls-toolbar ttc-bulk rev-bar" role="region" aria-labelledby="rev-list-title">
+    <h2 class="visually-hidden" id="rev-list-title">Revision timetables by stage</h2>
+    <dl class="rev-bar__facts">
+        <div><dt>Revision timetables</dt><dd class="num">@Ui.Count(m.Timetables)</dd></div>
+        <div><dt>Revision days</dt><dd>@(m.DateRange ?? "Not recorded")</dd></div>
+        <div><dt>Exams</dt><dd class="num">@Ui.Count(m.Exams)</dd></div>
+    </dl>
+    <div class="cls-toolbar__group cls-toolbar__group--end ttc-bulk__actions">
+        <span class="cls-toolbar__label">@Ui.Icon("download", "icon--sm")Download</span>
+        <a class="btn btn--primary btn--sm" href="/timetables/revision/pdf" data-preparing="Preparing all revision timetables — the download starts when it is ready.">@Ui.Icon("file-pdf", "icon--sm")All revision timetables (PDF)</a>
+    </div>
+</div>
+
+<div class="ttc-stages">
+    @foreach (var stage in m.Stages)
+    {
+        var titleId = $"rev-stage-{stage.Slug}";
+        <section class="ttc-stage cls-tone--@stage.Tone" aria-labelledby="@titleId" data-stage="@stage.Slug">
+            <div class="ttc-stage__head">
+                <span class="ttc-stage__icon" aria-hidden="true">@Ui.Icon(stage.Icon)</span>
+                <div class="ttc-stage__heading">
+                    <h2 class="ttc-stage__title" id="@titleId">@stage.Title</h2>
+                    <span class="ttc-stage__range">@stage.Range</span>
+                </div>
+                <span class="ttc-stage__count">@Ui.Plural(stage.Timetables.Count, "timetable", "timetables")</span>
+            </div>
+            <ul class="ttc-grid">
+                @foreach (var t in stage.Timetables)
+                {
+                    <li class="ttc-card rev-card" data-class="@t.ClassName">
+                        <a class="ttc-card__open" href="@t.PageUrl" aria-label="Open the @t.ClassName revision timetable">
+                            <span class="ttc-card__icon" aria-hidden="true">@Ui.Icon("book-open")</span>
+                            <span class="ttc-card__code">@t.ClassName</span>
+                        </a>
+                        <a class="ttc-card__pdf" href="@t.PdfUrl" title="Download the @t.ClassName revision timetable (PDF)" aria-label="Download the @t.ClassName revision timetable (PDF)">@Ui.Icon("file-pdf", "icon--sm")<span>PDF</span></a>
+                        <span class="ttc-card__meta">
+                            @if (t.Dated)
+                            {
+                                <span class="ttc-card__fig rev-card__dates">@t.DateRange</span>
+                                <span class="ttc-card__fig"><strong class="num">@t.Exams</strong> @(t.Exams == 1 ? "exam" : "exams")</span>
+                            }
+                            else
+                            {
+                                <span class="ttc-card__fig rev-card__dates">Weekly</span>
+                                <span class="ttc-card__fig"><strong class="num">@t.Sessions</strong> @(t.Sessions == 1 ? "session" : "sessions")</span>
+                            }
+                            <span class="ttc-card__go" aria-hidden="true">@Ui.Icon("arrow-right")</span>
+                        </span>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+</div>
+
+@section Scripts {
+    <script src="~/js/timetables.js" asp-append-version="true"></script>
+}

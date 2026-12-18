@@ -1,0 +1,15 @@
+@model (string Title, IReadOnlyList<SchoolManagement.Web.Services.HealthClinic.CountRow> Rows, string? Note)
+@* One count table of the clinic reports. *@
+<section class="card">
+    <div class="card__head"><h2 class="card__title">@Model.Title</h2></div>
+    <div class="card__body">
+        @if (Model.Note is { } note) { <p class="hint">@note</p> }
+        @if (Model.Rows.Count == 0) { <p class="hc-muted">None in this period.</p> }
+        else
+        {
+            <table class="table hc-table hc-table--counts">
+                <tbody>@foreach (var r in Model.Rows) { <tr><th scope="row">@r.Label</th><td>@r.Count</td></tr> }</tbody>
+            </table>
+        }
+    </div>
+</section>

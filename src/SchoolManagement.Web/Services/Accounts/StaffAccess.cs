@@ -31,6 +31,18 @@ public enum StaffAccessRule
 
     /// <summary>The HR area: any HR permission (HR → Permissions). Each HR page still checks its own permission.</summary>
     Hr = 6,
+
+    /// <summary>Student Affairs: any Student Affairs grant (Student Affairs → Permissions). Each page still checks its own permission.</summary>
+    StudentAffairs = 7,
+
+    /// <summary>
+    /// Health &amp; Clinic: any whole-school clinic grant (Health &amp; Clinic → Permissions), with the module switched on. Each page
+    /// and service still checks its own permission (IClinicAccess), which also refuses unverified requests.
+    /// </summary>
+    HealthClinic = 8,
+
+    // 9 and 11 are reserved for Inventory & Assets and Finance. School Policies uses Self: every staff account reads the
+    // published policies, and each management action checks its School Policies permission (ISchoolPolicyAccess).
 }
 
 /// <summary>
@@ -45,7 +57,8 @@ public sealed class StaffAccessAttribute(StaffAccessRule rule) : Attribute
 }
 
 /// <summary>Which modules the current staff member may open (for the filter and the navigation).</summary>
-public sealed record StaffAccessSummary(bool FloorTeam, bool DutyAudit, bool OrgStructure, bool StudentRecords, bool Hr = false);
+public sealed record StaffAccessSummary(bool FloorTeam, bool DutyAudit, bool OrgStructure, bool StudentRecords, bool Hr = false, bool StudentAffairs = false,
+    bool HealthClinic = false);
 
 public interface IStaffAccessEvaluator
 {
@@ -54,7 +67,8 @@ public interface IStaffAccessEvaluator
 }
 
 public sealed class StaffAccessEvaluator(SchoolDbContext db, ICurrentUser user, IDutyAuditAccess dutyAudit, IOrgStructureAccess orgStructure,
-    IStudentRecordsAccess studentRecords, IOptionsMonitor<StudentRecordsOptions> studentRecordsOptions, Hr.IHrAccess? hr = null) : IStaffAccessEvaluator
+    IStudentRecordsAccess studentRecords, IOptionsMonitor<StudentRecordsOptions> studentRecordsOptions, Hr.IHrAccess? hr = null,
+    Erp.IModuleAccess? modules = null, HealthClinic.IClinicAccess? clinic = null) : IStaffAccessEvaluator
 {
     public async Task<bool> AllowsAsync(StaffAccessRule rule, CancellationToken ct = default)
     {
@@ -71,13 +85,16 @@ public sealed class StaffAccessEvaluator(SchoolDbContext db, ICurrentUser user, 
             // Students / Classes only when the grant is actually configured and includes them.
             StaffAccessRule.StudentRecords => studentRecordsOptions.CurrentValue.IsRestricted && await studentRecords.CanEditAsync(ct),
             StaffAccessRule.Hr => hr is not null && await hr.AnyAsync(ct),
+            StaffAccessRule.StudentAffairs => modules is not null && await modules.AnyAsync(Entities.ErpModule.StudentAffairs, ct),
+            StaffAccessRule.HealthClinic => clinic is not null && await clinic.AnyAsync(ct),
             _ => false,
         };
     }
 
     public async Task<StaffAccessSummary> SummaryAsync(CancellationToken ct = default) => new(
         await AllowsAsync(StaffAccessRule.FloorTeam, ct), await AllowsAsync(StaffAccessRule.DutyAudit, ct),
-        await AllowsAsync(StaffAccessRule.OrgStructure, ct), await AllowsAsync(StaffAccessRule.StudentRecords, ct), await AllowsAsync(StaffAccessRule.Hr, ct));
+        await AllowsAsync(StaffAccessRule.OrgStructure, ct), await AllowsAsync(StaffAccessRule.StudentRecords, ct), await AllowsAsync(StaffAccessRule.Hr, ct),
+        await AllowsAsync(StaffAccessRule.StudentAffairs, ct), await AllowsAsync(StaffAccessRule.HealthClinic, ct));
 }
 
 /// <summary>

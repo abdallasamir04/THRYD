@@ -377,7 +377,7 @@ public sealed class ArrivalService(SchoolDbContext db, ISettingsService settings
             if (existing is not null)
             {
                 results.Add(new(entry.StudentId, false,
-                    $"Already recorded ({existing.Status}{(existing.ArrivalTime is { } t ? " " + t.ToString("HH:mm") : "")}{(existing.RecordedBy is null ? "" : " by " + existing.RecordedBy)}). Use Correct to change it."));
+                    $"Already recorded ({existing.Status}{(existing.ArrivalTime is { } t ? " " + TimeText.Of(t) : "")}{(existing.RecordedBy is null ? "" : " by " + existing.RecordedBy)}). Use Correct to change it."));
                 continue;
             }
 
@@ -537,7 +537,7 @@ public sealed class ArrivalService(SchoolDbContext db, ISettingsService settings
         var parts = new List<string>
         {
             r.Status == ArrivalStatus.Absent
-                ? $"Absent: arrived {time}, after the {r.CutoffUsed:HH\\:mm} cutoff"
+                ? $"Absent: arrived {time}, after the {TimeText.Of(r.CutoffUsed, "")} cutoff"
                 : $"{(r.LateStatus == LateStatus.Late ? "Late" : "Present")} at {time}",
         };
         if (r.Method is not null) parts.Add(Arrivals.Method(r.Method));

@@ -14,7 +14,7 @@ namespace SchoolManagement.Web.Controllers;
 
 /// <summary>
 /// Students → Behavioural / Discipline: a landing page with two independent sections — Incident (official
-/// incident reports) and Discipline (its own landing page, to be implemented later). Incident records are
+/// incident reports) and Discipline (two cards: the Discipline Policy page and the incident reports). Incident records are
 /// confidential: responses are never cached or indexed, every change is audited and every PDF export is logged.
 /// Nothing here requires "Working as".
 /// </summary>
@@ -49,7 +49,7 @@ public class BehaviourController(IIncidentService incidents, ISettingsService se
                     "Official student incident reports: students involved, chronological timeline, investigation findings and actions, administrative sign-off and PDF.",
                     $"{Ui.Plural(total, "report", "reports")} · {open} open", "rose"),
                 new("/students/behaviour/discipline", "shield-check", "Discipline",
-                    "The discipline section, kept separate from incident reports.", "Section ready — records to be added", "indigo"),
+                    "The school's Discipline Policy, with the incident reports beside it.", "Discipline Policy · Incident Reports", "indigo"),
             ],
         });
     }

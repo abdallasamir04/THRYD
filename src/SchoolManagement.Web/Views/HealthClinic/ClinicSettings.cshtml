@@ -1,0 +1,92 @@
+@model SchoolManagement.Web.Services.HealthClinic.ClinicSettingsPage
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → Settings → Clinic settings (SetupManage). Nothing has a default: until the school enters a value, the
+    clinic shows "Not configured". The clinic area is one existing Floor Management area of type Nurse room; THRYD never
+    creates or picks one by itself.
+*@
+@{
+    ViewData["Title"] = "Clinic settings · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    var f = Model.Form;
+    var c = Model.Current;
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("settings")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/settings">Settings</a></li><li>Clinic settings</li></ol>
+            <h1 class="page-title">Clinic settings</h1>
+            <p class="page-sub">The clinic area, complaint categories, sick-leave review and emergency numbers. Only values the school enters are used.</p>
+        </div>
+    </div>
+
+    @if (!c.ClinicAreaValid)
+    {
+        <p class="hc-banner hc-banner--warn" role="status">@Ui.Icon("alert-triangle")<span>The clinic area is not configured@(c.ClinicAreaId is not null ? ": the chosen area is no longer an active Nurse room" : ""). Students sent to the clinic through Floor Management cannot be shown as "On the way" until it is.</span></p>
+    }
+
+    <section class="card hc-form-card">
+        <form method="post" action="/clinic/settings/clinic" class="hc-form" data-loading>
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" role="alert"></div>
+            <fieldset class="hc-fieldset">
+                <legend>Clinic area</legend>
+                @if (Model.Areas.Count == 0)
+                {
+                    <p class="hint">Floor Management has no area of type Nurse room. Add the clinic room there first (Floor Management → Areas); THRYD does not create one.</p>
+                }
+                else
+                {
+                    <div class="field">
+                        <label class="label" for="st-area">Floor Management area used as the clinic</label>
+                        <select class="select" id="st-area" name="ClinicAreaId">
+                            <option value="">Not configured</option>
+                            @foreach (var a in Model.Areas) { <option value="@a.Id" selected="@(f.ClinicAreaId == a.Id)" disabled="@(!a.IsActive)">@a.Name (@a.FloorName)@(a.IsActive ? "" : " – inactive")</option> }
+                        </select>
+                        @Html.ValidationMessage("ClinicAreaId", null, new { @class = "field-validation-error" })
+                    </div>
+                }
+            </fieldset>
+            <fieldset class="hc-fieldset">
+                <legend>Complaint categories</legend>
+                <div class="field">
+                    <label class="label" for="st-cats">One category per line (empty: no category list; complaints are then recorded as free text only)</label>
+                    <textarea class="input" id="st-cats" name="ComplaintCategories" rows="6" dir="auto">@f.ComplaintCategories</textarea>
+                    @Html.ValidationMessage("ComplaintCategories", null, new { @class = "field-validation-error" })
+                </div>
+            </fieldset>
+            <fieldset class="hc-fieldset">
+                <legend>Sick-leave certificates</legend>
+                <p class="hint">Used only as warnings when a certificate is reviewed; the reviewer decides. Leave empty if the school has no rule.</p>
+                <div class="field">
+                    <span class="label">Accepted issuers</span>
+                    @foreach (var i in Enum.GetValues<CertificateIssuerType>())
+                    {
+                        <label class="hc-check"><input type="checkbox" name="AcceptedIssuers" value="@i" checked="@f.AcceptedIssuers.Contains(i)" /><span>@SickLeaveLabels.Issuer(i)</span></label>
+                    }
+                    @Html.ValidationMessage("AcceptedIssuers", null, new { @class = "field-validation-error" })
+                </div>
+                <div class="field">
+                    <label class="label" for="st-days">Days allowed to hand in a certificate after the absence (empty: no deadline)</label>
+                    <input class="input" type="number" id="st-days" name="SickLeaveDeadlineDays" value="@f.SickLeaveDeadlineDays" min="1" max="@ClinicSettingsService.MaxDeadlineDays" />
+                    @Html.ValidationMessage("SickLeaveDeadlineDays", null, new { @class = "field-validation-error" })
+                </div>
+            </fieldset>
+            <fieldset class="hc-fieldset">
+                <legend>Emergency numbers</legend>
+                <div class="field">
+                    <label class="label" for="st-em">Printed on emergency cards (one per line, as the school wants them shown)</label>
+                    <textarea class="input" id="st-em" name="EmergencyNumbers" rows="3" maxlength="500" dir="auto">@f.EmergencyNumbers</textarea>
+                    @Html.ValidationMessage("EmergencyNumbers", null, new { @class = "field-validation-error" })
+                </div>
+            </fieldset>
+            <div class="hc-form__foot">
+                <a class="btn btn--secondary" href="/clinic/settings">Back</a>
+                <button class="btn btn--primary" type="submit">@Ui.Icon("check")Save</button>
+            </div>
+        </form>
+    </section>
+</div>

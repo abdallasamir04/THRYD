@@ -1,0 +1,119 @@
+@model SchoolManagement.Web.Services.HealthClinic.MedicationOrderFormPage
+@inject SchoolManagement.Web.Services.HealthClinic.IClinicMedicineCatalog Catalog
+@inject SchoolManagement.Web.Services.HealthClinic.IClinicWorkflowStore Workflow
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → record a medication order from the prescription and the guardian's written consent. Every clinical value
+    is copied as written; nothing is suggested. The order stays "waiting for authorization" until MedicationsAuthorize checks it.
+*@
+@{
+    ViewData["Title"] = "New medication order · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    var meds = (await Catalog.ActiveAsync()).ToList();
+    var catalogueOnly = (await Workflow.GetAsync()).CatalogueOnly;
+    var f = Model.Form;
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("medications")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/medications">Medications</a></li><li>New order</li></ol>
+            <h1 class="page-title">New medication order</h1>
+            <p class="page-sub">Copy the order exactly as written on the prescription. It cannot be used until it is authorized.</p>
+        </div>
+    </div>
+    <partial name="~/Views/HealthClinic/_StudentBand.cshtml" model="Model.Student" />
+
+    <section class="card hc-form-card">
+        <form method="post" action="/clinic/medications/orders" enctype="multipart/form-data" class="hc-form" data-loading>
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="StudentId" value="@Model.Student.Id" />
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" role="alert"></div>
+
+            <fieldset class="hc-fieldset">
+                <legend>Medicine (as written)</legend>
+                <div class="form-grid form-grid--2">
+                    @if (meds.Count > 0)
+                {
+                    <div class="field hc-span">
+                        <label class="label" for="m-cat">From the school's medicine catalogue@(catalogueOnly ? "" : " (optional)") @if (catalogueOnly) { <span class="req" aria-hidden="true">*</span> }</label>
+                        <select class="select" id="m-cat" name="MedicineId" required="@catalogueOnly" data-searchable>
+                            <option value="">@(catalogueOnly ? "Choose…" : "Not from the catalogue: type it below")</option>
+                            @foreach (var med in meds) { <option value="@med.Id" selected="@(f.MedicineId == med.Id)">@med.Label</option> }
+                        </select>
+                        <p class="hint">Choosing one fills in its name, strength and form, and its route, allergy class and controlled status when listed.</p>
+                        @Html.ValidationMessage("MedicineId", null, new { @class = "field-validation-error" })
+                    </div>
+                }
+                else if (catalogueOnly)
+                {
+                    <p class="hc-banner hc-banner--warn hc-span" role="status">The school requires orders from the medicine catalogue, but it has no active medicine. Add one in Settings → Medicine catalogue.</p>
+                }
+                <div class="field"><label class="label" for="m-drug">Medicine <span class="req" aria-hidden="true">*</span></label><input class="input" id="m-drug" name="DrugName" value="@f.DrugName" maxlength="@SchoolManagement.Web.Entities.MedicationAuthorization.DrugMaxLength" dir="auto" required="@(meds.Count == 0)" />@Html.ValidationMessage("DrugName", null, new { @class = "field-validation-error" })</div>
+                    <div class="field"><label class="label" for="m-str">Strength</label><input class="input" id="m-str" name="Strength" value="@f.Strength" maxlength="@SchoolManagement.Web.Entities.MedicationAuthorization.ShortMaxLength" dir="auto" /></div>
+                    <div class="field"><label class="label" for="m-form">Form <span class="req" aria-hidden="true">*</span></label><input class="input" id="m-form" name="Form" value="@f.Form" maxlength="@SchoolManagement.Web.Entities.MedicationAuthorization.ShortMaxLength" dir="auto" required="@(meds.Count == 0)" />@Html.ValidationMessage("Form", null, new { @class = "field-validation-error" })</div>
+                    <div class="field"><label class="label" for="m-dose">Dose <span class="req" aria-hidden="true">*</span></label><input class="input" id="m-dose" name="Dose" value="@f.Dose" maxlength="@SchoolManagement.Web.Entities.MedicationAuthorization.ShortMaxLength" dir="auto" required />@Html.ValidationMessage("Dose", null, new { @class = "field-validation-error" })</div>
+                    <div class="field"><label class="label" for="m-route">Route <span class="req" aria-hidden="true">*</span></label><input class="input" id="m-route" name="Route" value="@f.Route" maxlength="@SchoolManagement.Web.Entities.MedicationAuthorization.ShortMaxLength" dir="auto" required />@Html.ValidationMessage("Route", null, new { @class = "field-validation-error" })</div>
+                    <div class="field"><label class="label" for="m-allergy">Allergy class (for the allergy check)</label><input class="input" id="m-allergy" name="AllergyClass" value="@f.AllergyClass" maxlength="@SchoolManagement.Web.Entities.MedicationAuthorization.ShortMaxLength" dir="auto" /><p class="hint">Use the same words as the student's recorded allergies (for example "Penicillins").</p></div>
+                </div>
+            </fieldset>
+
+            <fieldset class="hc-fieldset">
+                <legend>When</legend>
+                <div class="form-grid form-grid--2">
+                    <label class="hc-check hc-span"><input type="checkbox" name="IsPrn" value="true" checked="@f.IsPrn" /><span>As needed (PRN)</span></label>
+                    <div class="field"><label class="label" for="m-sched">Scheduled times</label><input class="input" id="m-sched" name="ScheduleTimes" value="@f.ScheduleTimes" maxlength="@SchoolManagement.Web.Entities.MedicationAuthorization.ScheduleMaxLength" placeholder="8:00 AM, 1:30 PM" aria-describedby="m-sched-help" /><p class="hint" id="m-sched-help">Each time with AM or PM, separated by commas: 8:00 AM, 12:00 PM, 1:30 PM.</p>@Html.ValidationMessage("ScheduleTimes", null, new { @class = "field-validation-error" })</div>
+                    <div class="field"><label class="label" for="m-prn">When an as-needed dose may be given</label><input class="input" id="m-prn" name="PrnIndication" value="@f.PrnIndication" maxlength="@SchoolManagement.Web.Entities.MedicationAuthorization.IndicationMaxLength" dir="auto" />@Html.ValidationMessage("PrnIndication", null, new { @class = "field-validation-error" })</div>
+                    <div class="field"><label class="label" for="m-int">Minimum minutes between doses</label><input class="input" type="number" id="m-int" name="MinIntervalMinutes" value="@f.MinIntervalMinutes" min="1" max="1440" />@Html.ValidationMessage("MinIntervalMinutes", null, new { @class = "field-validation-error" })</div>
+                    <div class="field"><label class="label" for="m-max">Maximum doses a day</label><input class="input" type="number" id="m-max" name="MaxDosesPerDay" value="@f.MaxDosesPerDay" min="1" max="24" />@Html.ValidationMessage("MaxDosesPerDay", null, new { @class = "field-validation-error" })</div>
+                    <div class="field"><label class="label" for="m-start">Start date <span class="req" aria-hidden="true">*</span></label><input class="input picker" type="date" id="m-start" name="StartDate" value="@f.StartDate?.ToString("yyyy-MM-dd")" required />@Html.ValidationMessage("StartDate", null, new { @class = "field-validation-error" })</div>
+                    <div class="field"><label class="label" for="m-end">End date <span class="req" aria-hidden="true">*</span></label><input class="input picker" type="date" id="m-end" name="EndDate" value="@f.EndDate?.ToString("yyyy-MM-dd")" required />@Html.ValidationMessage("EndDate", null, new { @class = "field-validation-error" })</div>
+                </div>
+            </fieldset>
+
+            <fieldset class="hc-fieldset">
+                <legend>Prescription and consent</legend>
+                <div class="form-grid form-grid--2">
+                    <div class="field"><label class="label" for="m-presc">Prescriber</label><input class="input" id="m-presc" name="PrescriberName" value="@f.PrescriberName" maxlength="@SchoolManagement.Web.Entities.MedicationAuthorization.NameMaxLength" dir="auto" /></div>
+                    <div class="field"><label class="label" for="m-pfile">Prescription copy</label><input class="input" type="file" id="m-pfile" name="PrescriptionFile" accept=".pdf,.jpg,.jpeg,.png" />@Html.ValidationMessage("PrescriptionFile", null, new { @class = "field-validation-error" })</div>
+                    <div class="field">
+                        <label class="label" for="m-guard">Guardian who consented</label>
+                        <select class="select" id="m-guard" name="ConsentGuardianId">
+                            <option value="">Not recorded</option>
+                            @foreach (var (id, label) in Model.Guardians) { <option value="@id" selected="@(f.ConsentGuardianId == id)">@label</option> }
+                        </select>
+                        @Html.ValidationMessage("ConsentGuardianId", null, new { @class = "field-validation-error" })
+                    </div>
+                    <div class="field"><label class="label" for="m-con">Consent date</label><input class="input picker" type="date" id="m-con" name="ConsentOn" value="@f.ConsentOn?.ToString("yyyy-MM-dd")" />@Html.ValidationMessage("ConsentOn", null, new { @class = "field-validation-error" })</div>
+                    <div class="field"><label class="label" for="m-cfile">Signed consent copy</label><input class="input" type="file" id="m-cfile" name="ConsentFile" accept=".pdf,.jpg,.jpeg,.png" />@Html.ValidationMessage("ConsentFile", null, new { @class = "field-validation-error" })</div>
+                </div>
+            </fieldset>
+
+            <fieldset class="hc-fieldset">
+                <legend>Package and storage</legend>
+                <div class="form-grid form-grid--2">
+                    <label class="hc-check hc-span"><input type="checkbox" name="OriginalPackageVerified" value="true" checked="@f.OriginalPackageVerified" /><span>I checked the original package and its pharmacy label against the prescription</span></label>
+                    <div class="field"><label class="label" for="m-exp">Label expiry date</label><input class="input picker" type="date" id="m-exp" name="LabelExpiry" value="@f.LabelExpiry?.ToString("yyyy-MM-dd")" /></div>
+                    <div class="field">
+                        <label class="label" for="m-store">Kept in</label>
+                        <select class="select" id="m-store" name="Storage">
+                            <option value="">Not recorded</option>
+                            @foreach (var s in Enum.GetValues<SchoolManagement.Web.Entities.MedicationStorage>()) { <option value="@s" selected="@(f.Storage == s)">@MedicationLabels.Storage(s)</option> }
+                        </select>
+                    </div>
+                    <label class="hc-check"><input type="checkbox" name="SelfCarry" value="true" checked="@f.SelfCarry" /><span>The student carries it</span></label>
+                    <label class="hc-check"><input type="checkbox" name="BackupInClinic" value="true" checked="@f.BackupInClinic" /><span>A spare is kept in the clinic</span></label>
+                    <label class="hc-check hc-span"><input type="checkbox" name="IsControlled" value="true" checked="@f.IsControlled" /><span>Controlled medicine</span></label>
+                    <p class="hint hc-span">Doses of a controlled medicine follow the school's controlled-medicine procedure (Settings → Workflows): the dedicated permission, the locked-store check and, if the school asks for one, a witness.</p>
+                </div>
+            </fieldset>
+
+            <div class="hc-form__foot">
+                <a class="btn btn--ghost" href="/clinic/medications">Cancel</a>
+                <button class="btn btn--primary" type="submit">@Ui.Icon("check")Record order</button>
+            </div>
+        </form>
+    </section>
+</div>

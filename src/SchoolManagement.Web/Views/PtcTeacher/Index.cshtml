@@ -11,7 +11,7 @@
     var m = Model;
     var current = m.Current;
     string Iso(DateTime? utc) => utc is { } u ? DateTime.SpecifyKind(u, DateTimeKind.Utc).ToString("o", c) : "";
-    string Local(DateTime? utc) => utc is { } u ? SchoolTime.Current.ToLocal(DateTime.SpecifyKind(u, DateTimeKind.Utc)).ToString("HH:mm:ss", c) : "—";
+    string Local(DateTime? utc) => utc is { } u ? SchoolTime.Current.ToLocal(DateTime.SpecifyKind(u, DateTimeKind.Utc)).ToString(TimeText.PatternWithSeconds, c) : "—";
     string Dur(TimeSpan? t) => t is { } d ? $"{(int)d.TotalMinutes}:{d.Seconds:00}" : "—";
 }
 @section Head { <link rel="stylesheet" href="~/css/ptc.css" asp-append-version="true" /> }
@@ -64,7 +64,7 @@ else
         }
         else if (m.Next is { } next)
         {
-            <p class="notice">@Ui.Icon("clock", "icon--sm")<span class="notice__body"><strong>Next: @next.PlannedStart.ToString("HH:mm", c) · @next.StudentName</strong>@next.ClassName · @string.Join(", ", next.Subjects)</span></p>
+            <p class="notice">@Ui.Icon("clock", "icon--sm")<span class="notice__body"><strong>Next: @TimeText.Of(next.PlannedStart) · @next.StudentName</strong>@next.ClassName · @string.Join(", ", next.Subjects)</span></p>
         }
 
         <ol class="ptc-meetings">
@@ -72,7 +72,7 @@ else
             {
                 <li class="ptc-meeting is-@x.State.ToString().ToLowerInvariant()">
                     <div class="ptc-meeting__time">
-                        <strong>@x.PlannedStart.ToString("HH:mm", c)–@x.PlannedEnd.ToString("HH:mm", c)</strong>
+                        <strong>@TimeText.Range(x.PlannedStart, x.PlannedEnd)</strong>
                         <span class="badge @PtcLiveRules.Badge(x.State)">@PtcLiveRules.Label(x.State)</span>
                     </div>
                     <div class="ptc-meeting__body">

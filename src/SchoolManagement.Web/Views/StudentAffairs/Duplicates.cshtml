@@ -1,0 +1,65 @@
+@model DuplicateListPage
+@*
+    Student Affairs → Guardians → Duplicate review: pairs of guardian records that may be the same person, with the reasons.
+    Nothing is merged automatically: a person rejects the proposal or (with the merge permission) approves a merge.
+*@
+@{
+    ViewData["Title"] = "Duplicate review";
+    ViewData["Nav"] = "StudentAffairs";
+    var tabs = new[] { DuplicateProposalStatus.Pending, DuplicateProposalStatus.Rejected, DuplicateProposalStatus.Merged, DuplicateProposalStatus.Obsolete };
+}
+@section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+
+<div class="saf-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/student-affairs">Student Affairs</a></li><li><a href="/student-affairs/guardians">Guardians</a></li><li>Duplicate review</li></ol>
+            <h1 class="page-title">Duplicate review</h1>
+            <p class="page-sub">Guardian records that may be the same person. Each proposal says why; a person decides.</p>
+        </div>
+        <div class="page-head__actions">
+            <form method="post" action="/student-affairs/guardians/duplicates/detect">
+                @Html.AntiForgeryToken()
+                <button class="btn btn--secondary" type="submit">@Ui.Icon("search")Check all records</button>
+            </form>
+        </div>
+    </div>
+
+    <partial name="~/Views/StudentAffairs/_Nav.cshtml" model="@("guardians")" />
+    <partial name="~/Views/StudentAffairs/_GuardianTabs.cshtml" model="@("duplicates")" />
+
+    <nav class="segmented" aria-label="Proposal state">
+        @foreach (var t in tabs)
+        {
+            <a href="/student-affairs/guardians/duplicates?status=@t" aria-current="@(Model.Status == t ? "page" : null)">@SaLabels.Proposal(t) <span class="count">@Ui.Count(Model.Counts[t])</span></a>
+        }
+    </nav>
+
+    <section class="card table-card">
+        @if (Model.Rows.Items.Count == 0)
+        {
+            <div class="empty"><span class="empty__icon">@Ui.Icon("users")</span><p class="empty__title">No proposal in this state</p><p class="empty__text">No proposal is in this state. "Check all records" looks for new ones; it never merges.</p></div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table table--stack">
+                    <thead><tr><th>Records</th><th>Why they may be the same person</th><th class="num">Score</th><th>@(Model.Status == DuplicateProposalStatus.Pending ? "Found" : "Reviewed")</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var r in Model.Rows.Items)
+                        {
+                            <tr>
+                                <td data-label="Records"><a href="/student-affairs/guardians/duplicates/@r.Id"><strong dir="auto">@r.AName</strong></a><div class="faint">#@r.AId and #@r.BId <span dir="auto">@r.BName</span></div></td>
+                                <td data-label="Why">@string.Join(" · ", r.Reasons)</td>
+                                <td data-label="Score" class="num">@r.Score</td>
+                                <td data-label="@(Model.Status == DuplicateProposalStatus.Pending ? "Found" : "Reviewed")">@Ui.Date(r.ReviewedAt ?? r.DetectedAt)@if (r.ReviewedBy is not null) { <div class="faint">@r.ReviewedBy</div> }</td>
+                                <td data-label=""><span class="@SaUi.Badge(SaLabels.ProposalTone(r.Status))">@SaLabels.Proposal(r.Status)</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <partial name="~/Views/StudentAffairs/_Pager.cshtml" model='PagerModel.From(Model.Rows, Model.Rows.TotalCount == 1 ? "proposal" : "proposals")' />
+        }
+    </section>
+</div>

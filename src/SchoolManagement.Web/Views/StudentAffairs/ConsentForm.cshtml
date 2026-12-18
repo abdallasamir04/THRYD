@@ -1,0 +1,82 @@
+@model ConsentForm
+@{
+    var modal = Context.Request.IsAjax();
+    var heading = $"Record consent: {ConsentLabels.Purpose(Model.Purpose)}";
+    if (modal) { Layout = null; }
+    else { ViewData["Title"] = heading; ViewData["Nav"] = "StudentAffairs"; }
+}
+@if (!modal)
+{
+    @section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+}
+<div class="@(modal ? "modal__content saf-form" : "card form-page saf-form")">
+    <form action="/student-affairs/consents/record" method="post" enctype="multipart/form-data" asp-antiforgery="true" data-ajax-form="@(modal ? "" : null)" data-loading style="display:contents">
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon("file-check", "icon--lg")</span>
+            <div><h2 class="modal__title">@heading</h2><p class="modal__sub" dir="auto">@Model.StudentName</p></div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body">
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px"></div>
+            <input type="hidden" asp-for="StudentId" />
+            <input type="hidden" asp-for="StudentName" />
+            <input type="hidden" asp-for="Purpose" />
+            <p class="hint">@ConsentLabels.Description(Model.Purpose)</p>
+            @if (Model.Replaces is not null) { <p class="hint">This answer replaces the current one (@Model.Replaces), which stays in the history.</p> }
+            <div class="form-grid saf-form-grid">
+                <div class="field">
+                    <label class="label" asp-for="GuardianId">Guardian who answered <span class="req" aria-hidden="true">*</span></label>
+                    <select class="select" asp-for="GuardianId">
+                        <option value="">Choose…</option>
+                        @foreach (var (id, label) in Model.Guardians) { <option value="@id" selected="@(Model.GuardianId == id)">@label</option> }
+                    </select>
+                    <span asp-validation-for="GuardianId" class="field-validation-error"></span>
+                </div>
+                <div class="field">
+                    <label class="label" asp-for="Status">Answer <span class="req" aria-hidden="true">*</span></label>
+                    <select class="select" asp-for="Status">
+                        <option value="@ConsentStatus.Granted" selected="@(Model.Status == ConsentStatus.Granted)">Granted</option>
+                        <option value="@ConsentStatus.Declined" selected="@(Model.Status == ConsentStatus.Declined)">Declined</option>
+                        <option value="@ConsentStatus.Requested" selected="@(Model.Status == ConsentStatus.Requested)">Asked, no answer yet</option>
+                    </select>
+                    <span asp-validation-for="Status" class="field-validation-error"></span>
+                </div>
+                <div class="field">
+                    <label class="label" asp-for="WordingVersion">Wording version <span class="req" aria-hidden="true">*</span></label>
+                    <input class="input" asp-for="WordingVersion" maxlength="50" dir="auto" placeholder="e.g. Photo consent 2026-09" />
+                    <span asp-validation-for="WordingVersion" class="field-validation-error"></span>
+                </div>
+                <div class="field">
+                    <label class="label" asp-for="AnsweredOn">Date of the answer</label>
+                    <input class="input picker" type="date" id="AnsweredOn" name="AnsweredOn" value="@SaUi.Iso(Model.AnsweredOn)" />
+                    <span asp-validation-for="AnsweredOn" class="field-validation-error"></span>
+                </div>
+                <div class="field">
+                    <label class="label" asp-for="Method">How it was given</label>
+                    <select class="select" asp-for="Method">
+                        <option value="">Not recorded</option>
+                        @foreach (var m in Enum.GetValues<ConsentMethod>()) { <option value="@m" selected="@(Model.Method == m)">@ConsentLabels.Method(m)</option> }
+                    </select>
+                    <span asp-validation-for="Method" class="field-validation-error"></span>
+                </div>
+                <div class="field">
+                    <label class="label" for="consent-file">Signed copy (optional; PDF, PNG or JPG)</label>
+                    <input class="input" type="file" id="consent-file" name="File" accept="@StudentDocumentFiles.Accept" />
+                    <span asp-validation-for="File" class="field-validation-error"></span>
+                </div>
+                <div class="field" style="grid-column:1/-1">
+                    <label class="label" asp-for="WordingText">Wording the guardian received (optional)</label>
+                    <textarea class="input" asp-for="WordingText" rows="3" maxlength="2000" dir="auto"></textarea>
+                </div>
+                <div class="field" style="grid-column:1/-1">
+                    <label class="label" asp-for="Notes">Notes</label>
+                    <input class="input" asp-for="Notes" maxlength="500" dir="auto" />
+                </div>
+            </div>
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Cancel</button> }
+            <button class="btn btn--primary" type="submit">@Ui.Icon("check")Save</button>
+        </div>
+    </form>
+</div>

@@ -51,6 +51,18 @@ public class IncidentTests(DbFixture fx)
         var discipline = await client.GetStringAsync("/students/behaviour/discipline");
         Assert.Contains("<h1 class=\"page-title\">Discipline</h1>", discipline);
         Assert.DoesNotContain("<table", discipline); // no invented records
+        // Discipline: exactly two navigation cards, Discipline Policy and Incident Reports, to the existing pages; no empty state.
+        var main = discipline[discipline.IndexOf("</aside>", StringComparison.Ordinal)..];
+        Assert.Equal(2, Regex.Matches(main, "class=\"hub-card ").Count);
+        Assert.Contains("<nav class=\"hub hub--large\" aria-label=\"Discipline sections\">", main);
+        Assert.Matches("<a class=\"hub-card [^\"]*\" href=\"/discipline-policy\">[\\s\\S]*?<span class=\"hub-card__title\">Discipline Policy</span>", main);
+        Assert.Matches("<a class=\"hub-card [^\"]*\" href=\"/students/behaviour/incidents\">[\\s\\S]*?<span class=\"hub-card__title\">Incident Reports</span>", main);
+        Assert.Contains("#i-file-text", main);
+        Assert.Contains("#i-flag", main);
+        Assert.DoesNotContain("not set up yet", main);
+        Assert.DoesNotContain("Go to Incident reports", main);
+        Assert.Contains("href=\"/students/hub\" aria-current=\"page\"", discipline[..discipline.IndexOf("</aside>", StringComparison.Ordinal)]);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/discipline-policy")).StatusCode);
         var response = await client.GetAsync("/students/behaviour/incidents");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("no-store", response.Headers.CacheControl?.ToString()); // confidential: never cached

@@ -1,0 +1,429 @@
+@model ClinicPermissionsWorkspace
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → Permissions (verified Super Admin only; owner decision, 16 Dec 2026). The Super Admin holds every clinic
+    permission automatically, so this page never asks it to grant itself anything: it is where the Super Admin chooses another
+    account and ticks exactly the permissions it should hold. Nothing is saved while ticking; Save sets the account's access to
+    the ticked set, and every change is kept (grant rows are revoked, never deleted) and written to the activity log. Role
+    templates only fill in a starting selection. Grants to positions and role types (older form) stay listed and removable.
+*@
+@{
+    ViewData["Title"] = "Permissions · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    var sel = Model.Selected;
+    var acc = sel?.Account;
+    var editable = acc is { IsSuperAdmin: false, StaffId: not null };
+    string FilterHref(ClinicAccountFilter f)
+    {
+        var parts = new List<string>();
+        if (Model.Query is { } q) parts.Add("q=" + Uri.EscapeDataString(q));
+        if (f != ClinicAccountFilter.All) parts.Add("filter=" + f);
+        if (acc?.StaffId is { } s) parts.Add("staff=" + s);
+        else if (acc?.AccountId is { } a) parts.Add("account=" + Uri.EscapeDataString(a));
+        return "/clinic/permissions" + (parts.Count > 0 ? "?" + string.Join("&", parts) : "");
+    }
+    string ListHref(ClinicAccountRow r)
+    {
+        var href = r.Href;
+        if (Model.Query is { } q) href += "&q=" + Uri.EscapeDataString(q);
+        if (Model.Filter != ClinicAccountFilter.All) href += "&filter=" + Model.Filter;
+        return href;
+    }
+    string ActionLabel(SchoolManagement.Web.Services.Erp.ModulePermissionAction a) => a switch
+    {
+        SchoolManagement.Web.Services.Erp.ModulePermissionAction.View => "View",
+        SchoolManagement.Web.Services.Erp.ModulePermissionAction.Change => "Record",
+        SchoolManagement.Web.Services.Erp.ModulePermissionAction.Decide => "Decide",
+        SchoolManagement.Web.Services.Erp.ModulePermissionAction.Restricted => "Sensitive",
+        SchoolManagement.Web.Services.Erp.ModulePermissionAction.Export => "Export",
+        _ => "Configure",
+    };
+    string ActionTone(SchoolManagement.Web.Services.Erp.ModulePermissionAction a) => a switch
+    {
+        SchoolManagement.Web.Services.Erp.ModulePermissionAction.Restricted => "hc-pill--observe",
+        SchoolManagement.Web.Services.Erp.ModulePermissionAction.Decide => "hc-pill--info",
+        SchoolManagement.Web.Services.Erp.ModulePermissionAction.Configure or SchoolManagement.Web.Services.Erp.ModulePermissionAction.Export => "hc-pill--brand",
+        _ => "",
+    };
+    string When(DateTime utc) => TimeText.DateAndTimeOfUtc(utc);
+    var directCount = sel?.Held.Values.Count(h => h.Direct) ?? 0;
+    var heldCount = sel?.Held.Count ?? 0;
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page hc-permissions">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("permissions")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li>Permissions</li></ol>
+            <h1 class="page-title">Permissions</h1>
+            <p class="page-sub">Choose an account, tick exactly the clinic permissions it should hold and save. Your Super Admin account already holds every Health &amp; Clinic permission, automatically.</p>
+        </div>
+    </div>
+
+    @if (TempData["PermissionsError"] is string error)
+    {
+        <p class="hc-banner hc-banner--danger" role="alert">@Ui.Icon("alert-circle")<span>@error</span></p>
+    }
+
+    <div class="hc-perm-layout @(sel is null ? "hc-perm-layout--none" : "")">
+        @* ------------------------------------------------------------ A. accounts *@
+        <section class="card hc-pa-accounts" aria-labelledby="pa-accounts-title">
+            <div class="card__head"><h2 class="card__title" id="pa-accounts-title">@Ui.Icon("users")Accounts</h2><span class="hc-count">@Model.Accounts.Count</span></div>
+            <form class="hc-pa-search" method="get" action="/clinic/permissions" role="search">
+                <label class="visually-hidden" for="pa-q">Search accounts</label>
+                <input class="input" id="pa-q" name="q" type="search" value="@Model.Query" placeholder="Search by name, email or job title" autocomplete="off" />
+                @if (Model.Filter != ClinicAccountFilter.All) { <input type="hidden" name="filter" value="@Model.Filter" /> }
+                <nav class="hc-pa-filters" aria-label="Filter accounts">
+                    <a href="@FilterHref(ClinicAccountFilter.All)" aria-current="@(Model.Filter == ClinicAccountFilter.All ? "true" : null)">All</a>
+                    <a href="@FilterHref(ClinicAccountFilter.WithAccess)" aria-current="@(Model.Filter == ClinicAccountFilter.WithAccess ? "true" : null)">With access</a>
+                    <a href="@FilterHref(ClinicAccountFilter.NoAccess)" aria-current="@(Model.Filter == ClinicAccountFilter.NoAccess ? "true" : null)">No access</a>
+                    <a href="@FilterHref(ClinicAccountFilter.NoSignIn)" aria-current="@(Model.Filter == ClinicAccountFilter.NoSignIn ? "true" : null)">No sign-in</a>
+                </nav>
+            </form>
+            @if (Model.Accounts.Count == 0)
+            {
+                <div class="card__body"><p class="hc-empty">@Ui.Icon("search")<span><strong>No account matches.</strong>Change the search or the filter.</span></p></div>
+            }
+            else
+            {
+                <ul class="hc-pa-list" role="list">
+                    @foreach (var r in Model.Accounts)
+                    {
+                        var total = r.Direct + r.Inherited;
+                        <li>
+                            <a class="hc-pa-account" href="@ListHref(r)" aria-current="@(acc?.Key == r.Key ? "page" : null)">
+                                <span class="hc-pa-account__avatar avatar--@Ui.Tone(r.Name)" aria-hidden="true">@Ui.Initials(r.Name)</span>
+                                <span class="hc-pa-account__name" dir="auto">@r.Name</span>
+                                <span class="hc-pa-account__meta">
+                                    @if (r.IsSuperAdmin) { <span class="hc-pill hc-pill--brand">Full access · automatic</span> }
+                                    else if (!r.HasAccount) { <span class="hc-pill">No sign-in account</span> }
+                                    else if (total == 0) { <span>No clinic access</span> }
+                                    else { <span class="hc-pill hc-pill--ok">@total permission@(total == 1 ? "" : "s")</span> }
+                                    @if (r.AccountDisabled) { <span class="hc-pill hc-pill--warn">Disabled</span> }
+                                </span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        @* ------------------------------------------------------------ B. editor *@
+        @if (acc is null)
+        {
+            <section class="card hc-pa-editor" aria-labelledby="pa-none-title">
+                <div class="card__head"><div><h2 class="card__title" id="pa-none-title">@Ui.Icon("lock")Choose an account</h2>
+                    <p class="card__sub">Select an account from the list to see its clinic access and change it.</p></div></div>
+                <div class="card__body hc-stack">
+                    <p class="hc-banner hc-banner--brand">@Ui.Icon("shield-check")<span>Signed in as <strong>@Model.SignedInAs</strong> (Super Admin). You hold all @Model.PermissionCount Health &amp; Clinic permissions through the Super Admin role, including any added later. There is nothing to grant to yourself.</span></p>
+                    <ol class="hc-list">
+                        <li><strong>1. Choose an account.</strong> <span class="hc-muted">Search by name, email or job title; filter by current access.</span></li>
+                        <li><strong>2. Tick the permissions.</strong> <span class="hc-muted">Any combination. A role template can fill in a starting point that you then adjust.</span></li>
+                        <li><strong>3. Save.</strong> <span class="hc-muted">Nothing changes until you save. Every change is recorded with who and when.</span></li>
+                    </ol>
+                </div>
+            </section>
+        }
+        else if (!editable)
+        {
+            <section class="card hc-pa-editor" aria-labelledby="pa-who">
+                <div class="card__body">
+                    <div class="hc-pa-who">
+                        <span class="hc-pa-who__avatar avatar--@Ui.Tone(acc.Name)" aria-hidden="true">@Ui.Initials(acc.Name)</span>
+                        <div class="hc-pa-who__text">
+                            <h2 class="hc-pa-who__name" id="pa-who" dir="auto">@acc.Name</h2>
+                            <p class="hc-pa-who__meta">@(acc.JobTitle ?? "Super Admin")@(acc.Email is { } e ? $" · {e}" : "")</p>
+                        </div>
+                        <span class="hc-chip hc-chip--brand">@Ui.Icon("shield-check")Full access · automatic</span>
+                    </div>
+                </div>
+                <div class="card__body" style="border-top:1px solid var(--hc-line-soft)">
+                    <p class="hc-banner hc-banner--ok">@Ui.Icon("check-circle")<span>This account is a Super Admin. It holds every Health &amp; Clinic permission through the Super Admin role, including permissions added to THRYD later. Nothing is assigned here, and the role's access cannot be removed on this page.</span></p>
+                </div>
+                <div class="hc-pa-groups">
+                    @foreach (var g in Model.Groups)
+                    {
+                        <details class="hc-pa-group">
+                            <summary>
+                                <span class="hc-pa-group__icon" aria-hidden="true">@Ui.Icon(g.Icon)</span>
+                                <span class="hc-pa-group__title"><strong>@g.Title</strong></span>
+                                <span class="hc-pill hc-pill--ok">All @g.Permissions.Count</span>
+                                @Ui.Icon("chevron-down", "hc-pa-group__chev")
+                            </summary>
+                            <ul class="hc-pa-perms" role="list">
+                                @foreach (var p in g.Permissions)
+                                {
+                                    <li class="hc-pa-perm">
+                                        @Ui.Icon("check-circle", "icon--sm")
+                                        <span class="hc-pa-perm__name">@p.Name <span class="hc-pill @ActionTone(p.Action)">@ActionLabel(p.Action)</span></span>
+                                        <p class="hc-pa-perm__desc">@p.Description</p>
+                                    </li>
+                                }
+                            </ul>
+                        </details>
+                    }
+                </div>
+            </section>
+            <aside class="card hc-pa-summary" aria-labelledby="pa-auto-title">
+                <div class="card__head"><h2 class="card__title" id="pa-auto-title">@Ui.Icon("shield-check")Access summary</h2></div>
+                <div class="card__body hc-stack">
+                    <dl class="hc-facts hc-facts--compact">
+                        <div><dt>Holds</dt><dd>All @Model.PermissionCount permissions</dd></div>
+                        <div><dt>Source</dt><dd>Super Admin role (automatic)</dd></div>
+                        <div><dt>Future permissions</dt><dd>Included automatically</dd></div>
+                    </dl>
+                    <p class="hc-muted">Clinical safeguards still apply to every account: prescribing needs a verified doctor credential, clinical text needs the guardian's consent, and every opening of a record is logged.</p>
+                </div>
+            </aside>
+        }
+        else
+        {
+            var staffId = acc.StaffId!.Value;
+            <form id="pa-form" class="card hc-pa-editor" method="post" action="/clinic/permissions/accounts/@staffId" data-pa-editor autocomplete="off" aria-labelledby="pa-who">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="Stamp" value="@sel!.Stamp" />
+                <input type="hidden" name="TemplateKey" value="" data-pa-template-key />
+                <div class="card__body">
+                    <div class="hc-pa-who">
+                        <span class="hc-pa-who__avatar avatar--@Ui.Tone(acc.Name)" aria-hidden="true">@Ui.Initials(acc.Name)</span>
+                        <div class="hc-pa-who__text">
+                            <h2 class="hc-pa-who__name" id="pa-who" dir="auto">@acc.Name</h2>
+                            <p class="hc-pa-who__meta">@(acc.JobTitle ?? "Job title not recorded")@(acc.Email is { } e ? $" · {e}" : "")</p>
+                        </div>
+                        @if (!acc.HasAccount) { <span class="hc-chip hc-chip--warn">@Ui.Icon("user-x")No sign-in account</span> }
+                        else if (acc.AccountDisabled) { <span class="hc-chip hc-chip--warn">@Ui.Icon("user-x")Account disabled</span> }
+                        else { <span class="hc-chip">@Ui.Icon("user")Staff account</span> }
+                    </div>
+                    @if (!acc.HasAccount)
+                    {
+                        <p class="hc-banner hc-banner--info" style="margin-top:14px">@Ui.Icon("info")<span>This staff member has no sign-in account. Clinic pages need a verified sign-in, so permissions saved here take effect once the account exists.</span></p>
+                    }
+                </div>
+                <div class="hc-pa-tools">
+                    <div class="hc-pa-tool">
+                        <label class="label" for="pa-template">Role template <span class="hc-muted">(optional starting point)</span></label>
+                        <div class="hc-pa-tool__row">
+                            <select class="select" id="pa-template" data-pa-template>
+                                <option value="">Choose a template…</option>
+                                @foreach (var t in Model.Templates) { <option value="@t.Key" data-perms="@string.Join(",", t.Permissions)">@t.Name (@t.Permissions.Count)</option> }
+                            </select>
+                            <button class="btn btn--secondary" type="button" data-pa-apply>Use template</button>
+                        </div>
+                    </div>
+                    <div class="hc-pa-tool">
+                        <label class="label" for="pa-find">Find a permission</label>
+                        <div class="hc-pa-tool__row">
+                            <input class="input" id="pa-find" type="search" placeholder="e.g. medicines, photographs, export" data-pa-find data-no-unsaved />
+                            <button class="btn btn--ghost" type="button" data-pa-expand="1">Expand all</button>
+                            <button class="btn btn--ghost" type="button" data-pa-expand="0">Collapse all</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="hc-pa-groups">
+                    @foreach (var g in Model.Groups)
+                    {
+                        var selectedInGroup = g.Permissions.Count(p => sel.Has(p.Value));
+                        var heldInGroup = g.Permissions.Count(p => sel.Held.ContainsKey(p.Value));
+                        <details class="hc-pa-group" data-pa-group @(heldInGroup > 0 ? "open" : null)>
+                            <summary>
+                                <span class="hc-pa-group__icon" aria-hidden="true">@Ui.Icon(g.Icon)</span>
+                                <span class="hc-pa-group__title"><strong>@g.Title</strong></span>
+                                <span class="hc-pill hc-pa-group__count @(selectedInGroup > 0 ? "hc-pill--ok" : "")" data-pa-count>@selectedInGroup of @g.Permissions.Count</span>
+                                <span class="hc-pa-group__bulk">
+                                    <button class="btn btn--ghost btn--xs btn--sm" type="button" data-pa-bulk="all">Select all</button>
+                                    <button class="btn btn--ghost btn--xs btn--sm" type="button" data-pa-bulk="none">Clear</button>
+                                </span>
+                                @Ui.Icon("chevron-down", "hc-pa-group__chev")
+                            </summary>
+                            <ul class="hc-pa-perms" role="list">
+                                @foreach (var p in g.Permissions)
+                                {
+                                    var id = $"pa-p{p.Value}";
+                                    sel.Held.TryGetValue(p.Value, out var h);
+                                    <li class="hc-pa-perm" data-pa-perm data-find="@($"{p.Name} {p.Description} {g.Title}".ToLowerInvariant())">
+                                        <input type="checkbox" id="@id" name="Permissions" value="@p.Value" checked="@(h?.Direct == true)" data-initial="@(h?.Direct == true ? "1" : "0")" data-name="@p.Name" aria-describedby="@id-d" />
+                                        <label class="hc-pa-perm__name" for="@id">@p.Name <span class="hc-pill @ActionTone(p.Action)">@ActionLabel(p.Action)</span></label>
+                                        <p class="hc-pa-perm__desc" id="@id-d">@p.Description</p>
+                                        <div class="hc-pa-perm__state">
+                                            @if (h is { Direct: true, Since: { } since })
+                                            {
+                                                <span class="hc-pill hc-pill--ok">Given @When(since)@(h.By is { } by ? $" by {by}" : "")</span>
+                                            }
+                                            @if (h is { Via.Count: > 0 })
+                                            {
+                                                foreach (var v in h.Via) { <span class="hc-pill hc-pill--info" title="Held through a position or role type: remove it under 'Access given to positions and role types'.">Held via @v</span> }
+                                            }
+                                            <span class="hc-pill" data-pa-change hidden></span>
+                                        </div>
+                                    </li>
+                                }
+                            </ul>
+                        </details>
+                    }
+                </div>
+                <div class="hc-pa-bar">
+                    <p class="hc-pa-diff__state is-clean" data-pa-state aria-live="polite"><span class="hc-chip__dot" aria-hidden="true"></span><span data-pa-state-text>No unsaved changes</span></p>
+                    <div class="hc-actions">
+                        <button class="btn btn--secondary" type="button" data-pa-reset hidden>Discard changes</button>
+                        <button class="btn btn--primary" type="submit" data-pa-save>@Ui.Icon("check")Save changes</button>
+                    </div>
+                </div>
+            </form>
+
+            @* ------------------------------------------------------------ C. save and summary *@
+            <aside class="card hc-pa-summary" aria-labelledby="pa-sum-title" data-pa-summary>
+                <div class="card__head"><h2 class="card__title" id="pa-sum-title">@Ui.Icon("check-circle")Changes</h2></div>
+                <div class="card__body hc-stack">
+                    <div class="hc-pa-diff" aria-live="polite">
+                        <p class="hc-muted" style="margin:0">Holds now: <strong>@directCount</strong> by name@(heldCount > directCount ? $", {heldCount - directCount} more through positions" : "").</p>
+                        <div data-pa-added-box hidden><h3>Will be given (<span data-pa-added-n>0</span>)</h3><ul data-pa-added></ul></div>
+                        <div data-pa-removed-box hidden><h3>Will be taken away (<span data-pa-removed-n>0</span>)</h3><ul data-pa-removed></ul></div>
+                    </div>
+                    @if (directCount > 0)
+                    {
+                        <form method="post" action="/clinic/permissions/accounts/@staffId" data-confirm="Every clinic permission given to @acc.Name by name will be taken away. Access through positions or role types is not changed. The change is recorded." data-confirm-title="Remove all clinic access?" data-confirm-button="Remove all access">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="Stamp" value="@sel.Stamp" />
+                            <button class="btn btn--ghost btn--sm" type="submit" style="width:100%;justify-content:center;color:var(--hc-emergency-ink)">@Ui.Icon("x-circle")Remove all clinic access</button>
+                        </form>
+                    }
+                </div>
+                <div class="card__foot">
+                    <h3 class="hc-h3" style="margin-top:4px">History</h3>
+                    @if (sel.History.Count == 0)
+                    {
+                        <p class="hc-muted">No clinic permission has been given to this account yet.</p>
+                    }
+                    else
+                    {
+                        <ul class="hc-pa-history" role="list">
+                            @foreach (var c in sel.History.Take(12))
+                            {
+                                <li class="@(c.Given ? "is-given" : "is-removed")">@Ui.Icon(c.Given ? "plus" : "x")<span><strong>@(c.Given ? "Given" : "Taken away")</strong> · @c.Name</span><small>@When(c.At)@(c.By is { } by ? $" · {by}" : "")</small></li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </aside>
+        }
+    </div>
+
+    @* ------------------------------------------------------------ history, positions, templates *@
+    <section class="card" aria-labelledby="pa-recent">
+        <div class="card__head"><div><h2 class="card__title" id="pa-recent">@Ui.Icon("history")Permission change history</h2>
+            <p class="card__sub">The latest clinic permission changes for every account. Nothing is ever deleted; the activity log keeps each save.</p></div></div>
+        @if (Model.RecentChanges.Count == 0)
+        {
+            <div class="card__body"><p class="hc-empty">@Ui.Icon("history")<span><strong>No changes yet.</strong>Changes appear here as soon as permissions are saved.</span></p></div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table hc-table">
+                    <thead><tr><th scope="col">When</th><th scope="col">Account</th><th scope="col">Change</th><th scope="col">Permission</th><th scope="col">By</th></tr></thead>
+                    <tbody>
+                        @foreach (var c in Model.RecentChanges)
+                        {
+                            <tr><td>@When(c.At)</td><td dir="auto">@(c.Account ?? "")</td><td><span class="hc-pill @(c.Given ? "hc-pill--ok" : "hc-pill--bad")">@(c.Given ? "Given" : "Taken away")</span></td><td>@c.Name</td><td>@(c.By ?? "")</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <div class="hc-grid hc-grid--2">
+        <section class="card" aria-labelledby="pa-positions">
+            <div class="card__head"><div><h2 class="card__title" id="pa-positions">@Ui.Icon("network")Access given to positions and role types</h2>
+                <p class="card__sub">A grant to a position or role type reaches everyone who holds it. Prefer giving access to named accounts above.</p></div></div>
+            <div class="card__body hc-stack">
+                @if (Model.GroupGrants.Count == 0)
+                {
+                    <p class="hc-empty">@Ui.Icon("network")<span><strong>None.</strong>No clinic permission is given to a position or role type.</span></p>
+                }
+                else
+                {
+                    <ul class="hc-rows" role="list">
+                        @foreach (var g in Model.GroupGrants)
+                        {
+                            <li>
+                                <span class="hc-rows__main"><strong>@g.Name</strong><span class="hc-muted">@(g.Kind == HrGranteeKind.Position ? "Position" : "Role type"): @g.Grantee · @When(g.CreatedAt)@(g.By is { } by ? $" · {by}" : "")</span></span>
+                                <form method="post" action="/clinic/permissions/@g.Id/revoke" data-confirm="Everyone holding @g.Grantee loses '@g.Name' unless it was also given by name." data-confirm-title="Take this access away?" data-confirm-button="Take away">
+                                    @Html.AntiForgeryToken()
+                                    <button class="btn btn--ghost btn--sm" type="submit">Take away</button>
+                                </form>
+                            </li>
+                        }
+                    </ul>
+                }
+                <details class="hc-more">
+                    <summary class="btn btn--secondary btn--sm">@Ui.Icon("plus")Give access to a position or role type</summary>
+                    <div class="hc-more__body">
+                        <form method="post" action="/clinic/permissions/grant" class="hc-form" data-pa-group-form>
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="Scope" value="WholeSchool" />
+                            <div class="field">
+                                <label class="label" for="pg-kind">Give to</label>
+                                <select class="select" id="pg-kind" name="GranteeKind">
+                                    <option value="Position">Every holder of a position</option>
+                                    <option value="RoleType">Every holder of a role type</option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label class="label" for="pg-position">Position</label>
+                                <select class="select" id="pg-position" name="StaffPositionId" data-searchable>
+                                    <option value="">Choose…</option>
+                                    @foreach (var p in Model.Positions) { <option value="@p.Id">@p.Label</option> }
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label class="label" for="pg-role">Role type</label>
+                                <select class="select" id="pg-role" name="RoleType">
+                                    <option value="">Choose…</option>
+                                    @foreach (var r in Enum.GetValues<LeadershipRoleType>()) { <option value="@r">@OrgLabels.RoleType(r)</option> }
+                                </select>
+                                <p class="hint">Only the field matching "Give to" is used.</p>
+                            </div>
+                            <div class="field">
+                                <label class="label" for="pg-template">Role template</label>
+                                <select class="select" id="pg-template" name="TemplateKey">
+                                    <option value="">Use the permissions chosen below</option>
+                                    @foreach (var t in Model.Templates) { <option value="@t.Key">@t.Name</option> }
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label class="label" for="pg-perms">Permissions</label>
+                                <select class="select" id="pg-perms" name="Permissions" multiple size="8">
+                                    @foreach (var g in Model.Groups)
+                                    {
+                                        <optgroup label="@g.Title">@foreach (var p in g.Permissions) { <option value="@p.Value">@p.Name</option> }</optgroup>
+                                    }
+                                </select>
+                                <p class="hint">Hold Ctrl (or ⌘) to choose several.</p>
+                            </div>
+                            <div class="hc-form__foot"><button class="btn btn--primary" type="submit">@Ui.Icon("check")Give access</button></div>
+                        </form>
+                    </div>
+                </details>
+            </div>
+        </section>
+
+        <section class="card" aria-labelledby="pa-templates">
+            <div class="card__head"><div><h2 class="card__title" id="pa-templates">@Ui.Icon("layers")Role templates</h2>
+                <p class="card__sub">Starting points only. Using one ticks its permissions in the editor; you can add or remove any before saving. Nothing is given automatically.</p></div></div>
+            <div class="card__body">
+                <ul class="hc-rows" role="list">
+                    @foreach (var t in Model.Templates)
+                    {
+                        <li>
+                            <span class="hc-rows__main"><strong>@t.Name</strong><span class="hc-muted">@t.Description</span></span>
+                            <span class="hc-pill">@t.Permissions.Count permissions</span>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </section>
+    </div>
+</div>
+@section Scripts { <script src="~/js/clinic-permissions.js" asp-append-version="true"></script> }

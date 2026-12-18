@@ -1,0 +1,162 @@
+@model SchoolManagement.Web.Services.HealthClinic.DischargePage
+@using SchoolManagement.Web.Services.HealthClinic
+@using SchoolManagement.Web.Services.StudentAffairs
+@*
+    Health & Clinic → discharge. A: back to class (Floor Management return confirmed, visit closed). B: guardian collection
+    (the early dismissal, identity check and gate release stay with Student Affairs). C: hospital referral (a recommendation
+    is not a departure: the departure is confirmed separately).
+*@
+@{
+    ViewData["Title"] = $"Discharge · {Model.Visit.Number}";
+    ViewData["Nav"] = "HealthClinic";
+    var v = Model.Visit;
+    var inClinic = v.Status is ClinicVisitStatus.InClinic or ClinicVisitStatus.Observation;
+    var r = Model.Referral;
+    var liveReferral = r is { Status: not HospitalReferralStatus.Cancelled };
+    var pickupGuardians = Model.Guardians.Where(g => g.CanPickUp && !g.PickupRestricted).ToList();
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("care")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/queue">Queue</a></li><li>Discharge</li></ol>
+            <h1 class="page-title">Discharge</h1>
+            @if (Model.Disposition is { } d) { <p class="page-sub">Outcome: @ClinicVisitLabels.Disposition(d)</p> }
+        </div>
+    </div>
+    <partial name="~/Views/HealthClinic/Day/_Care.cshtml" model="@((v, "discharge"))" />
+    <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
+    @if (Model.DoctorSaysCanReturn is { } cr || Model.DoctorSaysCollection == true || Model.DoctorReferral is { } dr && dr != ReferralDecision.None)
+    {
+        <p class="hc-banner hc-banner--warn" role="status">@Ui.Icon("file-text")<span>Doctor's decision: @(Model.DoctorSaysCanReturn switch { true => "can return to class", false => "cannot return to class", _ => "" })@(Model.DoctorSaysCollection == true ? " · guardian collection required" : "")@(Model.DoctorReferral is { } rr && rr != ReferralDecision.None ? $" · referral: {ClinicDayLabels.Referral(rr)}" : "")</span></p>
+    }
+    @if (Model.OnBed) { <p class="hc-banner hc-banner--warn">@Ui.Icon("bed")<span>The student is on an observation bed: end the observation first (<a href="/clinic/observation">Observation</a>).</span></p> }
+
+    <div class="hc-grid">
+        <section class="card" aria-labelledby="dc-a">
+            <div class="card__head"><h2 class="card__title" id="dc-a">@Ui.Icon("log-out")A. Return to class</h2></div>
+            <div class="card__body">
+                @if (!Model.CanReturn) { <p class="hc-muted">You cannot discharge students to class.</p> }
+                else if (!inClinic || v.Status == ClinicVisitStatus.Observation) { <p class="hc-muted">Only a student in the clinic (not on a bed, not waiting for pickup) returns to class.</p> }
+                else
+                {
+                    <form method="post" action="/clinic/visits/@v.VisitId/discharge/class" class="hc-form" data-loading>
+                        @Html.AntiForgeryToken()<input type="hidden" name="Version" value="@v.Version" />
+                        <div class="form-grid form-grid--2">
+                            <div class="field"><label class="label" for="rt-c">Class</label><select class="select" id="rt-c" name="ReturnClassId">@foreach (var (id, name) in Model.Classes) { <option value="@id" selected="@(Model.StudentClassId == id)">@name</option> }</select></div>
+                            <div class="field"><label class="hc-check"><input type="checkbox" name="TeacherNotified" value="true" /> The teacher was informed</label></div>
+                            @if (v.ClinicalAllowed)
+                            {
+                                <div class="field hc-span"><label class="label" for="rt-i">Instructions for the teacher (no diagnosis)</label><textarea class="input" id="rt-i" name="Instructions" rows="2" maxlength="2000" dir="auto"></textarea></div>
+                                <div class="field"><label class="label" for="rt-fd">Follow-up date (optional)</label><input class="input picker" id="rt-fd" name="FollowUpOn" type="date" /></div>
+                                <div class="field"><label class="label" for="rt-fw">Follow-up</label><input class="input" id="rt-fw" name="FollowUpWhat" maxlength="500" dir="auto" /></div>
+                            }
+                        </div>
+                        @if (Model.MovementOpen) { <p class="hint">The Floor Management movement will be confirmed as returned now.</p> }
+                        <button class="btn btn--primary" type="submit">@Ui.Icon("check")Return to class and close</button>
+                    </form>
+                }
+            </div>
+        </section>
+
+        <section class="card" aria-labelledby="dc-b">
+            <div class="card__head"><h2 class="card__title" id="dc-b">@Ui.Icon("users")B. Guardian collection</h2></div>
+            <div class="card__body">
+                @if (Model.Collection is { } c)
+                {
+                    <p>Reason: <span dir="auto">@c.Reason</span>@(c.Guardian is { } gn ? $" · guardian: {gn}" : "")@(c.ContactedAt is { } ca ? $" · called {ClinicDayKit.Time(ca)}" : "")@(c.ExpectedArrivalAt is { } ea ? $" · expected {ClinicDayKit.Time(ea)}" : "")</p>
+                    @if (c.ArrivedAt is { } aa) { <p>Arrived @ClinicDayKit.Time(aa): <span dir="auto">@c.ArrivedPerson</span></p> }
+                }
+                @if (Model.PickupNumber is { } pn) { <p>Early-dismissal request <strong>@pn</strong>: @(Model.PickupStatus?.ToString() ?? "")</p> }
+                @if (Model.CanCollect && inClinic)
+                {
+                    @if (Model.Collection is null)
+                    {
+                        <form method="post" action="/clinic/visits/@v.VisitId/discharge/collection" class="hc-form">
+                            @Html.AntiForgeryToken()
+                            <div class="field"><label class="label" for="cl-r">General reason (no diagnosis)</label><input class="input" id="cl-r" name="Reason" maxlength="500" required dir="auto" placeholder="e.g. unwell, needs to rest at home" /></div>
+                            <button class="btn btn--primary" type="submit">Start collection and notify the guardians</button>
+                        </form>
+                    }
+                    <form method="post" action="/clinic/visits/@v.VisitId/discharge/collection" class="hc-form">
+                        @Html.AntiForgeryToken()<input type="hidden" name="step" value="call" />
+                        <h3 class="hc-h3">Record the call</h3>
+                        <div class="form-grid form-grid--2">
+                            <div class="field"><label class="label" for="cl-g">Guardian</label><select class="select" id="cl-g" name="GuardianId" required>@foreach (var g in Model.Guardians) { <option value="@g.Id">@g.Name · @g.Phone</option> }</select></div>
+                            <div class="field"><label class="label" for="cl-ch">How</label><select class="select" id="cl-ch" name="Channel">@foreach (var ch in Enum.GetValues<GuardianContactChannel>()) { <option value="@ch">@ClinicVisitLabels.Channel(ch)</option> }</select></div>
+                            <div class="field"><label class="label" for="cl-o">Result</label><select class="select" id="cl-o" name="Outcome">@foreach (var o in Enum.GetValues<GuardianContactOutcome>()) { <option value="@o">@ClinicVisitLabels.Outcome(o)</option> }</select></div>
+                            <div class="field"><label class="label" for="cl-t">Expected arrival</label><input class="input" id="cl-t" name="ExpectedArrival" type="time" /></div>
+                        </div>
+                        <button class="btn btn--secondary" type="submit">Save call</button>
+                    </form>
+                    @if (Model.GuardianReached && Model.PickupNumber is null)
+                    {
+                        <form method="post" action="/clinic/visits/@v.VisitId/discharge/collection" class="hc-form">
+                            @Html.AntiForgeryToken()<input type="hidden" name="step" value="pickup" />
+                            <h3 class="hc-h3">Send the early-dismissal request</h3>
+                            <div class="field"><label class="label" for="cl-p">Who will collect (authorized)</label>
+                                <select class="select" id="cl-p" name="PickupGuardianId" required>@foreach (var g in pickupGuardians) { <option value="@g.Id">@g.Name · @g.Relation</option> }</select></div>
+                            @if (pickupGuardians.Count == 0) { <p class="hc-muted">No guardian is authorized to collect: Student Affairs must resolve this.</p> }
+                            <p class="hint">Student Affairs approves it, checks identity and releases the student at the gate; attendance shows a medical early dismissal.</p>
+                            <button class="btn btn--primary" type="submit" disabled="@(pickupGuardians.Count == 0)">Send to Student Affairs</button>
+                        </form>
+                    }
+                    @if (Model.Collection is { ArrivedAt: null })
+                    {
+                        <form method="post" action="/clinic/visits/@v.VisitId/discharge/collection" class="hc-inline">
+                            @Html.AntiForgeryToken()<input type="hidden" name="step" value="arrived" />
+                            <label class="label" for="cl-a">Collector arrived</label><input class="input" id="cl-a" name="ArrivedPersonName" maxlength="200" required dir="auto" placeholder="Name" />
+                            <button class="btn btn--secondary btn--sm" type="submit">Record arrival</button>
+                        </form>
+                    }
+                }
+                else if (v.Status == ClinicVisitStatus.AwaitingPickup) { <p class="hc-muted">Waiting for the release at the gate (Student Affairs). The visit closes when it is recorded.</p> }
+            </div>
+        </section>
+
+        <section class="card" aria-labelledby="dc-c" id="referral">
+            <div class="card__head"><h2 class="card__title" id="dc-c">@Ui.Icon("alert-triangle")C. Hospital referral</h2></div>
+            <div class="card__body">
+                @if (liveReferral)
+                {
+                    <p><strong>@r!.Destination</strong>@(r.DestinationPhone is { } dp ? $" · {dp}" : "") · @ClinicDayLabels.Transport(r.Transport) · <span class="hc-pill @(r.Status == HospitalReferralStatus.Departed ? "hc-pill--ok" : "hc-pill--warn")">@ClinicDayLabels.ReferralStatus(r.Status)</span></p>
+                    <p class="hc-muted">Recommended @ClinicDayKit.Time(r.ReferredAt) by @r.Clinician@(r.Escort is { } e ? $" · escort: {e}" : "")@(r.AmbulanceCalledAt is { } ac ? $" · ambulance called {ClinicDayKit.Time(ac)}" : "")@(r.GuardianContactedAt is { } gc ? $" · guardian contacted {ClinicDayKit.Time(gc)}" : "")@(r.DepartedAt is { } da ? $" · departed {ClinicDayKit.Time(da)} ({r.DepartedBy})" : "")</p>
+                    @if (r.Reason is { } why) { <p dir="auto">Reason: @why</p> }
+                    @if (r.ClinicalSummary is { } sum) { <p dir="auto">Summary: @sum</p> }
+                    <p><a class="btn btn--secondary btn--sm" href="/clinic/visits/@v.VisitId/referral/print" target="_blank" rel="noopener">@Ui.Icon("printer")Printable referral</a></p>
+                    @if (Model.CanRefer && r.Status == HospitalReferralStatus.Recommended)
+                    {
+                        <form method="post" action="/clinic/referrals/@r.Id/departed" class="hc-inline-form">@Html.AntiForgeryToken()<input type="hidden" name="visitId" value="@v.VisitId" /><input type="hidden" name="version" value="@r.Version" /><button class="btn btn--primary" type="submit">Confirm the student has left for hospital</button></form>
+                        <form method="post" action="/clinic/referrals/@r.Id/cancel" class="hc-inline">@Html.AntiForgeryToken()<input type="hidden" name="visitId" value="@v.VisitId" /><input type="hidden" name="version" value="@r.Version" /><input class="input" name="reason" maxlength="300" required aria-label="Reason" placeholder="Reason" dir="auto" /><button class="btn btn--ghost btn--sm" type="submit">Cancel referral</button></form>
+                    }
+                }
+                else if (Model.CanRefer && v.IsOpen)
+                {
+                    <form method="post" action="/clinic/visits/@v.VisitId/discharge/referral" class="hc-form" data-loading>
+                        @Html.AntiForgeryToken()
+                        <p class="hint">Calling an ambulance never waits for this form: call first, record after.</p>
+                        <div class="form-grid form-grid--2">
+                            <div class="field"><label class="label" for="rf-d">Hospital or service</label><input class="input" id="rf-d" name="Destination" value="@Model.Clinic.Profile.NearestHospital" maxlength="200" required dir="auto" /></div>
+                            <div class="field"><label class="label" for="rf-p">Its phone</label><input class="input" id="rf-p" name="DestinationPhone" value="@Model.Clinic.Profile.NearestHospitalPhone" maxlength="40" dir="ltr" /></div>
+                            <div class="field"><label class="label" for="rf-t">Transport</label><select class="select" id="rf-t" name="Transport">@foreach (var t in Enum.GetValues<ReferralTransport>()) { <option value="@t">@ClinicDayLabels.Transport(t)</option> }</select></div>
+                            <div class="field"><label class="label" for="rf-e">Escort</label><select class="select" id="rf-e" name="EscortStaffId"><option value="">Not recorded yet</option>@foreach (var (id, name) in Model.Staff) { <option value="@id">@name</option> }</select></div>
+                            <div class="field"><label class="hc-check"><input type="checkbox" name="AmbulanceCalled" value="true" /> Ambulance called</label></div>
+                            <div class="field"><label class="hc-check"><input type="checkbox" name="GuardianContacted" value="true" /> Guardian contacted</label></div>
+                            <div class="field hc-span"><label class="label" for="rf-gr">Guardian's response</label><input class="input" id="rf-gr" name="GuardianResponse" maxlength="200" dir="auto" /></div>
+                            @if (v.ClinicalAllowed)
+                            {
+                                <div class="field hc-span"><label class="label" for="rf-r">Reason for referral</label><textarea class="input" id="rf-r" name="Reason" rows="2" maxlength="2000" dir="auto"></textarea></div>
+                                <div class="field hc-span"><label class="label" for="rf-ea">Emergency actions taken</label><textarea class="input" id="rf-ea" name="EmergencyActions" rows="2" maxlength="2000" dir="auto"></textarea></div>
+                                <div class="field hc-span"><label class="label" for="rf-s">Clinical summary for the hospital</label><textarea class="input" id="rf-s" name="ClinicalSummary" rows="3" maxlength="2000" dir="auto"></textarea></div>
+                            }
+                        </div>
+                        <button class="btn btn--danger" type="submit">Record referral</button>
+                    </form>
+                }
+                else { <p class="hc-muted">No referral.</p> }
+            </div>
+        </section>
+    </div>
+</div>

@@ -1,0 +1,79 @@
+@model RecordListPage
+@*
+    Student Affairs → Documents: students whose file is missing a required document (or every student), with a way into
+    each student's documents and certificates. Required document types are set in Settings.
+*@
+@{
+    ViewData["Title"] = "Documents";
+    ViewData["Nav"] = "StudentAffairs";
+    var q = Model.Query;
+    var show = q.Show ?? "incomplete";
+}
+@section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+
+<div class="saf-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/student-affairs">Student Affairs</a></li><li>Documents</li></ol>
+            <h1 class="page-title">Documents &amp; certificates</h1>
+            <p class="page-sub">Each student's file: birth certificate, IDs, previous school papers and issued certificates.</p>
+        </div>
+        <div class="page-head__actions"><a class="btn btn--secondary" href="/student-affairs/certificates">@Ui.Icon("file-text")Certificate log</a></div>
+    </div>
+
+    <partial name="~/Views/StudentAffairs/_Nav.cshtml" model="@("documents")" />
+
+
+    <section class="card table-card" aria-labelledby="doc-list-title">
+        <div class="saf-listhead">
+            <h2 class="card__title" id="doc-list-title">@Ui.Icon("file-check")Student files</h2>
+            <nav class="segmented" aria-label="Show">
+            <a href="@Context.Request.WithQuery(("show", "incomplete"), ("page", null))" aria-current="@(show == "incomplete" ? "page" : null)">Incomplete files <span class="count">@Ui.Count(Model.IncompleteCount)</span></a>
+            <a href="@Context.Request.WithQuery(("show", "all"), ("page", null))" aria-current="@(show == "all" ? "page" : null)">All students <span class="count">@Ui.Count(Model.TotalCount)</span></a>
+            </nav>
+        </div>
+        <form class="saf-toolbar" method="get" action="/student-affairs/documents">
+            <input type="hidden" name="show" value="@show" />
+            <div class="field field--grow">
+                <label class="label" for="doc-search">Search</label>
+                <input class="input" type="search" id="doc-search" name="search" value="@q.Search" placeholder="Student name…" dir="auto" />
+            </div>
+            <div class="field">
+                <label class="label" for="doc-class">Class</label>
+                <select class="select" id="doc-class" name="classId">
+                    <option value="">All classes</option>
+                    @foreach (var (id, name) in Model.Classes) { <option value="@id" selected="@(q.ClassId == id)">@name</option> }
+                </select>
+            </div>
+            <div class="saf-toolbar__end"><button class="btn btn--secondary" type="submit">@Ui.Icon("filter")Apply</button></div>
+        </form>
+        @if (Model.Rows.Items.Count == 0)
+        {
+            <div class="empty"><span class="empty__icon">@Ui.Icon("file-check")</span><p class="empty__title">@(string.IsNullOrWhiteSpace(q.Search) ? "No student file in this view" : $"No student matches “{q.Search}”")</p><p class="empty__text">@(show == "incomplete" ? "No student here is missing a required document or detail." : "Try another class, view or spelling.")</p></div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table table--stack saf-fixed">
+                    <colgroup><col class="saf-w-name" /><col class="saf-w-md" /><col /><col class="saf-w-sm" /></colgroup>
+                    <thead><tr><th>Student</th><th>Class</th><th>Missing</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var r in Model.Rows.Items)
+                        {
+                            <tr>
+                                <td data-label="Student"><a href="/student-affairs/documents/student/@r.Id" dir="auto"><strong>@r.FullName</strong></a></td>
+                                <td data-label="Class"><span class="badge badge--class">@r.ClassName</span></td>
+                                <td data-label="Missing">
+                                    @if (r.Gaps.MissingDocuments == 0) { <span class="saf-complete">@Ui.Icon("check-circle", "icon--sm")Documents complete</span> }
+                                    else { <span class="badge badge--warning">@Ui.Plural(r.Gaps.MissingDocuments, "required document", "required documents")</span> }
+                                </td>
+                                <td data-label="" class="saf-actions"><a class="btn btn--ghost btn--sm" href="/student-affairs/documents/student/@r.Id">Open file @Ui.Icon("arrow-right", "icon--sm")</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <partial name="~/Views/StudentAffairs/_Pager.cshtml" model='PagerModel.From(Model.Rows, Model.Rows.TotalCount == 1 ? "student" : "students")' />
+        }
+    </section>
+</div>

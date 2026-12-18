@@ -91,9 +91,12 @@ public interface ISchoolCalendarService
 /// on its date, and the month's event lines and milestones underneath, in date order. The 8-week quarter dates used by
 /// other modules are never changed here.
 /// </summary>
-public sealed class SchoolCalendarService(SchoolDbContext db) : ISchoolCalendarService
+public sealed class SchoolCalendarService(SchoolDbContext db, ISchoolTimeService? time = null) : ISchoolCalendarService
 {
     private static readonly CultureInfo C = CultureInfo.InvariantCulture;
+
+    /// <summary>The school clock (injected; the shared <see cref="SchoolTime.Current"/> when constructed directly).</summary>
+    private ISchoolTimeService Time => time ?? SchoolTime.Current;
 
     // ------------------------------------------------------------------ page
 
@@ -129,7 +132,7 @@ public sealed class SchoolCalendarService(SchoolDbContext db) : ISchoolCalendarS
         // calendar's own events), so editing or cancelling a PTC updates the calendar and nothing is duplicated.
         var shown = events.Concat(await PtcEventsAsync(year.Id, null, ct)).ToList();
 
-        var today = SchoolWeek.Today;
+        var today = Time.Today;
         var visible = shown.Where(e => !e.IsHidden).ToList();
         var printedOrder = await PrintedOrderMonthsAsync(year.Id, ct);
 
@@ -174,9 +177,9 @@ public sealed class SchoolCalendarService(SchoolDbContext db) : ISchoolCalendarS
             events.Count(e => e.NeedsConfirmation), canLoad);
     }
 
-    private static CalendarYearOption DefaultYear(List<CalendarYearOption> years, List<AcademicQuarter> quarters)
+    private CalendarYearOption DefaultYear(List<CalendarYearOption> years, List<AcademicQuarter> quarters)
     {
-        var today = SchoolWeek.Today;
+        var today = Time.Today;
         var current = quarters.FirstOrDefault(q =>
             (q.CalendarStartDate <= today && q.CalendarEndDate >= today) || (q.StartDate <= today && q.EndDate >= today));
         return years.FirstOrDefault(y => y.Id == current?.AcademicYearId) ?? years[0];

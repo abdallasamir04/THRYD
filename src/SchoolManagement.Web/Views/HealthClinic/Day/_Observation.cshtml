@@ -1,0 +1,110 @@
+@model SchoolManagement.Web.Services.HealthClinic.ObservationPage
+@using SchoolManagement.Web.Services.HealthClinic
+@{
+    var freeBeds = Model.Beds.Where(b => b.Status == ClinicBedStatus.Free).ToList();
+}
+<section class="card" aria-labelledby="ob-beds">
+    <div class="card__head"><h2 class="card__title" id="ob-beds">@Ui.Icon("bed")Beds</h2></div>
+    <div class="card__body">
+        @if (Model.Beds.Count == 0) { <p class="hc-muted">No observation bed is set up. Add beds on <a href="/clinic/setup#beds">Facilities &amp; setup</a>.</p> }
+        else
+        {
+            <ul class="hc-beds">
+                @foreach (var b in Model.Beds)
+                {
+                    <li class="hc-bed hc-bed--@b.Status.ToString().ToLowerInvariant()">
+                        <strong>@b.Label</strong><span>@ClinicDayLabels.Bed(b.Status)</span>
+                        @if (b.Occupant is { } o) { <span dir="auto">@o</span><span class="hc-muted">since @ClinicDayKit.Time(b.Since)</span> }
+                        @if (b.LastCleanedAt is { } lc) { <span class="hc-muted">cleaned @ClinicDayKit.Time(lc)</span> }
+                        @if (Model.CanManage && b.Status is ClinicBedStatus.Cleaning or ClinicBedStatus.OutOfService)
+                        {
+                            <form method="post" action="/clinic/beds/@b.Id/status" class="hc-inline-form">@Html.AntiForgeryToken()<input type="hidden" name="version" value="@b.Version" /><input type="hidden" name="status" value="@ClinicBedStatus.Free" /><button class="btn btn--secondary btn--sm" type="submit">@(b.Status == ClinicBedStatus.Cleaning ? "Cleaned, free" : "Back in service")</button></form>
+                        }
+                        else if (Model.CanManage && b.Status == ClinicBedStatus.Free)
+                        {
+                            <form method="post" action="/clinic/beds/@b.Id/status" class="hc-inline-form">@Html.AntiForgeryToken()<input type="hidden" name="version" value="@b.Version" /><input type="hidden" name="status" value="@ClinicBedStatus.OutOfService" /><button class="btn btn--ghost btn--sm" type="submit">Out of service</button></form>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+</section>
+
+@if (Model.CanManage && Model.Candidates.Count > 0)
+{
+    <section class="card" aria-labelledby="ob-start">
+        <div class="card__head"><h2 class="card__title" id="ob-start">@Ui.Icon("plus")Put a student on a bed</h2></div>
+        <div class="card__body">
+            @if (freeBeds.Count == 0) { <p class="hc-muted">No bed is free.</p> }
+            else
+            {
+                <form method="post" action="/clinic/observation" class="hc-inline">
+                    @Html.AntiForgeryToken()
+                    <label class="label" for="ob-v">Student</label>
+                    <select class="select" id="ob-v" name="visitId" required>@foreach (var c in Model.Candidates) { <option value="@c.VisitId" selected="@(Model.FocusVisitId == c.VisitId)">@c.StudentName · @ClinicDayLabels.Urgency(c.Urgency)</option> }</select>
+                    <label class="label" for="ob-b">Bed</label>
+                    <select class="select" id="ob-b" name="bedId" required>@foreach (var b in freeBeds) { <option value="@b.Id">@b.Label</option> }</select>
+                    <label class="label" for="ob-i">Every (min)</label>
+                    <input class="input hc-input--short" id="ob-i" name="interval" type="number" min="1" max="240" value="@Model.DefaultInterval" />
+                    <label class="label" for="ob-r">Responsible</label>
+                    <select class="select" id="ob-r" name="responsibleId"><option value="">Me</option>@foreach (var (id, name) in Model.Staff) { <option value="@id">@name</option> }</select>
+                    <button class="btn btn--primary" type="submit">Start observation</button>
+                </form>
+            }
+        </div>
+    </section>
+}
+
+@if (Model.Sessions.Count == 0)
+{
+    <div class="empty"><span class="empty__icon">@Ui.Icon("bed")</span><p class="empty__title">Nobody is under observation</p></div>
+}
+@foreach (var s in Model.Sessions)
+{
+    <section class="card hc-obs @(s.Due ? "hc-obs--due" : "")" aria-labelledby="ob-s-@s.Id">
+        <div class="card__head">
+            <h2 class="card__title" id="ob-s-@s.Id"><a href="/clinic/visits/@s.VisitId" dir="auto">@s.StudentName</a> · bed @s.Bed</h2>
+            <span class="hc-muted">since @ClinicDayKit.Time(s.StartedAt) · @s.Responsible · next reading @ClinicDayKit.Time(s.NextDue)</span>
+            @if (s.Due) { <span class="hc-pill hc-pill--warn">Reading due</span> }
+        </div>
+        <div class="card__body">
+            @if (!s.ClinicalAllowed) { <p class="hc-muted">Readings are not shown or recorded: no clinic-records consent (record the emergency basis in an emergency).</p> }
+            else
+            {
+                @if (s.Readings.Count > 0)
+                {
+                    <ol class="hc-timeline">@foreach (var r in s.Readings) { <li><strong>@ClinicDayKit.Time(r.At)</strong> @ClinicDayLabels.Trend(r.Trend) · <partial name="~/Views/HealthClinic/Day/_Vitals.cshtml" model="r.Vitals" />@(r.Note is { } n ? $" · {n}" : "") <span class="hc-muted">@r.By</span></li> }</ol>
+                }
+                @if (Model.CanManage)
+                {
+                    <form method="post" action="/clinic/observation/@s.Id/readings" class="hc-form">
+                        @Html.AntiForgeryToken()
+                        <div class="form-grid form-grid--4">
+                            <div class="field"><label class="label" for="r-t-@s.Id">Temp °C</label><input class="input" id="r-t-@s.Id" name="TemperatureC" type="number" step="0.1" min="30" max="45" /></div>
+                            <div class="field"><label class="label" for="r-hr-@s.Id">HR</label><input class="input" id="r-hr-@s.Id" name="Pulse" type="number" min="20" max="250" /></div>
+                            <div class="field"><label class="label" for="r-rr-@s.Id">RR</label><input class="input" id="r-rr-@s.Id" name="RespiratoryRate" type="number" min="4" max="80" /></div>
+                            <div class="field"><label class="label" for="r-sp-@s.Id">SpO₂</label><input class="input" id="r-sp-@s.Id" name="SpO2" type="number" min="50" max="100" /></div>
+                            <div class="field"><label class="label" for="r-bs-@s.Id">BP sys</label><input class="input" id="r-bs-@s.Id" name="Systolic" type="number" min="40" max="250" /></div>
+                            <div class="field"><label class="label" for="r-bd-@s.Id">BP dia</label><input class="input" id="r-bd-@s.Id" name="Diastolic" type="number" min="20" max="160" /></div>
+                            <div class="field"><label class="label" for="r-p-@s.Id">Pain</label><input class="input" id="r-p-@s.Id" name="PainScore" type="number" min="0" max="10" /></div>
+                            <div class="field"><label class="label" for="r-tr-@s.Id">Symptoms</label><select class="select" id="r-tr-@s.Id" name="Trend">@foreach (var t in Enum.GetValues<SymptomTrend>()) { <option value="@t" selected="@(t == SymptomTrend.Same)">@ClinicDayLabels.Trend(t)</option> }</select></div>
+                            <div class="field hc-span"><label class="label" for="r-n-@s.Id">Note</label><input class="input" id="r-n-@s.Id" name="Note" maxlength="1000" dir="auto" /></div>
+                        </div>
+                        <button class="btn btn--primary btn--sm" type="submit">Record reading</button>
+                    </form>
+                }
+            }
+            @if (Model.CanManage)
+            {
+                <form method="post" action="/clinic/observation/@s.Id/end" class="hc-inline">
+                    @Html.AntiForgeryToken()<input type="hidden" name="version" value="@s.Version" />
+                    <label class="label" for="ob-d-@s.Id">End with</label>
+                    <select class="select" id="ob-d-@s.Id" name="decision">@foreach (var d in Enum.GetValues<ObservationDecision>()) { <option value="@d">@ClinicDayLabels.ObservationDecisionText(d)</option> }</select>
+                    @if (s.ClinicalAllowed) { <input class="input" name="note" maxlength="1000" aria-label="Note" placeholder="Note" dir="auto" /> }
+                    <button class="btn btn--secondary btn--sm" type="submit">End observation</button>
+                </form>
+            }
+        </div>
+    </section>
+}

@@ -1,0 +1,60 @@
+@model SchoolManagement.Web.Services.HealthClinic.ClassificationForm
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Classifies one document type (SetupManage). A reason is required and recorded. Changing Health to Not health makes the
+    type's existing Student Affairs files openable in Student Affairs again: that needs a second confirmation showing how many
+    files are affected. A type cannot return to Not assessed.
+*@
+@{
+    var t = Model.Type!;
+    ViewData["Title"] = $"Classify {t.Name}";
+    ViewData["Nav"] = "HealthClinic";
+    var current = HealthDocumentLabels.Token(t.IsHealthDocument);
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("settings")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/settings">Settings</a></li><li dir="auto">@t.Name</li></ol>
+            <h1 class="page-title">Classify a document type</h1>
+            <p class="page-sub" dir="auto">@t.Name · now: @HealthDocumentLabels.Classification(t.IsHealthDocument)</p>
+        </div>
+    </div>
+    <section class="card hc-form-card">
+        <form method="post" action="/clinic/settings/document-types/@t.Id" class="hc-form" data-loading
+              data-confirm="The classification decides where this type's files are kept and who can open them. It is recorded with your reason." data-confirm-title="Record this classification?" data-confirm-button="Record">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" role="alert"></div>
+            <input type="hidden" name="Expected" value="@current" />
+            <input type="hidden" name="AffectedFiles" value="@t.StudentAffairsFiles" />
+            <dl class="hc-facts">
+                <div><dt>Records</dt><dd>@t.Documents</dd></div>
+                <div><dt>Files in the Student Affairs store</dt><dd>@t.StudentAffairsFiles</dd></div>
+                <div><dt>Files in clinic storage</dt><dd>@t.ClinicFiles</dd></div>
+            </dl>
+            <fieldset class="hc-fieldset">
+                <legend>Classification <span class="req" aria-hidden="true">*</span></legend>
+                <label class="hc-check"><input type="radio" name="Classification" value="health" checked="@(Model.Classification == "health")" required /><span>Health document: files are kept by the clinic and open only there</span></label>
+                <label class="hc-check"><input type="radio" name="Classification" value="not-health" checked="@(Model.Classification == "not-health")" /><span>Not a health document: Student Affairs keeps and opens its files</span></label>
+                <span asp-validation-for="Classification" class="field-validation-error"></span>
+            </fieldset>
+            @if (t.IsHealthDocument == true)
+            {
+                <p class="hc-banner hc-banner--warn">@Ui.Icon("alert-triangle")<span>Changing to “Not a health document” lets Student Affairs open @Ui.Plural(t.StudentAffairsFiles, "existing file", "existing files") of this type.</span></p>
+                <label class="hc-check"><input type="checkbox" name="ConfirmOpen" value="true" /><span>I confirm Student Affairs may open these files</span></label>
+                <span asp-validation-for="ConfirmOpen" class="field-validation-error"></span>
+            }
+            <div class="field">
+                <label class="label" asp-for="Reason">Reason <span class="req" aria-hidden="true">*</span></label>
+                <textarea class="input" asp-for="Reason" rows="3" minlength="@DocumentClassificationService.ReasonMinLength" maxlength="@DocumentClassificationService.ReasonMaxLength" required dir="auto"></textarea>
+                <span asp-validation-for="Reason" class="field-validation-error"></span>
+            </div>
+            <div class="hc-form__foot">
+                <a class="btn btn--secondary" href="/clinic/settings">Cancel</a>
+                <button class="btn btn--primary" type="submit">@Ui.Icon("check")Record classification</button>
+            </div>
+        </form>
+    </section>
+</div>

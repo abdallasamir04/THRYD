@@ -38,7 +38,7 @@ public sealed partial class ExcelExportService
                         case int n: cell.Value = n; break;
                         case double d: cell.Value = d; break;
                         case DateOnly date: cell.Value = date.ToDateTime(TimeOnly.MinValue); cell.Style.DateFormat.Format = "d mmm yyyy"; break;
-                        case TimeOnly time: cell.Value = time.ToString("HH:mm"); break;
+                        case TimeOnly time: cell.Value = TimeText.Of(time); break;
                         default: cell.Value = value.ToString(); break;
                     }
                 }

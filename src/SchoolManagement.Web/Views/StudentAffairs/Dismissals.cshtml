@@ -1,0 +1,123 @@
+@model DismissalBoard
+@*
+    Student Affairs → Pickup & dismissal: the gate board for one day. A request is approved by the office; the student
+    leaves only when the gate records the actual release (who collected them, and the identity check). Approval alone
+    changes nothing in attendance: remaining lessons are never excused automatically.
+*@
+@{
+    ViewData["Title"] = "Pickup & dismissal";
+    ViewData["Nav"] = "StudentAffairs";
+    var columns = new (string Title, string Hint, IReadOnlyList<DismissalRow> Rows, string Icon)[]
+    {
+        ("Waiting for approval", "Requests the office has not decided yet.", Model.Requested, "clock"),
+        ("Approved: wait at the gate", "Release only to the person named, after checking their ID.", Model.Approved, "door"),
+        ("Released", "Students who have left, with who collected them.", Model.Released, "check-circle"),
+    };
+    var day = Model.IsToday ? "today" : "on this day";
+    string EmptyText(string title) => title switch
+    {
+        "Waiting for approval" => $"No request is waiting for a decision {day}.",
+        "Released" => $"No student has been released early {day}.",
+        _ => $"No approved request is waiting at the gate {day}.",
+    };
+    string CountTone(string title, int n) => n == 0 ? "saf-count" : title switch { "Waiting for approval" => "saf-count saf-count--warning", "Released" => "saf-count saf-count--success", _ => "saf-count saf-count--primary" };
+}
+@section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+
+<div class="saf-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/student-affairs">Student Affairs</a></li><li>Pickup &amp; dismissal</li></ol>
+            <h1 class="page-title">Pickup &amp; dismissal</h1>
+            <p class="page-sub">@(Model.IsToday ? "Today" : SaUi.Day(Model.Date)) · early dismissals and temporary pickup authorisations.</p>
+        </div>
+        <div class="page-head__actions">
+            <form method="get" action="/student-affairs/dismissals">
+                <label class="visually-hidden" for="board-date">Day</label>
+                <input class="input picker" type="date" id="board-date" name="date" value="@SaUi.Iso(Model.Date)" onchange="this.form.submit()" />
+                @if (!Model.IsToday) { <a class="btn btn--ghost" href="/student-affairs/dismissals">Today</a> }
+            </form>
+            @if (Model.CanRequest) { <a class="btn btn--primary" href="/student-affairs/dismissals/new" data-modal>@Ui.Icon("plus")New request</a> }
+        </div>
+    </div>
+
+    <partial name="~/Views/StudentAffairs/_Nav.cshtml" model="@("dismissals")" />
+
+    <div class="saf-board">
+        @foreach (var col in columns)
+        {
+            <section class="card" aria-label="@col.Title">
+                <div class="card__head saf-col__head"><div><h2 class="card__title">@Ui.Icon(col.Icon)@col.Title</h2><p class="card__sub">@col.Hint</p></div><span class="@CountTone(col.Title, col.Rows.Count) saf-col__count">@col.Rows.Count</span></div>
+                <div class="card__body">
+                    @if (col.Rows.Count == 0) { <p class="saf-empty">@Ui.Icon(col.Icon)<span>@EmptyText(col.Title)</span></p> }
+                    @foreach (var d in col.Rows)
+                    {
+                        <article class="saf-ticket">
+                            <span class="saf-ticket__name"><a href="/student-affairs/dismissals/@d.Id" dir="auto">@d.StudentName</a></span>
+                            <span class="saf-ticket__meta">@d.ClassName@(d.RequestedTime is { } t ? $" · at {TimeText.Of(t)}" : "") · <span class="num">@d.Number</span></span>
+                            <span class="saf-ticket__meta" dir="auto">@d.Reason</span>
+                            @if (d.Status == DismissalStatus.Released)
+                            {
+                                <span class="saf-ticket__meta">Handed to <strong dir="auto">@d.ReleasedToName</strong> at @(d.ReleasedAt is { } r ? TimeText.OfUtc(r) : "")</span>
+                            }
+                            else
+                            {
+                                <span class="saf-ticket__meta">Collected by <strong dir="auto">@(d.PickupName ?? SaLabels.NotRecorded)</strong>@(d.PickupRelation is null ? "" : $" ({d.PickupRelation})")</span>
+                            }
+                            <div class="saf-ticket__actions">
+                                @if (d.Status == DismissalStatus.Requested && Model.CanApprove)
+                                {
+                                    <a class="btn btn--secondary btn--sm" href="/student-affairs/dismissals/@d.Id/decide/true" data-modal>@Ui.Icon("check", "icon--sm")Approve</a>
+                                    <a class="btn btn--ghost btn--sm" href="/student-affairs/dismissals/@d.Id/decide/false" data-modal>Reject</a>
+                                }
+                                @if (d.Status == DismissalStatus.Approved && Model.CanRelease && Model.IsToday)
+                                {
+                                    <a class="btn btn--primary btn--sm" href="/student-affairs/dismissals/@d.Id/release" data-modal>@Ui.Icon("door", "icon--sm")Record release</a>
+                                }
+                            </div>
+                        </article>
+                    }
+                </div>
+            </section>
+        }
+    </div>
+
+    <div class="saf-cols-3">
+        <section class="card saf-span-2" aria-labelledby="tp-title">
+            <div class="card__head"><div><h2 class="card__title" id="tp-title">@Ui.Icon("users")Temporary pickup authorisations</h2><p class="card__sub">Someone other than a registered guardian may collect the student on these days.</p></div></div>
+            <div class="card__body">
+                @if (Model.TemporaryPickups.Count == 0) { <p class="saf-empty">@Ui.Icon("users")<span>No temporary pickup authorisation covers @(Model.IsToday ? "today" : "this day"). Record one with New request.</span></p> }
+                else
+                {
+                    <ul class="saf-rows">
+                        @foreach (var d in Model.TemporaryPickups)
+                        {
+                            <li class="saf-row">
+                                <div class="saf-row__main">
+                                    <span class="saf-row__title"><a href="/student-affairs/dismissals/@d.Id" dir="auto">@d.StudentName</a></span>
+                                    <span class="saf-row__meta">@d.ClassName · <span dir="auto">@d.PickupName</span>@(d.PickupRelation is null ? "" : $" ({d.PickupRelation})") · @SaUi.Day(d.Date)@(d.ValidUntil is { } u && u != d.Date ? $" – {SaUi.Day(u)}" : "")</span>
+                                </div>
+                                <span class="saf-row__end"><span class="@SaUi.Badge(SaLabels.DismissalTone(d.Status))">@SaLabels.Dismissal(d.Status)</span></span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </section>
+        <section class="card" aria-labelledby="closed-title">
+            <div class="card__head"><div><h2 class="card__title" id="closed-title">@Ui.Icon("x-circle")Rejected or cancelled</h2><p class="card__sub">Requests that will not go ahead.</p></div><span class="saf-count">@Model.Closed.Count</span></div>
+            <div class="card__body">
+                @if (Model.Closed.Count == 0) { <p class="saf-empty">@Ui.Icon("x-circle")<span>No request was rejected or cancelled @(Model.IsToday ? "today" : "on this day").</span></p> }
+                else
+                {
+                    <ul class="saf-rows">
+                        @foreach (var d in Model.Closed)
+                        {
+                            <li class="saf-row"><div class="saf-row__main"><span class="saf-row__title"><a href="/student-affairs/dismissals/@d.Id" dir="auto">@d.StudentName</a></span><span class="saf-row__meta">@d.ClassName · @SaLabels.Dismissal(d.Status)</span></div></li>
+                        }
+                    </ul>
+                }
+            </div>
+        </section>
+    </div>
+</div>

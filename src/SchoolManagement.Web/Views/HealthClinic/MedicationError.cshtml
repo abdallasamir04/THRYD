@@ -1,0 +1,77 @@
+@model SchoolManagement.Web.Services.HealthClinic.MedicationErrorPage
+@using SchoolManagement.Web.Entities
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → a medication error report. Review (MedicationErrorsReview) records what was learned, the follow-up and who
+    was informed: these are recorded statements; THRYD sends no message.
+*@
+@{
+    var e = Model.Report;
+    ViewData["Title"] = $"{e.Number} · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    string Val(string? s) => s ?? HealthLabels.NotRecorded;
+    string When(DateTime? at, string? by) => at is { } t ? $"{ClinicVisitLabels.DateTime(t)} by {by}" : "Not recorded";
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("medications")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/medications/errors">Medication errors</a></li><li>@e.Number</li></ol>
+            <h1 class="page-title">@e.Number <span class="hc-pill">@MedicationLabels.ErrorStatus(e.Status)</span></h1>
+            <p class="page-sub">@MedicationLabels.ErrorType(e.ErrorType) · happened @ClinicVisitLabels.DateTime(e.OccurredAt) · reported @ClinicVisitLabels.DateTime(e.ReportedAt) by <span dir="auto">@Val(e.ReportedBy)</span></p>
+        </div>
+    </div>
+    <partial name="~/Views/HealthClinic/_StudentBand.cshtml" model="Model.Student" />
+    <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
+
+    <div class="hc-grid hc-grid--visit">
+        <section class="card" aria-labelledby="er-title">
+            <div class="card__head"><h2 class="card__title" id="er-title">@Ui.Icon("alert-circle")Report</h2></div>
+            <div class="card__body">
+                <dl class="hc-facts">
+                    @if (Model.Related is { } rel) { <div><dt>Related to</dt><dd dir="auto">@rel</dd></div> }
+                    @if (e.AuthorizationId is { } aid) { <div><dt>Order</dt><dd><a href="/clinic/medications/orders/@aid">Open the order</a></dd></div> }
+                    <div><dt>What happened</dt><dd class="hc-pre" dir="auto">@Val(Model.Description)</dd></div>
+                    <div><dt>Done straight away</dt><dd class="hc-pre" dir="auto">@Val(Model.ImmediateResponse)</dd></div>
+                    <div><dt>Review</dt><dd class="hc-pre" dir="auto">@Val(Model.ReviewNote)</dd></div>
+                    <div><dt>Follow-up</dt><dd class="hc-pre" dir="auto">@Val(Model.FollowUp)@(e.FollowUpDueOn is { } due ? $" · due {due:d MMM yyyy}" : "")@(e.FollowUpDoneAt is { } done ? $" · done {ClinicVisitLabels.DateTime(done)}" : "")</dd></div>
+                    <div><dt>Doctor informed</dt><dd dir="auto">@When(e.DoctorInformedAt, e.DoctorInformedBy)</dd></div>
+                    <div><dt>Principal informed</dt><dd dir="auto">@When(e.PrincipalInformedAt, e.PrincipalInformedBy)</dd></div>
+                    <div><dt>Guardian informed</dt><dd dir="auto">@When(e.GuardianInformedAt, e.GuardianInformedBy)</dd></div>
+                    <div><dt>Reviewed</dt><dd dir="auto">@When(e.ReviewedAt, e.ReviewedBy)</dd></div>
+                </dl>
+            </div>
+        </section>
+        @if (Model.CanReview && e.Status != MedicationErrorStatus.Closed)
+        {
+            <section class="card" aria-labelledby="rv-title">
+                <div class="card__head"><h2 class="card__title" id="rv-title">@Ui.Icon("check-circle")Review</h2></div>
+                <div class="card__body">
+                    <form method="post" action="/clinic/medications/errors/@e.Id/review" class="hc-form form-grid" data-loading>
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="Version" value="@Model.Version" />
+                        <div class="field">
+                            <label class="label" for="rv-status">State</label>
+                            <select class="select" id="rv-status" name="Status">
+                                @foreach (var s in new[] { MedicationErrorStatus.UnderReview, MedicationErrorStatus.Reviewed, MedicationErrorStatus.Closed }) { <option value="@s" selected="@(e.Status == s)">@MedicationLabels.ErrorStatus(s)</option> }
+                            </select>
+                        </div>
+                        <div class="field hc-span"><label class="label" for="rv-note">What is learned and what changes</label><textarea class="input" id="rv-note" name="ReviewNote" rows="3" maxlength="@MedicationErrorReport.TextMaxLength" dir="auto">@Model.ReviewNote</textarea></div>
+                        <div class="field hc-span"><label class="label" for="rv-fu">Follow-up</label><textarea class="input" id="rv-fu" name="FollowUp" rows="2" maxlength="@MedicationErrorReport.TextMaxLength" dir="auto">@Model.FollowUp</textarea></div>
+                        <div class="field"><label class="label" for="rv-due">Follow-up due</label><input class="input picker" type="date" id="rv-due" name="FollowUpDueOn" value="@e.FollowUpDueOn?.ToString("yyyy-MM-dd")" /></div>
+                        <label class="hc-check"><input type="checkbox" name="FollowUpDone" value="true" checked="@(e.FollowUpDoneAt is not null)" /><span>Follow-up done</span></label>
+                        <fieldset class="hc-fieldset hc-span">
+                            <legend>Informed (recorded statements)</legend>
+                            <label class="hc-check"><input type="checkbox" name="DoctorInformed" value="true" checked="@(e.DoctorInformedAt is not null)" /><span>School doctor</span></label>
+                            <label class="hc-check"><input type="checkbox" name="PrincipalInformed" value="true" checked="@(e.PrincipalInformedAt is not null)" /><span>Principal</span></label>
+                            <label class="hc-check"><input type="checkbox" name="GuardianInformed" value="true" checked="@(e.GuardianInformedAt is not null)" /><span>Guardian</span></label>
+                        </fieldset>
+                        <div class="hc-form__foot hc-span"><button class="btn btn--primary" type="submit">Save review</button></div>
+                    </form>
+                </div>
+            </section>
+        }
+    </div>
+</div>

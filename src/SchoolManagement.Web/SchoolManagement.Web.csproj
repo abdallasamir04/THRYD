@@ -20,6 +20,9 @@
   <ItemGroup>
     <!-- PDF export fonts: static copies of the site's Manrope and Noto Sans Arabic (see Resources/Fonts/make-pdf-fonts.py). -->
     <EmbeddedResource Include="Resources\Fonts\*.ttf" LogicalName="PdfFonts.%(Filename)%(Extension)" />
+    <!-- Revision timetables transcribed from the revision PDF (Services/Timetables/Revision/RevisionTimetables.cs): read from the assembly, never served. -->
+    <EmbeddedResource Include="Services\Timetables\Revision\revision-timetables.json" LogicalName="RevisionTimetables.json" />
+    <Content Remove="Services\Timetables\Revision\revision-timetables.json" />
   </ItemGroup>
 
 </Project>

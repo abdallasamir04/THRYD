@@ -1,4 +1,5 @@
 @model IncidentPageViewModel
+@inject SchoolManagement.Web.Services.HealthClinic.IInjuryIncidentLinks InjuryLinks
 @*
     One official incident report, in the order of the printed report:
     A. incident information · B. students involved · C. chronological timeline · D. investigation findings & actions ·
@@ -44,6 +45,16 @@
 @if (d.IsClosed)
 {
     <div class="notice notice--success">@Ui.Icon("check-circle")<div class="notice__body"><strong>Record closed</strong>@(d.ClosedAt is { } ca ? Ui.DateTime(ca) : "")@(d.ClosedBy is null ? "" : " by " + d.ClosedBy). The report is read-only; reopen it with a reason to make changes.</div></div>
+}
+
+@{
+    // Health & Clinic (D7): the numbers of linked clinic injury reports, read-only and only while the clinic is on for a verified
+    // sign-in. No clinical detail; the report itself opens only for clinic staff with an injury permission.
+    var injuryReports = await InjuryLinks.ForIncidentAsync(d.Id);
+}
+@if (injuryReports.Count > 0)
+{
+    <div class="notice">@Ui.Icon("info")<div class="notice__body"><strong>Clinic injury report</strong>Linked to @string.Join(", ", injuryReports). The clinic keeps the details.</div></div>
 }
 
 @* ---------------------------------------------------------------- A. incident information *@

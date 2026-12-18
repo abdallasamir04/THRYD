@@ -15,7 +15,7 @@
         double d => d.ToString("0.##", inv),
         int i => i.ToString("N0", inv),
         DateOnly date => date.ToString("d MMM yyyy", inv),
-        TimeOnly time => time.ToString("HH:mm", inv),
+        TimeOnly time => TimeText.Of(time),
         _ => v.ToString() ?? "—",
     };
 }

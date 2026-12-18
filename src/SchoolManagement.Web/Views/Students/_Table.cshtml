@@ -1,4 +1,5 @@
 ﻿@model StudentIndexViewModel
+@inject SchoolManagement.Web.Services.HealthClinic.IHealthNoticeService HealthNotices
 @{
     var q = Model.Query;
     var r = Model.Result;
@@ -61,6 +62,15 @@
 }
 else
 {
+    @* The class roster (Class Details) shows staff-notice icons; the main Students list does not. *@
+    var healthNotices = Model.FixedClass
+        ? await HealthNotices.ForStudentsAsync(r.Items.Select(x => x.Id), SchoolManagement.Web.Services.HealthClinic.HealthNoticeLocation.ClassRoster)
+        : SchoolManagement.Web.Services.HealthClinic.HealthNoticeBatch.None;
+    <partial name="~/Views/HealthClinic/_HealthNoticeHost.cshtml" model="healthNotices" />
+    @if (healthNotices.Students.Count > 0 && q.ClassId is { } noticeClass)
+    {
+        <p class="hn-print-link"><a class="btn btn--ghost btn--sm" href="/health-notices/print/class/@noticeClass" target="_blank" rel="noopener">@Ui.Icon("file-text", "icon--sm")Print health notices (logged)</a></p>
+    }
     <div class="table-wrap">
         <table class="table table--stack">
             <thead>
@@ -103,6 +113,7 @@ else
                                 <span class="avatar avatar--@Ui.Tone(s.FullName)" aria-hidden="true">@Ui.Initials(s.FullName)</span>
                                 <span class="person__name @(nameColor is null ? null : "student-name-color")" dir="auto" style="@(nameColor is null ? null : $"--student-name:{nameColor}")"><a href="/students/profile/@s.Id" title="Open the profile of @s.FullName">@s.FullName</a></span>
                                 <partial name="_StudentMarks" model="s" />
+                                @SchoolManagement.Web.Services.HealthClinic.HealthNoticeUi.Icon(healthNotices, s.Id, s.FullName)
                             </div>
                         </td>
                         <td data-label="REL" class="col-rel">@(s.Religion ?? "—")</td>

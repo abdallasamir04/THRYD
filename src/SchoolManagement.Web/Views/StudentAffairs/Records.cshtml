@@ -1,0 +1,98 @@
+@model RecordListPage
+@*
+    Student Affairs → Student records: every active student in the viewer's reach, with what is still missing from the
+    record. Nothing is filled in automatically; gaps are shown so the office can collect them.
+*@
+@{
+    ViewData["Title"] = "Student records";
+    ViewData["Nav"] = "StudentAffairs";
+    var q = Model.Query;
+    var show = q.Show ?? "all";
+}
+@section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+
+<div class="saf-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/student-affairs">Student Affairs</a></li><li>Student records</li></ol>
+            <h1 class="page-title">Student records</h1>
+            <p class="page-sub">Registration details, guardians and documents for each student.</p>
+        </div>
+        <div class="page-head__actions"><a class="btn btn--secondary" href="/student-affairs/data-quality">@Ui.Icon("list-checks")Data quality</a></div>
+    </div>
+
+    <partial name="~/Views/StudentAffairs/_Nav.cshtml" model="@("records")" />
+
+    @{
+        var special = show switch
+        {
+            "noprimary" => "With a guardian but no primary contact",
+            "noeducational" => "With a guardian but no educational guardian recorded",
+            "noemergency" => "With a guardian but no emergency contact",
+            "missingdocs" => "Missing a mandatory document",
+            "pendingdocs" => "With documents awaiting verification",
+            "expireddocs" => "With an expired document",
+            "followup" => "With an open document follow-up",
+            "restrictionended" => "With a pickup restriction past its recorded end date",
+            _ => null,
+        };
+    }
+    @if (special is not null)
+    {
+        <p class="saf-filter" role="status">@Ui.Icon("filter", "icon--sm")<span>Showing students: <strong>@special</strong> (@Ui.Count(Model.Rows.TotalCount))</span><a href="@Context.Request.WithQuery(("show", "all"), ("page", null))">Clear</a></p>
+    }
+
+    <section class="card table-card" aria-labelledby="rec-list-title">
+        <div class="saf-listhead">
+            <h2 class="card__title" id="rec-list-title">@Ui.Icon("users")Students</h2>
+            <nav class="segmented" aria-label="Show">
+            <a href="@Context.Request.WithQuery(("show", "all"), ("page", null))" aria-current="@(show == "all" ? "page" : null)">All active <span class="count">@Ui.Count(Model.TotalCount)</span></a>
+            <a href="@Context.Request.WithQuery(("show", "incomplete"), ("page", null))" aria-current="@(show == "incomplete" ? "page" : null)">Incomplete <span class="count">@Ui.Count(Model.IncompleteCount)</span></a>
+            <a href="@Context.Request.WithQuery(("show", "noguardian"), ("page", null))" aria-current="@(show == "noguardian" ? "page" : null)">Without a guardian</a>
+            </nav>
+        </div>
+        <form class="saf-toolbar" method="get" action="/student-affairs/records">
+            <input type="hidden" name="show" value="@show" />
+            <div class="field field--grow">
+                <label class="label" for="rec-search">Search</label>
+                <input class="input" type="search" id="rec-search" name="search" value="@q.Search" placeholder="Name in English or Arabic…" dir="auto" />
+            </div>
+            <div class="field">
+                <label class="label" for="rec-class">Class</label>
+                <select class="select" id="rec-class" name="classId">
+                    <option value="">All classes</option>
+                    @foreach (var (id, name) in Model.Classes) { <option value="@id" selected="@(q.ClassId == id)">@name</option> }
+                </select>
+            </div>
+            <div class="saf-toolbar__end"><button class="btn btn--secondary" type="submit">@Ui.Icon("filter")Apply</button></div>
+        </form>
+        @if (Model.Rows.Items.Count == 0)
+        {
+            <div class="empty"><span class="empty__icon">@Ui.Icon(string.IsNullOrWhiteSpace(q.Search) ? "users" : "search")</span><p class="empty__title">@(string.IsNullOrWhiteSpace(q.Search) ? "No student in this view" : $"No student matches “{q.Search}”")</p><p class="empty__text">@(show == "incomplete" ? "Every active student in this view has a complete record." : "Try another class or spelling; Arabic and English names are both searched.")</p></div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table table--stack saf-fixed">
+                    <colgroup><col class="saf-w-xs" /><col class="saf-w-name" /><col class="saf-w-md" /><col /></colgroup>
+                    <thead><tr><th>No.</th><th>Student</th><th>Class</th><th>Record</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in Model.Rows.Items)
+                        {
+                            <tr>
+                                <td data-label="No." class="num">@(r.ListNumber?.ToString() ?? "")</td>
+                                <td data-label="Student"><a href="/student-affairs/records/@r.Id" dir="auto"><strong>@r.FullName</strong></a>@if (r.FullNameAr is not null) { <div class="faint" dir="rtl">@r.FullNameAr</div> }</td>
+                                <td data-label="Class"><span class="badge badge--class">@r.ClassName</span></td>
+                                <td data-label="Record">
+                                    @if (r.Gaps.Count == 0) { <span class="saf-complete">@Ui.Icon("check-circle", "icon--sm")Complete</span> }
+                                    else { <ul class="saf-gaps" aria-label="Missing">@foreach (var g in r.Gaps.Labels()) { <li>@g</li> }</ul> }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <partial name="~/Views/StudentAffairs/_Pager.cshtml" model='PagerModel.From(Model.Rows, Model.Rows.TotalCount == 1 ? "student" : "students")' />
+        }
+    </section>
+</div>

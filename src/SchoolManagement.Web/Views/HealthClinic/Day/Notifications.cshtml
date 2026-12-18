@@ -1,0 +1,84 @@
+@model SchoolManagement.Web.Services.HealthClinic.NotificationsPage
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → guardian notifications (NotificationsView; acting needs NotificationsSend). Honest states: "Sent to
+    provider" means a provider accepted it; "Delivered" only when the provider confirmed delivery. With no provider configured
+    a message stays Pending and the guardian is phoned (manual contact, recorded here).
+*@
+@{
+    ViewData["Title"] = "Guardian messages · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    string Tone(NotificationStatus s) => s switch
+    {
+        NotificationStatus.Delivered => "hc-pill--ok",
+        NotificationStatus.Failed => "hc-pill--bad",
+        NotificationStatus.Pending or NotificationStatus.Prepared => "hc-pill--warn",
+        _ => "",
+    };
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("notifications")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li>Guardian messages</li></ol>
+            <h1 class="page-title">Guardian notifications</h1>
+            <p class="page-sub">Up to @Model.MaxAttempts automatic attempts. Messages never contain a diagnosis or a photo.</p>
+        </div>
+    </div>
+    <section class="card" aria-labelledby="nt-prov">
+        <div class="card__body">
+            <h2 class="hc-h3" id="nt-prov">Message providers</h2>
+            <ul class="hc-chips">@foreach (var p in Model.Providers) { <li class="hc-pill @(p.Configured ? "hc-pill--ok" : "")">@p.Name: @(p.Configured ? "configured" : "not configured")</li> }</ul>
+            @if (!Model.Providers.Any(p => p.Configured)) { <p class="hc-muted">No provider is configured: every message waits as Pending for a phone call by the clinic.</p> }
+        </div>
+    </section>
+    <nav class="segmented" aria-label="Filter">
+        <a class="segmented__item" href="/clinic/notifications" aria-current="@(Model.Filter is null ? "page" : null)">All</a>
+        <a class="segmented__item" href="/clinic/notifications?filter=pending" aria-current="@(Model.Filter == "pending" ? "page" : null)">To call</a>
+        <a class="segmented__item" href="/clinic/notifications?filter=failed" aria-current="@(Model.Filter == "failed" ? "page" : null)">Failed</a>
+        <a class="segmented__item" href="/clinic/notifications?filter=today" aria-current="@(Model.Filter == "today" ? "page" : null)">Today</a>
+    </nav>
+
+    @if (Model.Rows.Count == 0) { <div class="empty"><span class="empty__icon">@Ui.Icon("bell")</span><p class="empty__title">No message</p></div> }
+    <ul class="hc-notes">
+        @foreach (var n in Model.Rows)
+        {
+            <li class="card hc-note-card">
+                <div class="card__body">
+                    <p><strong>@ClinicDayLabels.NotificationEvent(n.Event)</strong> · <a href="/clinic/visits/@n.VisitId" dir="auto">@n.StudentName</a>@(n.VisitNumber is { } vn ? $" · {vn}" : "") · @ClinicDayKit.DateTimeText(n.At)
+                        <span class="hc-pill @Tone(n.Status)">@ClinicDayLabels.NotificationStatusText(n.Status)</span>
+                        @if (n.RequiresResponse) { <span class="hc-pill hc-pill--warn">Needs a response</span> }</p>
+                    <p>To <strong dir="auto">@n.GuardianName</strong> · <a href="tel:@n.GuardianPhone" dir="ltr">@n.GuardianPhone</a>@(n.Channel is { } ch ? $" · {ClinicDayLabels.Channel(ch)}" : "") · @(n.Language == "ar" ? "Arabic" : "English") · attempts @n.Attempts@(n.DeliveredAt is { } d ? $" · delivered {ClinicDayKit.Time(d)}" : "")</p>
+                    @if (n.LastError is { } err) { <p class="hc-muted">@err</p> }
+                    @if (n.Body is { } body) { <blockquote class="hc-quote" dir="auto">@body</blockquote> }
+                    @if (n.ManualAt is { } ma) { <p>Phoned @ClinicDayKit.DateTimeText(ma) by @n.ManualBy: @ClinicVisitLabels.Outcome(n.ManualOutcome)@(n.Responded == true ? " · guardian responded" : "")</p> }
+                    @if (Model.CanSend && n.Status is not (NotificationStatus.Delivered or NotificationStatus.Cancelled))
+                    {
+                        <div class="hc-actions">
+                            @if (n.Status is NotificationStatus.Failed or NotificationStatus.Pending or NotificationStatus.Prepared)
+                            {
+                                <form method="post" action="/clinic/notifications/@n.Id/retry" class="hc-inline-form">@Html.AntiForgeryToken()<button class="btn btn--secondary btn--sm" type="submit">Try again</button></form>
+                            }
+                            <details class="hc-more"><summary class="btn btn--primary btn--sm">Record a phone call</summary>
+                                <form method="post" action="/clinic/notifications/@n.Id/manual" class="hc-inline hc-more__body">@Html.AntiForgeryToken()
+                                    <select class="select" name="Channel" aria-label="How">@foreach (var c in Enum.GetValues<GuardianContactChannel>()) { <option value="@c">@ClinicVisitLabels.Channel(c)</option> }</select>
+                                    <select class="select" name="Outcome" aria-label="Result">@foreach (var o in Enum.GetValues<GuardianContactOutcome>()) { <option value="@o">@ClinicVisitLabels.Outcome(o)</option> }</select>
+                                    <label class="hc-check"><input type="checkbox" name="Responded" value="true" /> Guardian responded</label>
+                                    <input class="input" name="Note" maxlength="500" aria-label="Note" placeholder="Note" dir="auto" />
+                                    <button class="btn btn--secondary btn--sm" type="submit">Save</button></form>
+                            </details>
+                            @if (n.Status is not (NotificationStatus.SentToProvider))
+                            {
+                                <details class="hc-more"><summary class="btn btn--ghost btn--sm">Cancel</summary>
+                                    <form method="post" action="/clinic/notifications/@n.Id/cancel" class="hc-inline hc-more__body">@Html.AntiForgeryToken()<input class="input" name="reason" maxlength="300" required aria-label="Reason" placeholder="Reason" dir="auto" /><button class="btn btn--ghost btn--sm" type="submit">Cancel message</button></form>
+                                </details>
+                            }
+                        </div>
+                    }
+                </div>
+            </li>
+        }
+    </ul>
+</div>

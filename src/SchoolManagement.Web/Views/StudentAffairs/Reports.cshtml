@@ -1,0 +1,48 @@
+@model IReadOnlyList<ReportInfo>
+@* Student Affairs → Reports: Excel exports within the viewer's permissions and reach. Each export is recorded. *@
+@inject IStudentAffairsAccess Access
+@{
+    ViewData["Title"] = "Student Affairs reports";
+    ViewData["Nav"] = "StudentAffairs";
+    var canExport = await Access.HasAsync(StudentAffairsPermission.ReportsExport);
+    string ReportIcon(string key) => key switch
+    {
+        "register" => "list", "gaps" => "list-checks", "guardians" => "shield-check", "admissions" => "user-plus",
+        "withdrawals" => "swap", "dismissals" => "door", "certificates" => "file-text", _ => "file",
+    };
+}
+@section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+
+<div class="saf-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/student-affairs">Student Affairs</a></li><li>Reports</li></ol>
+            <h1 class="page-title">Reports</h1>
+            <p class="page-sub">Excel workbooks. Missing values show “Not recorded”; identity numbers are masked unless you hold Restricted details.</p>
+        </div>
+    </div>
+    <partial name="~/Views/StudentAffairs/_Nav.cshtml" model="@("reports")" />
+    @if (!canExport)
+    {
+        <div class="notice" role="status">@Ui.Icon("lock")<div class="notice__body">You can see which reports exist. Downloading them needs the Export reports permission.</div></div>
+    }
+    @if (Model.Count == 0)
+    {
+        <section class="card"><div class="empty"><span class="empty__icon">@Ui.Icon("chart")</span><p class="empty__title">No report is open to you</p><p class="empty__text">Each report follows the permission for its area (records, guardians, admissions, withdrawals, dismissals or documents).</p></div></section>
+    }
+    <div class="saf-reports">
+        @foreach (var r in Model)
+        {
+            <section class="card saf-report" aria-labelledby="rep-@r.Key">
+                <span class="saf-report__icon" aria-hidden="true">@Ui.Icon(ReportIcon(r.Key))</span>
+                <h2 class="saf-report__title" id="rep-@r.Key">@r.Title</h2>
+                <p class="saf-report__text">@r.Description</p>
+                <div class="saf-report__foot">
+                    <span>Excel workbook</span>
+                    @if (canExport) { <a class="btn btn--secondary btn--sm" href="/student-affairs/reports/@(r.Key).xlsx">@Ui.Icon("download", "icon--sm")Download Excel</a> }
+                    else { <span class="badge badge--neutral">@Ui.Icon("lock", "icon--sm")Export permission needed</span> }
+                </div>
+            </section>
+        }
+    </div>
+</div>

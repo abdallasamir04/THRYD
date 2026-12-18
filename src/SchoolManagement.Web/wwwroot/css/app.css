@@ -298,6 +298,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
     background: var(--color-surface-soft); color: var(--color-text-faint);
     font-size: 0.66rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
 }
+/* The modules not built yet sit together below a thin divider (School Administration: Inventory & Assets, Finance). */
+.nav__planned-start { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--color-border-subtle); }
 .sidebar__foot {
     margin-top: auto; display: flex; gap: 10px; padding: 14px; border-radius: var(--radius-md);
     background: var(--color-secondary-soft); color: var(--color-secondary-ink); font-size: 0.75rem; line-height: 1.5;
@@ -905,6 +907,19 @@ dialog.modal--confirm { width: min(460px, calc(100vw - 24px)); }
 .cap-pt__link:hover .cap-pt__name, .cap-pt__link:focus-visible .cap-pt__name { color: var(--color-text-strong); }
 .cap-pt.is-inactive .cap-pt__dot { background: var(--color-surface); box-shadow: inset 0 0 0 2.5px var(--cap-line), 0 0 0 2px var(--color-surface); }
 .cap-pt.is-inactive .cap-pt__name { font-style: italic; text-decoration: underline dotted; text-underline-offset: 3px; }
+/* Grades the school has not activated (G11, G12): a greyed, locked category at the end of the axis — no point, no numbers.
+   Activated without classes: the same column, empty, in the line's colour. */
+.cap-slot__band { position: absolute; left: 50%; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px;
+    width: 24px; height: var(--plot-h); padding: 8px 0; transform: translateX(-50%); border: 1px dashed var(--cap-slot); border-radius: 8px;
+    background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--cap-slot) 22%, transparent) 6px 7px); color: var(--color-text-faint); }
+.cap-slot__text { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 0.62rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+.cap-slot__icon { display: grid; place-items: center; }
+.cap-slot__icon .icon { width: 13px; height: 13px; }
+.cap-slot .cap-pt__name { color: var(--color-text-faint); }
+.cap-slot--empty .cap-slot__band { border-color: color-mix(in srgb, var(--cap-line) 55%, transparent); background: color-mix(in srgb, var(--cap-line) 6%, transparent); color: var(--cap-line); }
+.cap-slot--empty .cap-pt__name { color: var(--color-text-muted); }
+.cap-slot .cap-pt__link:hover .cap-slot__band, .cap-slot .cap-pt__link:focus-visible .cap-slot__band { border-style: solid; }
+.legend .l-locked { border: 1px dashed var(--cap-slot); background: color-mix(in srgb, var(--cap-slot) 25%, transparent); }
 /* The tooltip (one element, placed by js/dashboard-chart.js, fixed so the scrolling plot never clips it). */
 .cap-tip { position: fixed; z-index: 60; min-width: 180px; max-width: 240px; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 12px;
     background: var(--color-surface-raised); box-shadow: var(--shadow-pop); color: var(--color-text); font-size: 0.78rem; pointer-events: none; }
@@ -1054,7 +1069,8 @@ a.summary-tile:hover { border-color: var(--color-border-strong); text-decoration
 @media (max-width: 1024px) {
     /* The sidebar becomes a compact strip above the page: the brand, then every link in one horizontally scrollable
        row (same links, same states; the section headings are not needed in one row). No toggle is needed. */
-    .shell { grid-template-columns: minmax(0, 1fr); }
+    /* The strip keeps its own height; the page takes the rest (a short page stretched the strip into an empty band). */
+    .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
     .sidebar {
         position: static; height: auto; overflow: visible; gap: 8px; padding: 10px 16px 8px;
         border-inline-end: 0; border-bottom: 1px solid var(--color-border);
@@ -1070,6 +1086,7 @@ a.summary-tile:hover { border-color: var(--color-border-strong); text-decoration
     .nav__list > li { flex: none; }
     .nav__link { min-height: 36px; padding: 6px 10px; gap: 8px; white-space: nowrap; font-size: 0.84rem; }
     .nav__link[aria-current="page"]::before { display: none; }
+    .nav__planned-start { margin: 0; padding: 0 0 0 4px; border-top: 0; border-inline-start: 1px dashed var(--color-border-subtle); }
     .workspace { padding: 22px 20px; }
     .topbar { padding: 10px 20px; }
     .footer { padding: 16px 20px 22px; }

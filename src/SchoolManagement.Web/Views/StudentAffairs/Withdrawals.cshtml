@@ -1,0 +1,83 @@
+@model WithdrawalListPage
+@*
+    Student Affairs → Transfers & withdrawals. Leaving the school goes through a request, a clearance checklist (one row per
+    configured department), an approval and completion; completion changes the student's status through the existing
+    status history. Moves between classes keep using Students → Transfer: the latest ones are listed here, read only.
+*@
+@{
+    ViewData["Title"] = "Transfers & withdrawals";
+    ViewData["Nav"] = "StudentAffairs";
+}
+@section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+
+<div class="saf-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/student-affairs">Student Affairs</a></li><li>Transfers &amp; withdrawals</li></ol>
+            <h1 class="page-title">Transfers &amp; withdrawals</h1>
+            <p class="page-sub">Students leaving the school, with each department's clearance. Start a withdrawal from the student's record.</p>
+        </div>
+    </div>
+
+    <partial name="~/Views/StudentAffairs/_Nav.cshtml" model="@("withdrawals")" />
+
+    <div class="@(Model.RecentTransfers.Count > 0 ? "saf-grid" : "saf-stack")">
+        <section class="card table-card" aria-labelledby="wd-list-title">
+            <div class="saf-listhead">
+                <h2 class="card__title" id="wd-list-title">@Ui.Icon("swap")Withdrawals</h2>
+                <nav class="segmented" aria-label="Withdrawal status">
+                    @foreach (var (key, label, count) in Model.Tabs)
+                    {
+                        <a href="?tab=@key" aria-current="@(key == Model.Tab ? "page" : null)">@label <span class="count">@Ui.Count(count)</span></a>
+                    }
+                </nav>
+            </div>
+            @if (Model.Rows.Count == 0)
+            {
+                var tabLabel = Model.Tabs.FirstOrDefault(t => t.Key == Model.Tab).Label ?? "matching";
+                <div class="empty"><span class="empty__icon">@Ui.Icon("swap")</span><p class="empty__title">Nothing under “@tabLabel”</p><p class="empty__text">A withdrawal is started from the student's record, then each department signs off its clearance here.</p>
+                    <div class="empty__actions"><a class="btn btn--secondary" href="/student-affairs/records">Find a student</a></div></div>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="table table--stack saf-fixed">
+                        <colgroup><col class="saf-w-md" /><col class="saf-w-name" /><col class="saf-w-md" /><col class="saf-w-md" /><col /><col class="saf-w-md" /></colgroup>
+                        <thead><tr><th>Number</th><th>Student</th><th>Type</th><th>Last day</th><th>Clearance</th><th>Status</th></tr></thead>
+                        <tbody>
+                            @foreach (var w in Model.Rows)
+                            {
+                                <tr>
+                                    <td data-label="Number"><a class="num" href="/student-affairs/withdrawals/@w.Id">@w.Number</a></td>
+                                    <td data-label="Student"><a href="/student-affairs/withdrawals/@w.Id" dir="auto"><strong>@w.StudentName</strong></a><div class="faint">@w.ClassName</div></td>
+                                    <td data-label="Type">@SaLabels.WithdrawalType(w.Type)</td>
+                                    <td data-label="Last day" class="num">@SaUi.Day(w.EffectiveDate)</td>
+                                    <td data-label="Clearance" class="num">@w.Cleared / @w.Total</td>
+                                    <td data-label="Status"><span class="@SaUi.Badge(SaLabels.WithdrawalTone(w.Status))">@SaLabels.Withdrawal(w.Status)</span></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            @if (Model.RecentTransfers.Count == 0) { <p class="saf-panel-foot">@Ui.Icon("swap", "icon--sm")No student has moved between classes yet. Class moves are recorded in Students → Transfer.</p> }
+        </section>
+        @if (Model.RecentTransfers.Count > 0)
+        {
+            <section class="card" aria-labelledby="tr-title">
+                <div class="card__head"><div><h2 class="card__title" id="tr-title">Latest class transfers</h2><p class="card__sub">Recorded in Students → Transfer (unchanged).</p></div></div>
+                <div class="card__body">
+                        <ul class="saf-rows">
+                            @foreach (var t in Model.RecentTransfers)
+                            {
+                                <li class="saf-row"><div class="saf-row__main">
+                                    <span class="saf-row__title"><a href="/students/profile/@t.StudentId/transfers" dir="auto">@t.StudentName</a></span>
+                                    <span class="saf-row__meta">@t.FromClass → @t.ToClass · @Ui.Date(t.TransferredAt)@(t.By is null ? "" : $" · {t.By}")</span>
+                                </div></li>
+                            }
+                        </ul>
+                </div>
+            </section>
+        }
+    </div>
+</div>

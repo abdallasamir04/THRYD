@@ -1,0 +1,47 @@
+@model ClearanceDepartmentForm
+@{
+    var modal = Context.Request.IsAjax();
+    var heading = Model.Id is null ? "Add clearance department" : "Edit clearance department";
+    if (modal) { Layout = null; }
+    else { ViewData["Title"] = heading; ViewData["Nav"] = "StudentAffairs"; }
+}
+@if (!modal)
+{
+    @section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+}
+<div class="@(modal ? "modal__content saf-form" : "card form-page saf-form")">
+    <form action="/student-affairs/settings/departments" method="post" asp-antiforgery="true" data-ajax-form="@(modal ? "" : null)" data-loading style="display:contents">
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon("list-checks", "icon--lg")</span>
+            <div><h2 class="modal__title">@heading</h2><p class="modal__sub">A department that signs off a student who leaves.</p></div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body">
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px"></div>
+            <input type="hidden" asp-for="Id" />
+            <div class="form-grid saf-form-grid">
+                <div class="field">
+                    <label class="label" asp-for="Name">Name <span class="req" aria-hidden="true">*</span></label>
+                    <input class="input" asp-for="Name" maxlength="100" data-autofocus />
+                    <span asp-validation-for="Name" class="field-validation-error"></span>
+                </div>
+                <div class="field">
+                    <label class="label" asp-for="Description">What it checks</label>
+                    <input class="input" asp-for="Description" maxlength="300" />
+                </div>
+                <div class="field">
+                    <label class="label" asp-for="SortOrder">Order in the checklist</label>
+                    <input class="input" asp-for="SortOrder" type="number" min="0" max="999" />
+                </div>
+                <div class="saf-switches">
+                    <label class="switch"><input type="checkbox" asp-for="BlocksApproval" /><span class="switch__track" aria-hidden="true"></span><span>Must clear before approval (or be overridden with a reason)</span></label>
+                    <label class="switch"><input type="checkbox" asp-for="IsActive" /><span class="switch__track" aria-hidden="true"></span><span>Active</span></label>
+                </div>
+            </div>
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Cancel</button> }
+            <button class="btn btn--primary" type="submit">@Ui.Icon("check")Save</button>
+        </div>
+    </form>
+</div>

@@ -56,7 +56,7 @@ public class StudentMarksTests(DbFixture fx)
         Assert.Contains(">#</span>", list);
         Assert.Contains("class=\"student-hl\" style=\"--student-hl:#FBE5D6\"", list);          // the highlighted row
         Assert.DoesNotContain("student-mark--hl", list);                                        // no colour dot beside the name
-        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(list, "class=\"student-hl\"").Count);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(list, "class=\"student-hl\""));
         // The name itself is stored and shown without the mark (no duplicate star).
         Assert.Contains($">{star.Name}</a>", list);
 

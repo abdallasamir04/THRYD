@@ -1,17 +1,18 @@
-@model TimetableCenterViewModel
+﻿@model TimetableCenterViewModel
 @using SchoolManagement.Web.Services.Timetables
 @*
     Academics → Timetables → Timetable Categories: every registered ITimetableSource as a card with its timetable count
-    (this week). A card opens that category on the main Timetables page — /timetables?category=… with the academic year,
-    dates and day carried over (and the department, for categories that filter by department), exactly as the category
-    cards of the main page used to. Back returns to the main page with the selection this page was opened from.
+    (this week). A card opens that category — /timetables?category=… with the academic year, dates and day carried over
+    (and the department, for categories that filter by department). Revision Timetables (/timetables/revision: the
+    school's revision timetables, read-only reference data, not a timetable source) is the second card, right after Class Timetables, in the same
+    three-column grid. Back returns to the category this page was opened from, or to the landing page.
 *@
 @{
     ViewData["Title"] = "Timetable Categories";
     ViewData["Nav"] = "Timetables";
     var m = Model;
     var r = m.Request;
-    var back = m.Query("/timetables");
+    var back = m.HasCategory ? m.Query("/timetables") : "/timetables";
     ViewData["BackButtonHref"] = back;
     string[] tones = ["violet", "blue", "teal", "green", "amber", "rose", "indigo", "cyan"];
 }
@@ -33,7 +34,7 @@
         var src = m.Sources[i];
         var n = m.Counts.GetValueOrDefault(src.Key);
         <a class="hub-card hub-card--@tones[i % tones.Length]" href="@m.Query("/timetables", ("category", src.Key), ("departmentId", src.Filters.HasFlag(TimetableFilters.Department) ? r.DepartmentId : null), ("subject", null), ("teacherId", null), ("classId", null))"
-           aria-current="@(src.Key == m.Source.Key ? "page" : null)">
+           aria-current="@(m.HasCategory && src.Key == m.Source.Key ? "page" : null)">
             <span class="hub-card__icon" aria-hidden="true">@Ui.Icon(src.Icon)</span>
             <span class="hub-card__body">
                 <span class="hub-card__title">@src.Title</span>
@@ -42,6 +43,18 @@
             </span>
             <span class="hub-card__go" aria-hidden="true">@Ui.Icon("arrow-right")</span>
         </a>
+        if (src.Key == "class")
+        {
+            <a class="hub-card hub-card--amber" href="@TimetablesHomeViewModel.RevisionHref">
+                <span class="hub-card__icon" aria-hidden="true">@Ui.Icon("book-open")</span>
+                <span class="hub-card__body">
+                    <span class="hub-card__title">Revision Timetables</span>
+                    <span class="hub-card__text">The school's revision schedules, kept apart from the weekly class timetables.</span>
+                    <span class="hub-card__meta">@Ui.Plural(SchoolManagement.Web.Services.Timetables.Revision.RevisionTimetables.All.Count, "timetable", "timetables")</span>
+                </span>
+                <span class="hub-card__go" aria-hidden="true">@Ui.Icon("arrow-right")</span>
+            </a>
+        }
     }
 </nav>
 <p class="muted tt-cats__note">Counts are for the week of @SchoolWeek.Label(r.FirstWeek).</p>

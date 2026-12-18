@@ -10,6 +10,20 @@ public readonly record struct ClassGrade(string Code, int Number)
         ClassStages.PreKCode => "Pre-K",
         _ => $"{Code}{Number}",
     };
+
+    /// <summary>The grade's stored key (<see cref="Entities.SchoolGrade.Code"/>): PREK, KG1, G11.</summary>
+    public string Key => Code == ClassStages.PreKCode ? ClassStages.PreKCode : $"{Code}{Number}";
+
+    /// <summary>The grade's address in the Classes pages: prek, kg1, g11 (/classes/grades/g11).</summary>
+    public string Slug => Key.ToLowerInvariant();
+
+    /// <summary>Pre-Kindergarten, Kindergarten 1, Grade 11.</summary>
+    public string Title => Code switch
+    {
+        ClassStages.PreKCode => "Pre-Kindergarten",
+        "KG" => $"Kindergarten {Number}",
+        _ => $"Grade {Number}",
+    };
 }
 
 public enum StageLayout
@@ -26,7 +40,8 @@ public enum StageLayout
 /// The four academic stages of the Classes page. A class's stage is worked out from its name
 /// (PreK, KG1A, G7B…), so stages need no table or column of their own: every class keeps its Id,
 /// its students and its other records, and renaming a class moves it to the matching stage.
-/// High School has no upper grade: it starts with G10, and G11, G12… classes join it when added.
+/// High School holds Grades 10–12. Whether a grade is open for classes is stored per grade in
+/// <see cref="Entities.SchoolGrade"/> (G11 and G12 start locked until the school activates them; see GradeService).
 /// </summary>
 public static class ClassStages
 {
@@ -49,6 +64,21 @@ public static class ClassStages
     {
         public string Href => $"/classes/stages/{Slug}";
         public string GroupHref(Group g) => Layout == StageLayout.Single ? Href : $"{Href}/{g.Slug}";
+
+        /// <summary>"Pre-K – KG2", "Grades 1–6", "Grades 7–9", "Grade 10 onward": the stage's grades in a few characters
+        /// (the Classes stage cards and the Class Timetables stage sections).</summary>
+        public string Range
+        {
+            get
+            {
+                var first = Groups[0];
+                var last = Groups[^1];
+                static string Label(Group g, int n) => new ClassGrade(g.Code, n).Label;
+                if (last.MaxGrade is null) return first == last ? first.Grades : $"{Label(first, first.MinGrade)} onward";
+                if (first.Code != last.Code) return $"{Label(first, first.MinGrade)} – {Label(last, last.MaxGrade.Value)}";
+                return first.Code == "G" ? $"Grades {first.MinGrade}–{last.MaxGrade}" : $"{Label(first, first.MinGrade)} – {Label(last, last.MaxGrade.Value)}";
+            }
+        }
     }
 
     public static readonly IReadOnlyList<Stage> All =
@@ -68,11 +98,25 @@ public static class ClassStages
         [
             new("middle", "Middle School", "Grades 7–9", "G", 7, 9),
         ]),
-        new("high", "High School", "Grade 10 classes. Higher grades join this stage when they are added.", "graduation-cap", "indigo", StageLayout.Single,
+        new("high", "High School", "Grades 10, 11 and 12.", "graduation-cap", "indigo", StageLayout.Single,
         [
-            new("high", "High School", "Grade 10 onward", "G", 10, null),
+            new("high", "High School", "Grades 10–12", "G", 10, 12),
         ]),
     ];
+
+    /// <summary>Every grade of the school structure, in school order (Pre-K, KG1, KG2, G1 … G12), with its stage and group.</summary>
+    public static readonly IReadOnlyList<(Stage Stage, Group Group, ClassGrade Grade)> Grades =
+        All.SelectMany(s => s.Groups.SelectMany(g => Enumerable.Range(g.MinGrade, (g.MaxGrade ?? g.MinGrade) - g.MinGrade + 1)
+            .Select(n => (s, g, new ClassGrade(g.Code, n))))).ToList();
+
+    /// <summary>A grade of the school structure by its slug or key (g11, G11, kg1, prek); null for anything else.</summary>
+    public static (Stage Stage, Group Group, ClassGrade Grade)? FindGrade(string? slug)
+    {
+        var key = (slug ?? "").Trim();
+        foreach (var x in Grades)
+            if (string.Equals(x.Grade.Key, key, StringComparison.OrdinalIgnoreCase)) return x;
+        return null;
+    }
 
     /// <summary>Slug of the KG Stage (Pre-K, KG1, KG2).</summary>
     public const string KgStageSlug = "kg";

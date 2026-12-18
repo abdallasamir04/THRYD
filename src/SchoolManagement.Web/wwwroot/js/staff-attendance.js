@@ -13,6 +13,15 @@
 (function () {
     "use strict";
 
+    /** "14:05" or "14:05:30" (24-hour) → "2:05 PM"; no value = the browser's current time. Display only. */
+    function clock12(hm) {
+        if (!hm) { var n = new Date(); hm = n.getHours() + ":" + String(n.getMinutes()).padStart(2, "0"); }
+        var p = /^(\d{1,2}):(\d{2})/.exec(hm);
+        if (!p) return hm;
+        var h = +p[1];
+        return ((h % 12) || 12) + ":" + p[2] + " " + (h < 12 ? "AM" : "PM");
+    }
+
     var doc = document;
     var busy = {};
 
@@ -148,7 +157,7 @@
             if (!start || !present || !late) return;
             var isLate = now.slice(0, 5) > start.slice(0, 5);
             late.disabled = !isLate;
-            late.title = isLate ? "" : "Not late yet: the start time is " + start.slice(0, 5);
+            late.title = isLate ? "" : "Not late yet: the start time is " + clock12(start);
         });
     }
 

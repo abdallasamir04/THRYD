@@ -7,6 +7,15 @@
 (function () {
     "use strict";
 
+    /** "14:05" or "14:05:30" (24-hour) → "2:05 PM"; no value = the browser's current time. Display only. */
+    function clock12(hm) {
+        if (!hm) { var n = new Date(); hm = n.getHours() + ":" + String(n.getMinutes()).padStart(2, "0"); }
+        var p = /^(\d{1,2}):(\d{2})/.exec(hm);
+        if (!p) return hm;
+        var h = +p[1];
+        return ((h % 12) || 12) + ":" + p[2] + " " + (h < 12 ? "AM" : "PM");
+    }
+
     // ---------------------------------------------------------------- timers
 
     var offsets = new WeakMap(); // clock root → (server time − browser time) in ms
@@ -89,7 +98,7 @@
                 box.querySelectorAll("[data-ptc-clock]").forEach(initClock);
                 tick();
                 delay = base;
-                if (status) status.textContent = "Updated " + new Date().toLocaleTimeString();
+                if (status) status.textContent = "Updated " + clock12(window.SchoolClock && SchoolClock.time ? SchoolClock.time() : null);
             })
             .catch(function () {
                 delay = Math.min(delay * 2, 120000); // back off; keep the last good view

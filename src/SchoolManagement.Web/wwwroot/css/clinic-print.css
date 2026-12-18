@@ -1,0 +1,11 @@
+/* Printable clinic documents (hospital referral). Plain, high-contrast, A4. */
+body.hc-print { font-family: "Segoe UI", Tahoma, Arial, sans-serif; color: #111; margin: 24px; font-size: 13px; }
+.hc-print__head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #111; margin-bottom: 12px; }
+.hc-print__head h1 { margin: 0 0 4px; font-size: 20px; }
+.hc-print h2 { font-size: 15px; margin: 16px 0 6px; border-bottom: 1px solid #999; }
+.hc-print__table { width: 100%; border-collapse: collapse; }
+.hc-print__table th, .hc-print__table td { border: 1px solid #999; padding: 4px 6px; text-align: start; vertical-align: top; }
+.hc-print__table th { background: #f2f2f2; width: 14%; }
+.hc-print__foot { margin-top: 24px; font-size: 11px; color: #444; border-top: 1px solid #999; padding-top: 6px; }
+.hc-print__btn { padding: 8px 16px; font-size: 14px; }
+@media print { .hc-print__btn { display: none; } body.hc-print { margin: 0; } @page { size: A4; margin: 14mm; } }

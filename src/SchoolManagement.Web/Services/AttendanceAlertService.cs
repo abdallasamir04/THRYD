@@ -104,7 +104,13 @@ public static class AlertLabels
 /// An alert that no longer applies after a correction is Cleared (with history), and comes back
 /// (Reopened) if the records match again. Alerts resolved by staff stay resolved.
 /// </summary>
-public sealed class AttendanceAlertService(SchoolDbContext db, ICurrentUser currentUser) : IAttendanceAlertService
+/// <param name="clinic">
+/// The Health &amp; Clinic switch. Attendance excuses are only ever requested by the clinic (blueprint D3), so they are read only
+/// while the module is on: with it off (the default, and the live server today) this service reads exactly what it read before
+/// Phase 1d and never touches the AttendanceExcuses table. Null (direct construction, e.g. in tests) reads them.
+/// </param>
+public sealed class AttendanceAlertService(SchoolDbContext db, ICurrentUser currentUser,
+    Microsoft.Extensions.Options.IOptionsMonitor<HealthClinic.HealthClinicOptions>? clinic = null) : IAttendanceAlertService
 {
     private static string StreakKey(int studentId, DateOnly first) => $"CA:{studentId}:{first:yyyyMMdd}";
     private static string LessonKey(int studentId, int sessionId, DateOnly date) => $"SA:{studentId}:{sessionId}:{date:yyyyMMdd}";
@@ -162,6 +168,15 @@ public sealed class AttendanceAlertService(SchoolDbContext db, ICurrentUser curr
     {
         var records = await db.StudentArrivals.AsNoTracking().Where(a => a.StudentId == studentId).OrderBy(a => a.ArrivalDate)
             .Select(a => new { a.ArrivalDate, a.Status, a.SchoolClassId }).ToListAsync(ct);
+        // Approved attendance excuses (blueprint D3): an excused absence does not count towards a streak (it ends one). The
+        // arrival records themselves are never changed. Without any approved excuse nothing below behaves differently.
+        var excuses = clinic is not null && !clinic.CurrentValue.Enabled
+            ? []
+            : await db.AttendanceExcuses.AsNoTracking().Where(e => e.StudentId == studentId && e.Status == AttendanceExcuseStatus.Approved)
+                .Select(e => new { e.FromDate, e.ToDate, e.SupportingReferenceNumber, e.ReasonCategory }).ToListAsync(ct);
+        string? ExcusedBy(DateOnly d) => excuses.Where(e => e.FromDate <= d && e.ToDate >= d)
+            .Select(e => e.ReasonCategory == AttendanceExcuseReason.MedicalCertificate ? $"medical certificate {e.SupportingReferenceNumber}" : e.SupportingReferenceNumber)
+            .FirstOrDefault();
 
         var streaks = new List<Streak>();
         Streak? current = null;
@@ -169,6 +184,7 @@ public sealed class AttendanceAlertService(SchoolDbContext db, ICurrentUser curr
         {
             if (!days.IsSchoolDay(r.ArrivalDate)) continue; // a record on a (later declared) holiday neither counts nor breaks
             if (r.Status != ArrivalStatus.Absent) { current = null; continue; }
+            if (ExcusedBy(r.ArrivalDate) is not null) { current = null; continue; }
             // Consecutive = the very next school day; an unrecorded school day in between ends the streak.
             if (current is not null && days.Next(current.Last) == r.ArrivalDate)
             {
@@ -219,8 +235,12 @@ public sealed class AttendanceAlertService(SchoolDbContext db, ICurrentUser curr
         foreach (var alert in existing.Where(a => !wanted.ContainsKey(a.Key) && a.Status is AttendanceAlertStatus.Open or AttendanceAlertStatus.FollowUp))
         {
             alert.Status = AttendanceAlertStatus.Cleared;
-            alert.Events.Add(Event(AttendanceAlertEventKind.Cleared,
-                "Cleared: after a correction or a school-calendar change the records no longer show three consecutive school-day absences."));
+            var excusedBy = (alert.AbsenceDates ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(t => DateOnly.TryParseExact(t, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d) ? ExcusedBy(d) : null)
+                .FirstOrDefault(x => x is not null);
+            alert.Events.Add(Event(AttendanceAlertEventKind.Cleared, excusedBy is not null
+                ? $"Cleared: the absence is excused ({excusedBy}); the attendance records are unchanged."
+                : "Cleared: after a correction or a school-calendar change the records no longer show three consecutive school-day absences."));
             changes++;
         }
         return await SaveAsync(changes, ct);
@@ -244,6 +264,11 @@ public sealed class AttendanceAlertService(SchoolDbContext db, ICurrentUser curr
             foreach (var l in lessons.Where(l => l.IsExpected))
                 wanted[LessonKey(studentId, l.SessionId, date)] = (l, absent.First(a => a.TimetableAssignmentId == l.SessionId).SchoolClassId);
         }
+
+        // Health & Clinic (blueprint §7 E.3, the school's setting, on by default): a lesson that overlaps the student's clinic visit
+        // raises no alert. Read only while the module is on, so with it off nothing new is queried. The marks are never changed.
+        var atClinic = wanted.Count > 0 ? await LessonsAtClinicAsync(studentId, date, wanted, ct) : [];
+        foreach (var key in atClinic) wanted.Remove(key);
 
         var existing = await db.AttendanceAlerts
             .Where(a => a.StudentId == studentId && a.Type == AttendanceAlertType.AbsentFromSession && a.FirstDate == date).ToListAsync(ct);
@@ -278,7 +303,9 @@ public sealed class AttendanceAlertService(SchoolDbContext db, ICurrentUser curr
         foreach (var alert in existing.Where(a => !wanted.ContainsKey(a.Key) && a.Status is AttendanceAlertStatus.Open or AttendanceAlertStatus.FollowUp))
         {
             alert.Status = AttendanceAlertStatus.Cleared;
-            alert.Events.Add(Event(AttendanceAlertEventKind.Cleared, school?.Status switch
+            alert.Events.Add(Event(AttendanceAlertEventKind.Cleared, atClinic.Contains(alert.Key)
+                ? "Cleared: the student was at the school clinic during this lesson. The lesson mark is unchanged."
+                : school?.Status switch
             {
                 null => "Cleared: the school attendance for this day is no longer recorded.",
                 ArrivalStatus.Absent => "Cleared: the school attendance was corrected to Absent.",
@@ -287,6 +314,35 @@ public sealed class AttendanceAlertService(SchoolDbContext db, ICurrentUser curr
             changes++;
         }
         return await SaveAsync(changes, ct);
+    }
+
+    /// <summary>
+    /// The lesson keys whose time overlaps one of the student's clinic visits that day (not voided; an open visit runs to now).
+    /// Empty while Health &amp; Clinic is off or the school switched the rule off (HealthClinic.Workflow.VisitClearsLessonAlerts = off).
+    /// </summary>
+    private async Task<HashSet<string>> LessonsAtClinicAsync(int studentId, DateOnly date, Dictionary<string, (LessonView Lesson, int ClassId)> wanted, CancellationToken ct)
+    {
+        var keys = new HashSet<string>();
+        if (clinic is not null && !clinic.CurrentValue.Enabled) return keys;
+        if (await db.Settings.AsNoTracking().AnyAsync(x => x.Key == HealthClinic.ClinicWorkflowStore.LessonAlertsKey && x.Value == HealthClinic.ClinicWorkflowStore.Off, ct))
+            return keys;
+        var dayStart = SchoolTime.Current.StartOfDayUtc(date);
+        var dayEnd = SchoolTime.Current.StartOfDayUtc(date.AddDays(1));
+        var visits = await db.ClinicVisits.AsNoTracking()
+            .Where(v => v.StudentId == studentId && v.Status != ClinicVisitStatus.Voided && v.ArrivedAt < dayEnd && (v.LeftAt == null || v.LeftAt > dayStart))
+            // A student released at the gate left then, even before the clinic pages settle the visit (SyncPickupsAsync).
+            .Select(v => new { v.ArrivedAt, LeftAt = v.LeftAt ?? (v.DismissalRequest != null && v.DismissalRequest.Status == DismissalStatus.Released ? v.DismissalRequest.ReleasedAt : null), v.ReturnConfirmedAt })
+            .ToListAsync(ct);
+        if (visits.Count == 0) return keys;
+        var now = SchoolTime.Current.UtcNow;
+        foreach (var (key, (lesson, _)) in wanted)
+        {
+            if (lesson.Start is not { } start || lesson.End is not { } end) continue;
+            var from = SchoolTime.Current.ToUtc(date, start);
+            var to = SchoolTime.Current.ToUtc(date, end);
+            if (visits.Any(v => v.ArrivedAt < to && (v.LeftAt ?? v.ReturnConfirmedAt ?? now) > from)) keys.Add(key);
+        }
+        return keys;
     }
 
     // ------------------------------------------------------------------ follow-up

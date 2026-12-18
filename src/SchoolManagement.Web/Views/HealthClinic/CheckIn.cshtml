@@ -1,0 +1,269 @@
+@model SchoolManagement.Web.Services.HealthClinic.CheckInPage
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → Check in a student (VisitsLog). Step 1 finds the student; step 2 records the arrival. The complaint is
+    clinical: it can be entered only while the student's clinic-records consent is valid. Without it the visit is a minimal
+    operational record (who, when, where, outcome); nothing bypasses the consent.
+*@
+@{
+    ViewData["Title"] = "Check in · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    var f = Model.Form;
+    var consentOk = Model.ClinicRecords?.IsValid == true;
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("reception")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/board">Board</a></li><li>Check in</li></ol>
+            <h1 class="page-title">Check in a student</h1>
+            <p class="page-sub">The arrival time is the server's time when you save.</p>
+        </div>
+    </div>
+
+    @if (Model.Student is null)
+    {
+        <section class="card">
+            <form class="hc-filters hc-filters--top" method="get" action="/clinic/visits/new" role="search">
+                <div class="field"><label class="label" for="ci-q">Student name or list number</label><input class="input" type="search" id="ci-q" name="q" value="@Model.Term" maxlength="100" dir="auto" autofocus /></div>
+                <div class="field">
+                    <label class="label" for="ci-class">Class</label>
+                    <select class="select" id="ci-class" name="classId">
+                        <option value="">All classes</option>
+                        @foreach (var (id, name) in Model.Classes) { <option value="@id" selected="@(Model.ClassId == id)">@name</option> }
+                    </select>
+                </div>
+                <button class="btn btn--primary" type="submit">@Ui.Icon("search")Find</button>
+            </form>
+            @if (Model.Term is not null || Model.ClassId is not null)
+            {
+                @if (Model.Results.Count == 0)
+                {
+                    <div class="empty"><span class="empty__icon">@Ui.Icon("search")</span><p class="empty__title">No active student matches</p></div>
+                }
+                else
+                {
+                    <ul class="hc-results">
+                        @foreach (var r in Model.Results)
+                        {
+                            <li class="hc-result">
+                                <div><strong dir="auto">@r.FullName</strong><span class="hc-muted"> · @(r.ClassName ?? HealthLabels.NotRecorded)@(r.ListNumber is { } n ? $" · No. {n}" : "")</span></div>
+                                @if (r.OpenVisitId is { } open) { <a class="btn btn--secondary btn--sm" href="/clinic/visits/@open">Open visit</a> }
+                                else { <a class="btn btn--primary btn--sm" href="/clinic/visits/new?studentId=@r.Id">Choose</a> }
+                            </li>
+                        }
+                    </ul>
+                }
+            }
+        </section>
+    }
+    else
+    {
+        var s = Model.Student;
+        var card = Model.Card;
+        <section class="hc-student hc-reception" aria-label="Student">
+            @if (card?.HasPhoto == true)
+            {
+                <img class="hc-reception__photo" src="/clinic/students/@s.Id/photo" alt="Photo of @s.FullName" width="72" height="72" />
+            }
+            else
+            {
+                <span class="hc-student__avatar avatar--@Ui.Tone(s.FullName)" aria-hidden="true">@Ui.Initials(s.FullName)</span>
+            }
+            <div class="hc-student__text">
+                <h2 class="hc-student__name" dir="auto">@s.FullName</h2>
+                <p class="hc-muted">@(s.ClassName ?? HealthLabels.NotRecorded) · ID @(card?.StudentNumber ?? HealthLabels.NotRecorded) · @(card?.Age is { } age ? $"{age} years" : "Age not recorded")</p>
+            </div>
+        </section>
+        @if (card is not null)
+        {
+            <div class="hc-grid">
+                <section class="card" aria-labelledby="rc-alerts">
+                    <div class="card__head"><h2 class="card__title" id="rc-alerts">@Ui.Icon("alert-triangle")Health alerts</h2></div>
+                    <div class="card__body">
+                        @if (card.AlertsWithheld is { } why) { <p class="hc-muted">@why</p> }
+                        else if (card.Alerts.Count == 0) { <p class="hc-muted">No active allergy or condition alert is recorded.</p> }
+                        else
+                        {
+                            <ul class="hc-alerts">
+                                @foreach (var a in card.Alerts)
+                                {
+                                    <li class="hc-alert @(a.IsAllergy ? "hc-alert--allergy" : "")"><strong dir="auto">@a.Name</strong> <span class="hc-pill @HealthLabels.SeverityTone(a.Severity)">@HealthLabels.Severity(a.Severity)</span>@if (a.RequiresEpinephrine) { <span class="hc-pill hc-pill--bad">Adrenaline@(a.EpinephrineLocation is { } loc ? $": {loc}" : "")</span> }</li>
+                                }
+                            </ul>
+                        }
+                    </div>
+                </section>
+                <section class="card" aria-labelledby="rc-guardians">
+                    <div class="card__head"><h2 class="card__title" id="rc-guardians">@Ui.Icon("users")Guardians and pickup</h2></div>
+                    <div class="card__body">
+                        @if (card.Guardians.Count == 0) { <p class="hc-muted">No guardian is linked in Student Affairs.</p> }
+                        else
+                        {
+                            <ul class="hc-list">
+                                @foreach (var g in card.Guardians)
+                                {
+                                    <li><strong dir="auto">@g.Name</strong> <span class="hc-muted">@g.Relation</span> · <a href="tel:@g.Phone" dir="ltr">@g.Phone</a>
+                                        @if (g.PickupRestricted) { <span class="hc-pill hc-pill--bad">Pickup restricted</span> }
+                                        else if (g.CanPickUp) { <span class="hc-pill hc-pill--ok">Authorized pickup</span> }
+                                        @if (g.IsEmergencyContact) { <span class="hc-pill">Emergency contact</span> }
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </div>
+                </section>
+            </div>
+        }
+        @if (Model.OpenVisitId is { } open)
+        {
+            <p class="hc-banner hc-banner--warn" role="status">@Ui.Icon("alert-triangle")<span>@ClinicVisitService.OpenVisitExists <a href="/clinic/visits/@open">Open the visit</a></span></p>
+        }
+        else
+        {
+            <section class="card hc-form-card">
+                <form method="post" action="/clinic/visits" class="hc-form" data-loading>
+                    @Html.AntiForgeryToken()
+                    <div asp-validation-summary="ModelOnly" class="validation-summary-errors" role="alert"></div>
+                    <input type="hidden" name="StudentId" value="@s.Id" />
+                    <fieldset class="hc-fieldset">
+                        <legend>Arrival</legend>
+                        @if (Model.Movement is { } m)
+                        {
+                            <input type="hidden" name="MovementId" value="@m.MovementId" />
+                            <input type="hidden" name="Source" value="@ClinicVisitSource.FloorMovement" />
+                            <p>Sent from class @m.ClassName through Floor Management at @ClinicVisitLabels.Time(m.ExitAt). The movement is linked to this visit; the student's return to class is confirmed from the visit.</p>
+                        }
+                        else
+                        {
+                            <div class="form-grid form-grid--2">
+                                <div class="field">
+                                    <label class="label" for="ci-source">How the student came</label>
+                                    <select class="select" id="ci-source" name="Source">
+                                        @foreach (var src in new[] { ClinicVisitSource.WalkIn, ClinicVisitSource.TeacherSent, ClinicVisitSource.Injury, ClinicVisitSource.Scheduled })
+                                        { <option value="@src" selected="@(f.Source == src)">@ClinicVisitLabels.Source(src)</option> }
+                                    </select>
+                                    @Html.ValidationMessage("Source", null, new { @class = "field-validation-error" })
+                                </div>
+                                @if (Model.Exits.Count > 0)
+                                {
+                                    <div class="field">
+                                        <label class="label" for="ci-exit">Lesson exit to the clinic (optional)</label>
+                                        <select class="select" id="ci-exit" name="ExitId">
+                                            <option value="">Not from a recorded lesson exit</option>
+                                            @foreach (var e in Model.Exits) { <option value="@e.Id" selected="@(f.ExitId == e.Id)">@e.Label</option> }
+                                        </select>
+                                        @Html.ValidationMessage("ExitId", null, new { @class = "field-validation-error" })
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </fieldset>
+                    <fieldset class="hc-fieldset">
+                        <legend>Reception</legend>
+                        <div class="form-grid form-grid--2">
+                            <div class="field">
+                                <label class="label" for="ci-urg">Initial urgency</label>
+                                <select class="select" id="ci-urg" name="Urgency">
+                                    @foreach (var u in Enum.GetValues<ClinicUrgency>()) { <option value="@u" selected="@(f.Urgency == u)">@ClinicDayLabels.Urgency(u)</option> }
+                                </select>
+                                <p class="hint">Emergency puts the student at the top of the queue and opens the emergency panel. Never wait for THRYD to call emergency services.</p>
+                                @Html.ValidationMessage("Urgency", null, new { @class = "field-validation-error" })
+                            </div>
+                            <div class="field">
+                                <label class="label" for="ci-sent">Sent by</label>
+                                <select class="select" id="ci-sent" name="SentBy">
+                                    <option value="">Not recorded</option>
+                                    @foreach (var sb in Enum.GetValues<ClinicSentBy>()) { <option value="@sb" selected="@(f.SentBy == sb)">@ClinicDayLabels.SentBy(sb)</option> }
+                                </select>
+                                @Html.ValidationMessage("SentBy", null, new { @class = "field-validation-error" })
+                            </div>
+                            <div class="field">
+                                <label class="label" for="ci-ref">Referring teacher or staff</label>
+                                <select class="select" id="ci-ref" name="ReferringStaffId">
+                                    <option value="">Not recorded</option>
+                                    @foreach (var (id, name) in Model.StaffOptions) { <option value="@id" selected="@(f.ReferringStaffId == id)">@name</option> }
+                                </select>
+                                @Html.ValidationMessage("ReferringStaffId", null, new { @class = "field-validation-error" })
+                            </div>
+                            <div class="field">
+                                <label class="label" for="ci-refname">Or the person's name</label>
+                                <input class="input" id="ci-refname" name="ReferringName" value="@f.ReferringName" maxlength="@ClinicVisit.NameMaxLength" dir="auto" />
+                                @Html.ValidationMessage("ReferringName", null, new { @class = "field-validation-error" })
+                            </div>
+                            <div class="field">
+                                <span class="label" id="ci-esc-l">Escorted</span>
+                                <div class="segmented" role="radiogroup" aria-labelledby="ci-esc-l">
+                                    <label><input type="radio" name="Escorted" value="" checked="@(f.Escorted is null)" /> Not recorded</label>
+                                    <label><input type="radio" name="Escorted" value="true" checked="@(f.Escorted == true)" /> Escorted</label>
+                                    <label><input type="radio" name="Escorted" value="false" checked="@(f.Escorted == false)" /> Alone</label>
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label class="label" for="ci-origin">Came from (class, playground, bus…)</label>
+                                <input class="input" id="ci-origin" name="Origin" value="@f.Origin" maxlength="@ClinicVisit.NoteMaxLength" dir="auto" />
+                                @Html.ValidationMessage("Origin", null, new { @class = "field-validation-error" })
+                            </div>
+                        </div>
+                        @if (consentOk)
+                        {
+                            <div class="field">
+                                <span class="label" id="ci-reasons-l">Reasons for the visit</span>
+                                <div class="hc-checks" role="group" aria-labelledby="ci-reasons-l">
+                                    @foreach (var r in ClinicReasons.Standard)
+                                    {
+                                        <label class="hc-check"><input type="checkbox" name="Reasons" value="@r.Code" checked="@f.Reasons.Contains(r.Code)" /> <span>@r.En</span></label>
+                                    }
+                                </div>
+                                @Html.ValidationMessage("Reasons", null, new { @class = "field-validation-error" })
+                            </div>
+                            <div class="field">
+                                <label class="label" for="ci-note">Reception note (optional)</label>
+                                <textarea class="input" id="ci-note" name="ReceptionNote" rows="2" maxlength="@ClinicVisit.ComplaintTextMaxLength" dir="auto">@f.ReceptionNote</textarea>
+                                @Html.ValidationMessage("ReceptionNote", null, new { @class = "field-validation-error" })
+                            </div>
+                        }
+                    </fieldset>
+                    <fieldset class="hc-fieldset">
+                        <legend>Complaint</legend>
+                        @if (consentOk)
+                        {
+                            <div class="form-grid form-grid--2">
+                                <div class="field">
+                                    <label class="label" for="ci-cat">Category</label>
+                                    @if (Model.ComplaintCategories.Count == 0)
+                                    {
+                                        <p class="hint">No complaint categories are configured (Settings → Clinic settings).</p>
+                                    }
+                                    else
+                                    {
+                                        <select class="select" id="ci-cat" name="ComplaintCategory">
+                                            <option value="">Not recorded</option>
+                                            @foreach (var c in Model.ComplaintCategories) { <option value="@c" selected="@(f.ComplaintCategory == c)">@c</option> }
+                                        </select>
+                                    }
+                                    @Html.ValidationMessage("ComplaintCategory", null, new { @class = "field-validation-error" })
+                                </div>
+                                <div class="field hc-span">
+                                    <label class="label" for="ci-text">What the student says (optional)</label>
+                                    <textarea class="input" id="ci-text" name="ComplaintText" rows="2" maxlength="@ClinicVisit.ComplaintTextMaxLength" dir="auto">@f.ComplaintText</textarea>
+                                    @Html.ValidationMessage("ComplaintText", null, new { @class = "field-validation-error" })
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            <p class="hc-banner hc-banner--warn" role="status">@Ui.Icon("lock")<span>@HealthConsentGate.Describe(Model.ClinicRecords!.State, ConsentScopes.ClinicRecords) This visit will be a minimal operational record: no complaint, assessment, care or vital signs can be recorded.</span></p>
+                        }
+                    </fieldset>
+                    <div class="hc-form__foot">
+                        <a class="btn btn--secondary" href="/clinic/visits/new">Choose another student</a>
+                        <button class="btn btn--primary" type="submit">@Ui.Icon("check")Check in</button>
+                    </div>
+                </form>
+            </section>
+        }
+    }
+</div>

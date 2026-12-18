@@ -1,0 +1,51 @@
+@model SchoolManagement.Web.Services.HealthClinic.MedicationErrorForm
+@using SchoolManagement.Web.Entities
+@using SchoolManagement.Web.Services.HealthClinic
+@* Health & Clinic → report a medication error (MedicationErrorsReport). Facts only; no fault field. *@
+@{
+    ViewData["Title"] = "Report a medication error · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    var student = ViewData["Student"] as ClinicStudent;
+    var f = Model;
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("medications")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/medications/errors">Medication errors</a></li><li>Report</li></ol>
+            <h1 class="page-title">Report a medication error</h1>
+            <p class="page-sub">Describe what happened and what was done. The report is for learning, not blame.</p>
+        </div>
+    </div>
+    @if (student is not null) { <partial name="~/Views/HealthClinic/_StudentBand.cshtml" model="student" /> }
+
+    <section class="card hc-form-card">
+        <form method="post" action="/clinic/medications/errors" class="hc-form" data-loading>
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="StudentId" value="@f.StudentId" />
+            <input type="hidden" name="AuthorizationId" value="@f.AuthorizationId" />
+            <input type="hidden" name="StandingOrderId" value="@f.StandingOrderId" />
+            <input type="hidden" name="ClinicVisitId" value="@f.ClinicVisitId" />
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" role="alert"></div>
+            <div class="form-grid form-grid--2">
+                <div class="field"><label class="label" for="me-at">When it happened <span class="req" aria-hidden="true">*</span></label><input class="input" type="datetime-local" id="me-at" name="OccurredAt" value="@f.OccurredAt?.ToString("yyyy-MM-ddTHH:mm")" required />@Html.ValidationMessage("OccurredAt", null, new { @class = "field-validation-error" })</div>
+                <div class="field">
+                    <label class="label" for="me-type">Kind of error <span class="req" aria-hidden="true">*</span></label>
+                    <select class="select" id="me-type" name="ErrorType" required>
+                        <option value="">Choose</option>
+                        @foreach (var t in Enum.GetValues<MedicationErrorType>()) { <option value="@t" selected="@(f.ErrorType == t)">@MedicationLabels.ErrorType(t)</option> }
+                    </select>
+                    @Html.ValidationMessage("ErrorType", null, new { @class = "field-validation-error" })
+                </div>
+                <div class="field hc-span"><label class="label" for="me-desc">What happened <span class="req" aria-hidden="true">*</span></label><textarea class="input" id="me-desc" name="Description" rows="4" maxlength="@MedicationErrorReport.TextMaxLength" dir="auto" required>@f.Description</textarea>@Html.ValidationMessage("Description", null, new { @class = "field-validation-error" })</div>
+                <div class="field hc-span"><label class="label" for="me-resp">What was done straight away</label><textarea class="input" id="me-resp" name="ImmediateResponse" rows="3" maxlength="@MedicationErrorReport.TextMaxLength" dir="auto">@f.ImmediateResponse</textarea></div>
+            </div>
+            <div class="hc-form__foot">
+                <a class="btn btn--ghost" href="/clinic/medications/errors">Cancel</a>
+                <button class="btn btn--primary" type="submit">@Ui.Icon("check")Submit report</button>
+            </div>
+        </form>
+    </section>
+</div>

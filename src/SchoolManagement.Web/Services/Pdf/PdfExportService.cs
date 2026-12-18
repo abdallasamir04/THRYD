@@ -23,6 +23,7 @@ public interface IPdfExportService
 /// </summary>
 public sealed partial class PdfExportService(ISettingsService settings, IWebHostEnvironment env) : IPdfExportService
 {
+    private const string WatermarkInk = "#38B42318"; // red at about 22% opacity (ARGB): readable, never hides the content
     private const string LogoPath = "img/logo-light.png"; // the THRYD logo for light backgrounds (transparent PNG)
     private static readonly string[] FontStack = ["Manrope", "Noto Sans Arabic", "Lato"];
     private static readonly Lazy<bool> Setup = new(Configure);
@@ -54,6 +55,9 @@ public sealed partial class PdfExportService(ISettingsService settings, IWebHost
             page.DefaultTextStyle(x => x.FontFamily(FontStack).FontSize(8.5f).FontColor(Ink).LineHeight(1.25f));
             page.Header().Element(c => Header(c, report, profile, exported, subtitle));
             page.Footer().Element(c => Footer(c, profile, exported, report.FooterNote, report.FooterShowsYear, report.Portrait));
+            if (!string.IsNullOrWhiteSpace(report.Watermark))
+                page.Foreground().AlignCenter().AlignMiddle().Rotate(report.Portrait ? -50 : -30)
+                    .Text(report.Watermark).FontSize(report.Portrait ? 15 : 18).SemiBold().FontColor(WatermarkInk);
         }
 
         var document = Document.Create(container =>
@@ -133,7 +137,7 @@ public sealed partial class PdfExportService(ISettingsService settings, IWebHost
         var meta = new List<PdfMeta>();
         if (report.ShowAcademicYear && !string.IsNullOrWhiteSpace(profile.AcademicYear)) meta.Add(new("Academic Year", profile.AcademicYear));
         meta.AddRange(report.Meta.Where(m => !string.IsNullOrWhiteSpace(m.Value)));
-        meta.Add(new("Exported", exported.ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture)));
+        meta.Add(new("Exported", TimeText.DateAndTime(exported)));
 
         container.Column(col =>
         {
@@ -199,7 +203,7 @@ public sealed partial class PdfExportService(ISettingsService settings, IWebHost
             {
                 if (showYear && !string.IsNullOrWhiteSpace(profile.AcademicYear))
                     t.Span("Academic Year " + profile.AcademicYear + "  ·  ").FontSize(7.5f).FontColor(Muted);
-                t.Span("Exported " + exported.ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture)).FontSize(7.5f).FontColor(Muted);
+                t.Span("Exported " + TimeText.DateAndTime(exported)).FontSize(7.5f).FontColor(Muted);
             });
             row.RelativeItem().Text(t =>
             {
@@ -239,10 +243,19 @@ public sealed partial class PdfExportService(ISettingsService settings, IWebHost
                     case PdfFields fields: Fields(c, fields); break;
                     case PdfSummary summary: Summary(c, summary); break;
                     case PdfNotice notice: Notice(c, notice.Text, notice.Tone); break;
+                    case PdfImage image: Picture(c, image); break;
                 }
             });
         });
     }
+
+    /// <summary>A picture at its set width (aspect ratio kept), with an optional caption underneath.</summary>
+    private static void Picture(IContainer container, PdfImage image) =>
+        container.Column(col =>
+        {
+            col.Item().Width(image.Width).Image(image.Content).FitWidth();
+            if (!string.IsNullOrWhiteSpace(image.Caption)) col.Item().PaddingTop(2).Text(t => t.Span(Iso(image.Caption)).FontSize(7).FontColor(Muted));
+        });
 
     /// <summary>Label / value pairs: shaded label cells, white value cells, thin borders; wide fields span the row.</summary>
     private static void Fields(IContainer container, PdfFields fields)
@@ -455,6 +468,9 @@ public sealed partial class PdfExportService(ISettingsService settings, IWebHost
                 Columns = grid.Columns.Skip(from).Take(count).ToList(),
                 Rows = grid.Rows,
                 Cells = grid.Cells.Select(row => (IReadOnlyList<IReadOnlyList<PdfGridEntry>>)row.Skip(from).Take(count).ToList()).ToList(),
+                // A span never reaches past its block: the part in the next block starts there as its own cell.
+                Spans = grid.Spans?.Select(row => (IReadOnlyList<int>)row.Skip(from).Take(count)
+                    .Select((n, i) => n == 0 && i == 0 ? 1 : Math.Min(n, count - i)).ToList()).ToList(),
             };
         }).ToList();
 
@@ -477,7 +493,9 @@ public sealed partial class PdfExportService(ISettingsService settings, IWebHost
             for (var i = 0; i < grid.Columns.Count; i++)
             {
                 var entries = r < grid.Cells.Count && i < grid.Cells[r].Count ? grid.Cells[r][i] : [];
-                t.Cell().Padding(1.5f).Element(c => GridCell(c, entries));
+                var span = grid.Spans is { } spans && r < spans.Count && i < spans[r].Count ? spans[r][i] : 1;
+                if (span <= 0) continue;   // covered by the merged cell before it
+                (span > 1 ? t.Cell().ColumnSpan((uint)span) : t.Cell()).Padding(1.5f).Element(c => GridCell(c, entries));
             }
         });
 

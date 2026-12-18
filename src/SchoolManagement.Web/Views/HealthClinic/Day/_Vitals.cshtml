@@ -1,0 +1,13 @@
+@model SchoolManagement.Web.Services.HealthClinic.VitalsRow?
+@using SchoolManagement.Web.Services.HealthClinic
+@if (Model is { } v)
+{
+    var parts = new List<string>();
+    if (v.TemperatureC is { } t) parts.Add($"Temp {t:0.0} °C");
+    if (v.Pulse is { } p) parts.Add($"HR {p}");
+    if (v.RespiratoryRate is { } rr) parts.Add($"RR {rr}");
+    if (v.Systolic is { } s) parts.Add($"BP {s}/{v.Diastolic?.ToString() ?? "–"}");
+    if (v.SpO2 is { } o) parts.Add($"SpO₂ {o}%");
+    if (v.PainScore is { } pain) parts.Add($"Pain {pain}/10");
+    <span class="hc-vitals">@(parts.Count == 0 ? "No vital signs" : string.Join(" · ", parts))</span>
+}

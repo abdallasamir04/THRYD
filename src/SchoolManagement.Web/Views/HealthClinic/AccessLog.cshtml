@@ -1,0 +1,150 @@
+@model SchoolManagement.Web.Services.HealthClinic.ClinicAccessLogPage
+@using SchoolManagement.Web.Services.HealthClinic
+@using SchoolManagement.Web.Entities
+@*
+    Health & Clinic → Access log (read-only). Who opened health information, and break-glass sessions with their review.
+    Access-log holders see the whole clinic log; the Super Admin sees only their own break-glass sessions and the accesses
+    under them. No row can be changed or deleted here.
+*@
+@{
+    ViewData["Title"] = "Health & Clinic access log";
+    ViewData["Nav"] = "HealthClinic";
+    var q = Model.Query;
+    var rows = Model.Rows;
+    string Link(int page) => $"/clinic/access-log?page={page}&studentId={q.StudentId}&actor={Uri.EscapeDataString(q.Actor ?? "")}&action={q.Action}&from={q.From:yyyy-MM-dd}&to={q.To:yyyy-MM-dd}&session={q.Session}";
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("access-log")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/clinic">Health &amp; Clinic</a></li><li>Access log</li></ol>
+            <h1 class="page-title">Access log</h1>
+            <p class="page-sub">@(Model.OwnSessionsOnly ? "Your own break-glass sessions and every access made under them." : "Every recorded opening of health information, and break-glass sessions with their review.") Read-only.</p>
+        </div>
+    </div>
+
+    <section class="card table-card" aria-labelledby="sessions-title">
+        <div class="card__head"><div><h2 class="card__title" id="sessions-title">Break-glass sessions</h2></div></div>
+        @if (Model.Sessions.Count == 0)
+        {
+            <div class="card__body"><p class="hc-muted">No break-glass sessions.</p></div>
+        }
+        else
+        {
+            <div class="table-wrap"><table class="table">
+                <thead><tr><th>Started</th><th>Account</th><th>Student</th><th>Reason</th><th>Ended</th><th>Review</th></tr></thead>
+                <tbody>
+                    @foreach (var s in Model.Sessions)
+                    {
+                        <tr data-session="@s.Id">
+                            <td>@Ui.DateTime(s.StartedAt)<br /><a href="@($"/clinic/access-log?session={s.Id}")">Accesses</a></td>
+                            <td>@(s.ActorDisplayName ?? s.ActorAccountName)<br /><span class="hc-muted">@s.ActorAccountName · @(s.ActorIsIndividual ? "individual account" : "not an individual account")</span></td>
+                            <td>@(Model.SessionStudents.TryGetValue(s.StudentId, out var name) ? name : "Not recorded")</td>
+                            <td dir="auto">@s.Reason</td>
+                            <td>@(s.EndedAt is { } e ? Ui.DateTime(e) : s.ExpiresAt <= SchoolManagement.Web.Common.SchoolTime.Current.UtcNow ? $"Expired {Ui.DateTime(s.ExpiresAt)}" : $"Running until {Ui.DateTime(s.ExpiresAt)}")</td>
+                            <td>
+                                @if (s.ReviewStatus == BreakGlassReviewStatus.Reviewed)
+                                {
+                                    <span class="hc-pill hc-pill--ok">@BreakGlassLabels.Outcome(s.ReviewOutcome ?? BreakGlassReviewOutcome.Justified)</span>
+                                    <br /><span class="hc-muted">@s.ReviewedBy, @(s.ReviewedAt is { } ra ? Ui.DateTime(ra) : "Not recorded")</span>
+                                    @if (s.ReviewNote is { } note) { <br /><span dir="auto">@note</span> }
+                                }
+                                else if (Model.CanReview)
+                                {
+                                    <form method="post" action="/clinic/break-glass/sessions/@s.Id/review" class="hc-review">
+                                        @Html.AntiForgeryToken()
+                                        <select class="select" name="Outcome" aria-label="Outcome" required>
+                                            <option value="">Outcome…</option>
+                                            @foreach (var o in Enum.GetValues<BreakGlassReviewOutcome>()) { <option value="@o">@BreakGlassLabels.Outcome(o)</option> }
+                                        </select>
+                                        <input class="input" name="Note" maxlength="@HealthBreakGlassSession.NoteMaxLength" placeholder="Note (required unless justified)" aria-label="Review note" />
+                                        <button class="btn btn--secondary btn--sm" type="submit">Record review</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <span class="hc-pill hc-pill--warn">Pending review</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table></div>
+        }
+    </section>
+
+    <section class="card table-card" aria-labelledby="log-title">
+        <div class="card__head"><div><h2 class="card__title" id="log-title">Accesses</h2><p class="card__sub">@rows.TotalCount recorded</p></div></div>
+        <form method="get" action="/clinic/access-log" class="hc-filters">
+            <div class="field"><label class="label" for="f-student">Student id</label><input class="input" id="f-student" name="studentId" type="number" min="1" value="@q.StudentId" /></div>
+            <div class="field"><label class="label" for="f-actor">User</label><input class="input" id="f-actor" name="actor" value="@q.Actor" /></div>
+            <div class="field"><label class="label" for="f-action">Action</label>
+                <select class="select" id="f-action" name="action"><option value="">Any</option>
+                    @foreach (var a in Enum.GetValues<SensitiveAccessAction>()) { <option value="@a" selected="@(q.Action == a)">@BreakGlassLabels.Action(a)</option> }
+                </select></div>
+            <div class="field"><label class="label" for="f-from">From</label><input class="input" id="f-from" name="from" type="date" value="@q.From?.ToString("yyyy-MM-dd")" /></div>
+            <div class="field"><label class="label" for="f-to">To</label><input class="input" id="f-to" name="to" type="date" value="@q.To?.ToString("yyyy-MM-dd")" /></div>
+            <div class="field"><label class="label" for="f-session">Session</label><input class="input" id="f-session" name="session" type="number" min="1" value="@q.Session" /></div>
+            <button class="btn btn--secondary" type="submit">@Ui.Icon("filter")Filter</button>
+        </form>
+        @if (rows.Items.Count == 0)
+        {
+            <div class="card__body"><p class="hc-muted">No accesses match.</p></div>
+        }
+        else
+        {
+            <div class="table-wrap"><table class="table">
+                <thead><tr><th>When</th><th>User</th><th>Action</th><th>Student</th><th>Section</th><th>Session</th></tr></thead>
+                <tbody>
+                    @foreach (var r in rows.Items)
+                    {
+                        <tr>
+                            <td>@Ui.DateTime(r.At)</td>
+                            <td>@(r.Actor ?? "Not recorded")</td>
+                            <td>@BreakGlassLabels.Action(r.Action)</td>
+                            <td>@(r.StudentName ?? (r.SubjectStudentId is { } sid ? $"#{sid}" : "Not recorded"))</td>
+                            <td>@r.Section</td>
+                            <td>@(r.BreakGlassSessionId is { } bg ? $"Break-glass #{bg}" : "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table></div>
+            @if (rows.TotalPages > 1)
+            {
+                <nav class="hc-pager" aria-label="Pages">
+                    @if (rows.Page > 1) { <a class="btn btn--ghost btn--sm" href="@Link(rows.Page - 1)">Previous</a> }
+                    <span>Page @rows.Page of @rows.TotalPages</span>
+                    @if (rows.Page < rows.TotalPages) { <a class="btn btn--ghost btn--sm" href="@Link(rows.Page + 1)">Next</a> }
+                </nav>
+            }
+        }
+    </section>
+
+    @if (ViewData["OwnerGrants"] is IReadOnlyList<OwnerGrantRow> ownerGrants && ownerGrants.Count > 0)
+    {
+        <section class="card table-card" aria-labelledby="owner-grants-title">
+            <div class="card__head"><div><h2 class="card__title" id="owner-grants-title">@Ui.Icon("history")Former Super Admin self-grants</h2>
+                <p class="card__sub">Kept as history only. Since 16 Dec 2026 the Super Admin role holds every clinic permission automatically, so these rows no longer give or limit any access. Read-only.</p></div></div>
+            <div class="table-wrap">
+                <table class="table table--stack hc-table">
+                    <thead><tr><th scope="col">Account</th><th scope="col">Permission</th><th scope="col">Given</th><th scope="col">Reason</th><th scope="col">Status</th></tr></thead>
+                    <tbody>
+                        @foreach (var g in ownerGrants)
+                        {
+                            <tr>
+                                <td data-label="Account" dir="auto">@g.Account</td>
+                                <td data-label="Permission">@g.Name</td>
+                                <td data-label="Given">@Ui.DateTime(g.GrantedAt) · <span dir="auto">@g.GrantedBy</span></td>
+                                <td data-label="Reason" dir="auto">@g.Reason</td>
+                                <td data-label="Status">@if (g.RevokedAt is { } at) { <span>@Ui.DateTime(at) · <span dir="auto">@g.RevokedBy</span> · <span dir="auto">@g.RevokedReason</span></span> } else { <span class="hc-pill">Superseded by the Super Admin role</span> }</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+
+</div>

@@ -1,0 +1,44 @@
+@model IReadOnlyList<CertificateRow>
+@* The certificate log: the latest 100 certificates issued, with voids. *@
+@{
+    ViewData["Title"] = "Certificate log";
+    ViewData["Nav"] = "StudentAffairs";
+}
+@section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+
+<div class="saf-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/student-affairs">Student Affairs</a></li><li><a href="/student-affairs/documents">Documents</a></li><li>Certificate log</li></ol>
+            <h1 class="page-title">Certificate log</h1>
+            <p class="page-sub">Every enrolment certificate issued, newest first.</p>
+        </div>
+    </div>
+    <partial name="~/Views/StudentAffairs/_Nav.cshtml" model="@("documents")" />
+    <section class="card table-card">
+        @if (Model.Count == 0)
+        {
+            <div class="empty"><span class="empty__icon">@Ui.Icon("file-text")</span><p class="empty__title">No certificates yet</p><p class="empty__text">Certificates are issued from a student's file.</p></div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table table--stack">
+                    <thead><tr><th>Serial</th><th>Student</th><th>Issued</th><th>Addressed to</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var c in Model)
+                        {
+                            <tr>
+                                <td data-label="Serial" class="num">@c.Serial</td>
+                                <td data-label="Student"><a href="/student-affairs/documents/student/@c.StudentId" dir="auto">@c.StudentName</a><div class="faint">@c.ClassName</div></td>
+                                <td data-label="Issued">@Ui.DateTime(c.IssuedAt)@if (c.IssuedBy is not null) { <div class="faint">@c.IssuedBy</div> }</td>
+                                <td data-label="Addressed to" dir="auto">@(c.AddressedTo ?? "")</td>
+                                <td data-label="">@if (c.Voided) { <span class="badge badge--neutral" title="@c.VoidReason">Void</span> }</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>

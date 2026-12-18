@@ -1,0 +1,26 @@
+@model IReadOnlyList<ModuleActivityRow>
+@* The record's history: what happened, who did it, when (newest first). Never shows identity numbers. *@
+<section class="card" aria-labelledby="saf-history">
+    <div class="card__head"><div><h2 class="card__title" id="saf-history">@Ui.Icon("activity")History</h2><p class="card__sub">Every change, who made it and when.</p></div></div>
+    <div class="card__body">
+        @if (Model.Count == 0)
+        {
+            <p class="saf-empty">@Ui.Icon("activity")<span>No change has been recorded on this record yet.</span></p>
+        }
+        else
+        {
+            <ol class="saf-timeline@(Model.Count > 8 ? " saf-scroll" : "")">
+                @foreach (var a in Model)
+                {
+                    <li class="saf-timeline__item">
+                        <span class="saf-timeline__dot" aria-hidden="true"></span>
+                        <div>
+                            <p class="saf-timeline__what"><strong>@a.Action</strong>@if (a.Summary is not null) { <span dir="auto"> · @a.Summary</span> }</p>
+                            <p class="saf-timeline__meta">@(a.Actor ?? "System") · <time datetime="@a.At.ToString("O")">@Ui.DateTime(a.At)</time></p>
+                        </div>
+                    </li>
+                }
+            </ol>
+        }
+    </div>
+</section>

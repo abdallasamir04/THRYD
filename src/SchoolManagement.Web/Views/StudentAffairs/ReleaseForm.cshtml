@@ -1,0 +1,70 @@
+@model DismissalDetail
+@*
+    Record the actual release at the gate: who collected the student and how their identity was checked. A registered
+    pickup guardian can be chosen from the list; anyone else needs an identity document check. Restricted people are
+    refused by the server.
+*@
+@{
+    var d = Model.Request;
+    var modal = Context.Request.IsAjax();
+    if (modal) { Layout = null; }
+    else { ViewData["Title"] = "Record release"; ViewData["Nav"] = "StudentAffairs"; }
+}
+@if (!modal)
+{
+    @section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+}
+<div class="@(modal ? "modal__content saf-form" : "card form-page saf-form")" data-modal-wide>
+    <form action="/student-affairs/dismissals/@d.Id/release" method="post" asp-antiforgery="true" data-ajax-form="@(modal ? "" : null)" data-loading autocomplete="off" style="display:contents">
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon("door", "icon--lg")</span>
+            <div><h2 class="modal__title">Record the release</h2><p class="modal__sub" dir="auto">@Model.Student.FullName · @Model.Student.ClassName</p></div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body">
+            @if (Model.RestrictedPickup.Count > 0)
+            {
+                <div class="saf-alert" role="alert" style="margin-bottom:14px">@Ui.Icon("lock")<div>@foreach (var p in Model.RestrictedPickup) { <div>Do not release to <strong dir="auto">@p.Name</strong> (@p.Relationship).</div> }</div></div>
+            }
+            <p class="muted" style="margin-top:0">Expected: <strong dir="auto">@(d.PickupGuardian?.FullName ?? d.PickupName ?? SaLabels.NotRecorded)</strong>@(d.PickupRelation is null ? "" : $" ({d.PickupRelation})")</p>
+            <div class="form-grid form-grid--2">
+                <div class="field" style="grid-column:1/-1">
+                    <label class="label" for="rel-guardian">Collected by</label>
+                    <select class="select" id="rel-guardian" name="ReleasedToGuardianId" data-autofocus>
+                        <option value="">Someone else (name below)</option>
+                        @foreach (var p in Model.AllowedPickup) { <option value="@p.GuardianId" selected="@(d.PickupGuardianId == p.GuardianId)">@p.Name (@p.Relationship)</option> }
+                    </select>
+                </div>
+                <div class="field">
+                    <label class="label" for="rel-name">Name</label>
+                    <input class="input" id="rel-name" name="ReleasedToName" value="@d.PickupName" dir="auto" maxlength="150" />
+                </div>
+                <div class="field">
+                    <label class="label" for="rel-relation">Relation</label>
+                    <input class="input" id="rel-relation" name="ReleasedToRelation" value="@d.PickupRelation" maxlength="60" />
+                </div>
+                <div class="field" style="grid-column:1/-1">
+                    <label class="switch"><input type="checkbox" name="IdentityVerified" value="true" @(d.PickupGuardianId is null ? "checked" : "") /><span class="switch__track" aria-hidden="true"></span><span>I checked the person's identity document</span></label>
+                    <p class="hint">Required for anyone who is not a registered pickup guardian.</p>
+                </div>
+                <div class="field">
+                    <label class="label" for="rel-method">Document checked</label>
+                    <input class="input" id="rel-method" name="VerificationMethod" maxlength="100" placeholder="e.g. National ID card" />
+                </div>
+                <div class="field">
+                    <label class="label" for="rel-id">ID number</label>
+                    <input class="input" id="rel-id" name="ReleasedToIdNumber" maxlength="30" />
+                </div>
+                <div class="field" style="grid-column:1/-1">
+                    <label class="label" for="rel-note">Note</label>
+                    <input class="input" id="rel-note" name="ReleaseNote" dir="auto" maxlength="300" placeholder="Required if someone other than the named person collects" />
+                </div>
+            </div>
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Cancel</button> }
+            else { <a class="btn btn--secondary" href="/student-affairs/dismissals/@d.Id">Cancel</a> }
+            <button class="btn btn--primary" type="submit">@Ui.Icon("check")Record release</button>
+        </div>
+    </form>
+</div>

@@ -1,0 +1,102 @@
+@model SchoolManagement.Web.Services.HealthClinic.DocumentClassificationPage
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → Settings (SetupManage): the health classification of each Student Affairs document type. Every type
+    starts "Not assessed" (protected, no file uploads) until someone classifies it here with a reason; nothing is classified
+    automatically, by id or by name.
+*@
+@{
+    ViewData["Title"] = "Settings · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    var unassessed = Model.Types.Count(t => t.IsHealthDocument is null);
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("settings")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/clinic">Health &amp; Clinic</a></li><li>Settings</li></ol>
+            <h1 class="page-title">Settings</h1>
+            <p class="page-sub">The clinic's settings, workflows, medicine catalogue and readiness, and which document types are health documents. Health and unassessed types never open in Student Affairs; their files open only in the clinic.</p>
+        </div>
+    </div>
+
+    @if (unassessed > 0)
+    {
+        <p class="hc-banner hc-banner--warn" role="status">@Ui.Icon("alert-triangle")<span>@Ui.Plural(unassessed, "document type is", "document types are") not assessed yet: protected, and files cannot be uploaded for them until classified.</span></p>
+    }
+
+    <section class="card" aria-labelledby="setup-settings-title">
+        <div class="card__head">
+            <div><h2 class="card__title" id="setup-settings-title">@Ui.Icon("home")Facilities &amp; setup</h2><p class="card__sub">The clinic profile, hours, emergency contacts and procedure, vital-sign alert ranges, equipment, observation beds and guardian message templates.</p></div>
+            <a class="btn btn--secondary btn--sm" href="/clinic/setup">@Ui.Icon("pencil", "icon--sm")Open</a>
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="clinic-settings-title">
+        <div class="card__head">
+            <div><h2 class="card__title" id="clinic-settings-title">@Ui.Icon("settings")Clinic settings</h2><p class="card__sub">The clinic area, complaint categories, sick-leave review and emergency numbers.</p></div>
+            <a class="btn btn--secondary btn--sm" href="/clinic/settings/clinic">@Ui.Icon("pencil", "icon--sm")Open</a>
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="workflow-settings-title">
+        <div class="card__head">
+            <div><h2 class="card__title" id="workflow-settings-title">@Ui.Icon("list-checks")Workflows</h2><p class="card__sub">Attendance excuses, controlled medicines, the catalogue rule, which parts of the clinic are on, overview notices and the board refresh.</p></div>
+            <a class="btn btn--secondary btn--sm" href="/clinic/settings/workflows">@Ui.Icon("pencil", "icon--sm")Open</a>
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="medicine-settings-title">
+        <div class="card__head">
+            <div><h2 class="card__title" id="medicine-settings-title">@Ui.Icon("clipboard-check")Medicine catalogue</h2><p class="card__sub">The medicines the school approves for the clinic (product only, no doses or stock).</p></div>
+            <a class="btn btn--secondary btn--sm" href="/clinic/settings/medicines">@Ui.Icon("pencil", "icon--sm")Open</a>
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="readiness-settings-title">
+        <div class="card__head">
+            <div><h2 class="card__title" id="readiness-settings-title">@Ui.Icon("shield-check")Real-data readiness</h2><p class="card__sub">What THRYD checks itself before real medical records, and the legal items it cannot check.</p></div>
+            <a class="btn btn--secondary btn--sm" href="/clinic/settings/readiness">@Ui.Icon("pencil", "icon--sm")Open</a>
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="types-title">
+        <div class="card__head"><div><h2 class="card__title" id="types-title">@Ui.Icon("file-text")Document types</h2></div></div>
+        <div class="table-wrap">
+            <table class="table table--stack hc-table">
+                <thead><tr><th scope="col">Type</th><th scope="col">Classification</th><th scope="col">Records</th><th scope="col">Files (Student Affairs)</th><th scope="col">Files (clinic)</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
+                <tbody>
+                    @foreach (var t in Model.Types)
+                    {
+                        <tr>
+                            <td data-label="Type"><span dir="auto">@t.Name</span>@if (!t.IsActive) { <span class="hc-muted"> (inactive)</span> }</td>
+                            <td data-label="Classification"><span class="hc-pill @(t.IsHealthDocument switch { null => "hc-pill--warn", true => "hc-pill--ok", _ => "" })">@HealthDocumentLabels.Classification(t.IsHealthDocument)</span></td>
+                            <td data-label="Records">@t.Documents</td>
+                            <td data-label="Files (Student Affairs)">@t.StudentAffairsFiles</td>
+                            <td data-label="Files (clinic)">@t.ClinicFiles</td>
+                            <td data-label="Action"><a class="btn btn--secondary btn--sm" href="/clinic/settings/document-types/@t.Id">@Ui.Icon("pencil", "icon--sm")@(t.IsHealthDocument is null ? "Classify" : "Change")</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="history-title">
+        <div class="card__head"><div><h2 class="card__title" id="history-title">@Ui.Icon("clock")Classification history</h2></div></div>
+        <div class="card__body">
+            @if (Model.History.Count == 0)
+            {
+                <p class="hc-muted">No classification recorded yet.</p>
+            }
+            else
+            {
+                <ul class="hc-list">
+                    @foreach (var h in Model.History) { <li>@Ui.DateTime(h.At)@(h.Actor is null ? "" : " · " + h.Actor) · <span dir="auto">@h.Summary</span></li> }
+                </ul>
+            }
+        </div>
+    </section>
+</div>

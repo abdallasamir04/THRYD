@@ -1,0 +1,47 @@
+@model RegisterAssignForm
+@{
+    var modal = Context.Request.IsAjax();
+    if (modal) { Layout = null; }
+    else { ViewData["Title"] = "Give a register number"; ViewData["Nav"] = "StudentAffairs"; }
+}
+@if (!modal)
+{
+    @section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+}
+<div class="@(modal ? "modal__content saf-form" : "card form-page saf-form")">
+    <form action="/student-affairs/register/assign" method="post" asp-antiforgery="true" data-ajax-form="@(modal ? "" : null)" data-loading style="display:contents">
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon("clipboard-check", "icon--lg")</span>
+            <div><h2 class="modal__title">Give a register number</h2><p class="modal__sub" dir="auto">@Model.StudentName</p></div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body">
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px"></div>
+            <input type="hidden" asp-for="StudentId" />
+            <p class="hint">The student receives the next number@(Model.NextNumber is { } n ? $" ({n}, unless someone else takes it first)" : ""). It is permanent: it cannot be edited, reused or renumbered. Fill in only what the school has on record.</p>
+            <div class="form-grid saf-form-grid">
+                <div class="field">
+                    <label class="label" asp-for="EnrolledOn">Date the student joined</label>
+                    <input class="input picker" type="date" id="EnrolledOn" name="EnrolledOn" value="@SaUi.Iso(Model.EnrolledOn)" />
+                    <p class="hint">@(Model.RecordedAdmissionDate is { } d ? $"From the registration details: {SaUi.Day(d)}." : "Not in the registration details. Leave it empty if the school does not know it.")</p>
+                    <span asp-validation-for="EnrolledOn" class="field-validation-error"></span>
+                </div>
+                <div class="field">
+                    <label class="label" asp-for="AcademicYearId">School year of joining</label>
+                    <select class="select" asp-for="AcademicYearId">
+                        <option value="">Not recorded</option>
+                        @foreach (var (id, name) in Model.Years) { <option value="@id" selected="@(Model.AcademicYearId == id)">@name</option> }
+                    </select>
+                </div>
+                <div class="field" style="grid-column:1/-1">
+                    <label class="label" asp-for="Notes">Notes (for example the paper register's reference)</label>
+                    <input class="input" asp-for="Notes" maxlength="500" dir="auto" />
+                </div>
+            </div>
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Cancel</button> }
+            <button class="btn btn--primary" type="submit">@Ui.Icon("check")Give the number</button>
+        </div>
+    </form>
+</div>

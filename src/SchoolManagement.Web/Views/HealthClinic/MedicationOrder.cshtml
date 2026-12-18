@@ -1,0 +1,227 @@
+@model SchoolManagement.Web.Services.HealthClinic.MedicationOrderPage
+@using SchoolManagement.Web.Entities
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → a medication order: the order as written, what still stops it, authorization, the administration record
+    (append-only) and the dose form. No stock and no quantities. A correction is a new row and opens a medication error report.
+*@
+@{
+    var o = Model.Order;
+    ViewData["Title"] = $"{o.DrugName} · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    var today = SchoolTime.Current.Today;
+    var preset = Context.Request.Query["time"].ToString();
+    var canDose = Model.CanRecord && o.Status == MedicationAuthorizationStatus.Active && o.StartDate <= today && o.EndDate >= today;
+    string Val(string? s) => s ?? HealthLabels.NotRecorded;
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("medications")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/medications">Medications</a></li><li dir="auto">@o.DrugName</li></ol>
+            <h1 class="page-title"><span dir="auto">@MedicationLabels.Order(o.DrugName, o.Strength, o.Dose, o.Route)</span> <span class="hc-pill @(o.Status == MedicationAuthorizationStatus.Active ? "hc-pill--ok" : "hc-pill--warn")">@MedicationLabels.Status(o.Status)</span></h1>
+            <p class="page-sub">@o.StartDate.ToString("d MMM yyyy") – @o.EndDate.ToString("d MMM yyyy") · @(o.IsPrn ? "as needed" : "scheduled " + string.Join(", ", Model.Schedule.Select(TimeText.Of)))</p>
+        </div>
+    </div>
+    <partial name="~/Views/HealthClinic/_StudentBand.cshtml" model="Model.Student" />
+
+    <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
+    @if (Model.Problems.Count > 0)
+    {
+        <div class="hc-banner hc-banner--warn" role="status">@Ui.Icon("alert-triangle")<span>No dose can be given under this order until: @string.Join(" ", Model.Problems)</span></div>
+    }
+    @if (!Model.AllergyCheckAvailable)
+    {
+        <p class="hc-banner hc-banner--warn" role="status">@Ui.Icon("lock")<span>Allergy check unavailable: the student's clinic-records consent is not valid, so recorded allergies cannot be read. Check with the guardian.</span></p>
+    }
+    else if (Model.AllergyConflict)
+    {
+        <p class="hc-banner hc-banner--danger" role="alert">@Ui.Icon("alert-circle")<span>This medicine's allergy class matches one of the student's recorded allergies.</span></p>
+    }
+    @if (o.IsControlled)
+    {
+        @if (Model.ControlledBlock is { } block)
+        {
+            <p class="hc-banner hc-banner--warn" role="status">@Ui.Icon("lock")<span>Controlled medicine. @block Refused, missed and other outcomes can still be recorded.</span></p>
+        }
+        else
+        {
+            <p class="hc-banner" role="status">@Ui.Icon("lock")<span>@MedicationLabels.ControlledSteps(Model.ControlledWitness)</span></p>
+        }
+    }
+
+    <div class="hc-grid hc-grid--visit">
+        <div class="hc-stack">
+            <section class="card" aria-labelledby="order-title">
+                <div class="card__head"><h2 class="card__title" id="order-title">@Ui.Icon("file-text")Order</h2></div>
+                <div class="card__body">
+                    <dl class="hc-facts">
+                        <div><dt>Form</dt><dd dir="auto">@o.Form</dd></div>
+                        @if (o.IsPrn) { <div><dt>When it may be given</dt><dd class="hc-pre" dir="auto">@Val(Model.PrnIndication)</dd></div> }
+                        <div><dt>Minimum interval</dt><dd>@(o.MinIntervalMinutes is { } mi ? $"{mi} minutes" : HealthLabels.NotRecorded)</dd></div>
+                        <div><dt>Maximum a day</dt><dd>@(o.MaxDosesPerDay?.ToString() ?? HealthLabels.NotRecorded)</dd></div>
+                        <div><dt>Prescriber</dt><dd dir="auto">@Val(o.PrescriberName)</dd></div>
+                        <div><dt>Guardian consent</dt><dd><span dir="auto">@Val(Model.ConsentGuardianName)</span>@(o.ConsentOn is { } co ? $" · {co:d MMM yyyy}" : "")</dd></div>
+                        <div><dt>Package and label</dt><dd>@(o.LabelCheckedAt is { } lc ? $"checked {ClinicVisitLabels.DateTime(lc)} by {o.LabelCheckedBy}" : "Not checked")@(o.LabelExpiry is { } le ? $" · label expires {le:d MMM yyyy}" : "")</dd></div>
+                        <div><dt>Kept in</dt><dd>@MedicationLabels.Storage(o.Storage)@(o.SelfCarry ? " · carried by the student" : "")@(o.BackupInClinic ? " · spare in the clinic" : "")</dd></div>
+                        <div><dt>Allergy class</dt><dd dir="auto">@Val(o.AllergyClass)</dd></div>
+                        <div><dt>Authorized</dt><dd>@(o.AuthorizedAt is { } aa ? $"{ClinicVisitLabels.DateTime(aa)} by {o.AuthorizedBy}" : "Not yet")</dd></div>
+                        @if (o.StatusReason is { } sr) { <div><dt>Note</dt><dd dir="auto">@sr</dd></div> }
+                    </dl>
+                </div>
+            </section>
+
+            <section class="card" aria-labelledby="mar-title">
+                <div class="card__head"><h2 class="card__title" id="mar-title">@Ui.Icon("list-checks")Administration record</h2></div>
+                <div class="card__body">
+                    @if (Model.Mar.Count == 0) { <p class="hc-muted">No dose recorded yet.</p> }
+                    else
+                    {
+                        <div class="table-wrap">
+                            <table class="table table--stack hc-table">
+                                <thead><tr><th scope="col">When</th><th scope="col">What happened</th><th scope="col">Recorded by</th><th scope="col">Notes</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+                                <tbody>
+                                    @foreach (var m in Model.Mar)
+                                    {
+                                        <tr class="@(m.CorrectedLater ? "is-struck" : null)">
+                                            <td data-label="When" class="nowrap">@ClinicVisitLabels.DateTime(m.GivenAt)@if (m.ScheduledFor is { } sf) { <div class="person__meta">for @TimeText.Of(sf)</div> }</td>
+                                            <td data-label="What happened">
+                                                <span class="hc-pill @(MedicationLabels.IsGiven(m.Outcome) ? "hc-pill--ok" : "hc-pill--warn")">@MedicationLabels.Outcome(m.Outcome)</span>
+                                                @if (m.DoseGiven is { } dg) { <div class="person__meta" dir="auto">@dg</div> }
+                                                @if (m.CorrectsId is not null) { <div class="person__meta">Correction: <span dir="auto">@m.CorrectionReason</span></div> }
+                                                @if (m.CorrectedLater) { <div class="person__meta">Corrected later@(m.ErrorNumber is { } en ? $" · {en}" : "")</div> }
+                                            </td>
+                                            <td data-label="Recorded by"><span dir="auto">@Val(m.By)</span>@if (m.Witness is { } wn) { <div class="person__meta">Witness: <span dir="auto">@wn</span></div> }@if (m.ControlledStoreChecked) { <div class="person__meta">Locked store checked</div> }</td>
+                                            <td data-label="Notes">
+                                                @if (m.Note is { } n) { <span class="hc-pre" dir="auto">@n</span> }
+                                                @if (m.Overrides != MedicationOverride.None) { <div class="person__meta">Warning overridden: <span dir="auto">@m.OverrideReason</span></div> }
+                                            </td>
+                                            <td data-label="Actions">
+                                                @if (Model.CanRecord && m.CorrectsId is null && !m.CorrectedLater)
+                                                {
+                                                    <details class="hc-details">
+                                                        <summary class="btn btn--ghost btn--sm">Correct</summary>
+                                                        <form method="post" action="/clinic/medications/doses/@m.Id/correct" class="hc-form form-grid" data-loading>
+                                                            @Html.AntiForgeryToken()
+                                                            <input type="hidden" name="SubmissionKey" value="@Guid.NewGuid()" />
+                                                            <input type="hidden" name="back" value="/clinic/medications/orders/@o.Id" />
+                                                            <p class="hint hc-span">The record is never edited: the correction is added and a medication error report is opened (for learning, not blame).</p>
+                                                            <partial name="~/Views/HealthClinic/_DoseFields.cshtml" model="@($"c{m.Id}")" />
+                                                            <div class="field"><label class="label" for="c@(m.Id)-reason">Reason for the correction <span class="req" aria-hidden="true">*</span></label><input class="input" id="c@(m.Id)-reason" name="CorrectionReason" maxlength="@MedicationAdministration.ReasonMaxLength" dir="auto" required /></div>
+                                                            <div class="field">
+                                                                <label class="label" for="c@(m.Id)-type">Kind of error <span class="req" aria-hidden="true">*</span></label>
+                                                                <select class="select" id="c@(m.Id)-type" name="ErrorType" required>
+                                                                    <option value="">Choose</option>
+                                                                    @foreach (var t in Enum.GetValues<MedicationErrorType>()) { <option value="@t">@MedicationLabels.ErrorType(t)</option> }
+                                                                </select>
+                                                            </div>
+                                                            <div class="field hc-span"><label class="label" for="c@(m.Id)-desc">What happened (facts)</label><textarea class="input" id="c@(m.Id)-desc" name="ErrorDescription" rows="2" maxlength="@MedicationErrorReport.TextMaxLength" dir="auto"></textarea></div>
+                                                            <div class="hc-form__foot hc-span"><button class="btn btn--primary btn--sm" type="submit">Record correction</button></div>
+                                                        </form>
+                                                    </details>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </section>
+        </div>
+
+        <div class="hc-stack">
+            @if (canDose)
+            {
+                <section class="card" id="dose" aria-labelledby="dose-title">
+                    <div class="card__head"><h2 class="card__title" id="dose-title">@Ui.Icon("check-circle")Record a dose</h2></div>
+                    <div class="card__body">
+                        @if (Model.HasPhoto) { <img class="hc-photo" src="/clinic/students/@Model.Student.Id/photo" alt="Photo of @Model.Student.FullName" width="96" height="96" /> }
+                        else { <p class="hint">No photo on file: confirm the student another way.</p> }
+                        <form method="post" action="/clinic/medications/doses" class="hc-form form-grid" data-loading>
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="SubmissionKey" value="@Model.NewSubmissionKey" />
+                            <input type="hidden" name="AuthorizationId" value="@o.Id" />
+                            <input type="hidden" name="back" value="/clinic/medications/orders/@o.Id" />
+                            @if (!o.IsPrn)
+                            {
+                                <div class="field">
+                                    <label class="label" for="d-time">Scheduled dose <span class="req" aria-hidden="true">*</span></label>
+                                    <select class="select" id="d-time" name="ScheduledTime" required>
+                                        @foreach (var t in Model.Schedule) { var s = t.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture); <option value="@s" selected="@(s == preset)">@TimeText.Of(t)</option> }
+                                    </select>
+                                </div>
+                            }
+                            <partial name="~/Views/HealthClinic/_DoseFields.cshtml" model="@("d")" />
+                            @if (o.IsControlled && Model.ControlledBlock is null)
+                            {
+                                <fieldset class="hc-fieldset hc-span">
+                                    <legend>Controlled medicine</legend>
+                                    <label class="hc-check"><input type="checkbox" name="ControlledStoreChecked" value="true" /><span>Taken from the locked controlled-medicine store, and the package returned to it</span></label>
+                                    @if (Model.WitnessRequired)
+                                    {
+                                        <div class="field">
+                                            <label class="label" for="d-witness">Witness (a second staff member) <span class="req" aria-hidden="true">*</span></label>
+                                            <select class="select" id="d-witness" name="WitnessStaffId" data-searchable>
+                                                <option value="">Choose…</option>
+                                                @foreach (var (wid, wname) in Model.WitnessOptions) { <option value="@wid">@wname</option> }
+                                            </select>
+                                        </div>
+                                    }
+                                    <p class="hint">Needed only when the dose is given.</p>
+                                </fieldset>
+                            }
+                            <label class="hc-check"><input type="checkbox" name="LabelRechecked" value="true" /><span>Label checked again now</span></label>
+                            <label class="hc-check"><input type="checkbox" name="PhotoShown" value="true" /><span>Photo compared</span></label>
+                            <label class="hc-check hc-span"><input type="checkbox" name="GuardianNotified" value="true" /><span>The guardian was told (recorded as a statement; THRYD sends no message)</span></label>
+                            <div class="field hc-span"><label class="label" for="d-ovr">Reason, if a warning is shown</label><input class="input" id="d-ovr" name="OverrideReason" maxlength="@MedicationAdministration.ReasonMaxLength" dir="auto" /><p class="hint">Needed when the medicine matches an allergy@(Model.CanOverride ? "" : " (only someone allowed to override can continue)"), or when the interval or daily maximum written on the order would be passed.</p></div>
+                            <div class="hc-form__foot hc-span"><button class="btn btn--primary" type="submit">@Ui.Icon("check")Record</button></div>
+                        </form>
+                    </div>
+                </section>
+            }
+
+            @if (Model.CanAuthorize)
+            {
+                <section class="card" aria-labelledby="auth-title">
+                    <div class="card__head"><h2 class="card__title" id="auth-title">@Ui.Icon("shield-check")Authorization</h2></div>
+                    <div class="card__body hc-stack">
+                        @if (o.Status is MedicationAuthorizationStatus.PendingAuthorization or MedicationAuthorizationStatus.Suspended)
+                        {
+                            <form method="post" action="/clinic/medications/orders/@o.Id/activate" class="hc-form">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="version" value="@Model.Version" />
+                                <p class="hint">Authorize only after checking the prescription, the guardian's signed consent and the original package.</p>
+                                @if (Model.AllergyConflict)
+                                {
+                                    <div class="field"><label class="label" for="a-ovr">Reason for authorizing despite the allergy warning</label><input class="input" id="a-ovr" name="overrideReason" maxlength="@MedicationAuthorization.ReasonMaxLength" dir="auto" /></div>
+                                }
+                                <div class="hc-form__foot"><button class="btn btn--primary btn--sm" type="submit" disabled="@(Model.Problems.Count > 0)">Authorize</button></div>
+                            </form>
+                        }
+                        @if (o.Status != MedicationAuthorizationStatus.Ended)
+                        {
+                            <form method="post" action="/clinic/medications/orders/@o.Id/status" class="hc-form">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="version" value="@Model.Version" />
+                                <div class="field">
+                                    <label class="label" for="s-status">Change</label>
+                                    <select class="select" id="s-status" name="status">
+                                        @if (o.Status == MedicationAuthorizationStatus.Active) { <option value="@MedicationAuthorizationStatus.Suspended">Suspend</option> }
+                                        <option value="@MedicationAuthorizationStatus.Ended">End the order</option>
+                                    </select>
+                                </div>
+                                <div class="field"><label class="label" for="s-reason">Reason <span class="req" aria-hidden="true">*</span></label><input class="input" id="s-reason" name="reason" maxlength="@MedicationAuthorization.ReasonMaxLength" dir="auto" required /></div>
+                                <div class="hc-form__foot"><button class="btn btn--secondary btn--sm" type="submit">Save</button></div>
+                            </form>
+                        }
+                    </div>
+                </section>
+            }
+            <a class="btn btn--ghost btn--sm" href="/clinic/medications/errors/new?studentId=@o.StudentId&amp;orderId=@o.Id">@Ui.Icon("alert-circle", "icon--sm")Report a medication error</a>
+        </div>
+    </div>
+</div>

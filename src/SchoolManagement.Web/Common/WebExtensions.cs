@@ -84,7 +84,7 @@ public static class Ui
     /// <summary>A stored UTC instant shown in school time (Africa/Cairo), whatever the server's time zone.</summary>
     public static string Date(DateTime utc) => SchoolTime.Current.ToLocal(utc).ToString("d MMM yyyy", CultureInfo.InvariantCulture);
 
-    public static string DateTime(DateTime utc) => SchoolTime.Current.ToLocal(utc).ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture);
+    public static string DateTime(DateTime utc) => TimeText.DateAndTimeOfUtc(utc);
 
     public static string Ago(DateTime utc)
     {

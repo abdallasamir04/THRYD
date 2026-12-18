@@ -1,0 +1,148 @@
+@model SchoolManagement.Web.Services.HealthClinic.MedicationsPage
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → Medications (MedicationsAdminister or MedicationsAuthorize): today's scheduled doses, active and waiting
+    orders, and the doctor's standing orders. No stock, quantities or dispensing: Inventory & Assets owns stock (O14).
+*@
+@{
+    ViewData["Title"] = "Medications · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("medications")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li>Medications</li></ol>
+            <h1 class="page-title">Medications</h1>
+            <p class="page-sub">Doses due today, orders and standing orders. Every dose is recorded against an authorized order; THRYD never suggests a dose.</p>
+        </div>
+        <div class="page-head__actions">
+            <a class="btn btn--primary" href="/clinic/pick/medication">@Ui.Icon("plus")New order</a>
+            @if (Model.CanReportErrors) { <a class="btn btn--secondary" href="/clinic/medications/errors">@Ui.Icon("alert-circle")Medication errors</a> }
+        </div>
+    </div>
+
+    <section class="card" aria-labelledby="due-title">
+        <div class="card__head"><h2 class="card__title" id="due-title">@Ui.Icon("clock")Due today · @Model.Today.ToString("d MMM yyyy")</h2></div>
+        <div class="card__body">
+            @if (Model.Due.Count == 0)
+            {
+                <div class="empty"><span class="empty__icon">@Ui.Icon("inbox")</span><p class="empty__title">No scheduled doses today</p><p class="empty__text">Only active, scheduled orders appear here. As-needed doses are recorded from the order.</p></div>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="table table--stack hc-table">
+                        <thead><tr><th scope="col">Time</th><th scope="col">Student</th><th scope="col">Medicine</th><th scope="col">Recorded</th></tr></thead>
+                        <tbody>
+                            @foreach (var d in Model.Due)
+                            {
+                                <tr>
+                                    <td data-label="Time" class="nowrap">@TimeText.Of(d.Time)</td>
+                                    <td data-label="Student"><span dir="auto">@d.StudentName</span><div class="person__meta">@(d.ClassName ?? HealthLabels.NotRecorded)</div></td>
+                                    <td data-label="Medicine"><a href="/clinic/medications/orders/@d.AuthorizationId" dir="auto">@d.Order</a>@if (d.Controlled) { <div class="person__meta">Controlled medicine</div> }</td>
+                                    <td data-label="Recorded">
+                                        @if (d.Recorded is { } o)
+                                        {
+                                            <span class="hc-pill @(MedicationLabels.IsGiven(o) ? "hc-pill--ok" : "hc-pill--warn")">@MedicationLabels.Outcome(o)</span>
+                                        }
+                                        else if (Model.CanRecord)
+                                        {
+                                            <a class="btn btn--secondary btn--sm" href="/clinic/medications/orders/@d.AuthorizationId?time=@d.Time.ToString("HH:mm")#dose">Record</a>
+                                        }
+                                        else { <span class="hc-muted">Not recorded</span> }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </section>
+
+    <div class="hc-grid">
+        <section class="card" aria-labelledby="pending-title">
+            <div class="card__head"><h2 class="card__title" id="pending-title">@Ui.Icon("list-checks")Waiting for authorization</h2></div>
+            <div class="card__body">
+                @if (Model.Pending.Count == 0) { <p class="hc-muted">No order is waiting.</p> }
+                else
+                {
+                    <ul class="hc-list">
+                        @foreach (var o in Model.Pending)
+                        {
+                            <li><a href="/clinic/medications/orders/@o.Id" dir="auto">@o.Order</a><div class="person__meta"><span dir="auto">@o.StudentName</span> · @(o.ClassName ?? HealthLabels.NotRecorded)</div></li>
+                        }
+                    </ul>
+                }
+            </div>
+        </section>
+        <section class="card" aria-labelledby="active-title">
+            <div class="card__head"><h2 class="card__title" id="active-title">@Ui.Icon("check-circle")Active orders</h2></div>
+            <div class="card__body">
+                @if (Model.Active.Count == 0) { <p class="hc-muted">No active order.</p> }
+                else
+                {
+                    <ul class="hc-list">
+                        @foreach (var o in Model.Active)
+                        {
+                            <li>
+                                <a href="/clinic/medications/orders/@o.Id" dir="auto">@o.Order</a>
+                                <div class="person__meta"><span dir="auto">@o.StudentName</span> · @(o.IsPrn ? "as needed" : string.Join(", ", ClinicMedicationService.ParseSchedule(o.Schedule).Select(TimeText.Of))) · until @o.EndDate.ToString("d MMM yyyy")</div>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </section>
+    </div>
+
+    <section class="card" aria-labelledby="standing-title">
+        <div class="card__head">
+            <h2 class="card__title" id="standing-title">@Ui.Icon("file-check")Standing orders</h2>
+            @if (Model.CanManageStanding) { <a class="btn btn--secondary btn--sm" href="/clinic/medications/standing/new">@Ui.Icon("plus", "icon--sm")Record a standing order</a> }
+        </div>
+        <div class="card__body">
+            <p class="hint">A standing order is copied from the school doctor's signed order. A dose under it also needs the student's standing-medication consent.</p>
+            @if (Model.StandingOrders.Count == 0) { <p class="hc-muted">No standing order is recorded.</p> }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="table table--stack hc-table">
+                        <thead><tr><th scope="col">Medicine</th><th scope="col">When</th><th scope="col">Approved by</th><th scope="col">Valid</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+                        <tbody>
+                            @foreach (var s in Model.StandingOrders)
+                            {
+                                <tr>
+                                    <td data-label="Medicine" dir="auto">@s.Order</td>
+                                    <td data-label="When" dir="auto">@s.Indication</td>
+                                    <td data-label="Approved by" dir="auto">@s.ApprovedByName</td>
+                                    <td data-label="Valid" class="nowrap">@s.ValidFrom.ToString("d MMM yyyy") – @s.ValidUntil.ToString("d MMM yyyy")
+                                        @if (s.Revoked) { <span class="hc-pill hc-pill--bad">Revoked</span> } else if (!s.ValidToday) { <span class="hc-pill">Not valid today</span> }</td>
+                                    <td data-label="Actions">
+                                        @if (Model.CanRecord && s.ValidToday) { <a class="btn btn--ghost btn--sm" href="/clinic/pick/standing?standingOrderId=@s.Id">Give a dose</a> }
+                                        @if (Model.CanManageStanding && !s.Revoked)
+                                        {
+                                            <details class="hc-details">
+                                                <summary class="btn btn--ghost btn--sm">Revoke</summary>
+                                                <form method="post" action="/clinic/medications/standing/@s.Id/revoke" class="hc-form">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="version" value="@s.Version" />
+                                                    <label class="label" for="rv-@s.Id">Reason</label>
+                                                    <input class="input" id="rv-@s.Id" name="reason" maxlength="@SchoolManagement.Web.Entities.StandingOrder.ReasonMaxLength" dir="auto" required />
+                                                    <button class="btn btn--danger btn--sm" type="submit">Revoke</button>
+                                                </form>
+                                            </details>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </section>
+</div>

@@ -23,11 +23,11 @@ public sealed partial class ExcelExportService
             ws.Cell(r, 3).Value = i.AreaName;
             ws.Cell(r, 4).Value = FloorAuditLabels.Kind(i.Kind);
             ws.Cell(r, 5).Value = i.SessionLabel;
-            ws.Cell(r, 6).Value = i.SessionStart.ToString("HH:mm");
+            ws.Cell(r, 6).Value = TimeText.Of(i.SessionStart);
             ws.Cell(r, 7).Value = i.Round;
-            ws.Cell(r, 8).Value = i.ScheduledTime.ToString("HH:mm");
-            ws.Cell(r, 9).Value = SchoolTime.Current.ToLocal(i.StartedAt).ToString("HH:mm");
-            ws.Cell(r, 10).Value = i.CompletedAt is { } c ? SchoolTime.Current.ToLocal(c).ToString("HH:mm") : "";
+            ws.Cell(r, 8).Value = TimeText.Of(i.ScheduledTime);
+            ws.Cell(r, 9).Value = TimeText.OfUtc(i.StartedAt);
+            ws.Cell(r, 10).Value = i.CompletedAt is { } c ? TimeText.OfUtc(c) : "";
             if (i.LateMinutes is { } late) ws.Cell(r, 11).Value = late;
             ws.Cell(r, 12).Value = FloorAuditLabels.Area(i.AreaStatus);
             ws.Cell(r, 13).Value = i.Inspector ?? "";
@@ -80,8 +80,8 @@ public sealed partial class ExcelExportService
             ws.Cell(r, 6).Value = m.ToName;
             ws.Cell(r, 7).Value = m.ToFloor ?? "";
             ws.Cell(r, 8).Value = m.Custom ? "Yes" : "";
-            ws.Cell(r, 9).Value = SchoolTime.Current.ToLocal(m.ExitAt).ToString("HH:mm");
-            ws.Cell(r, 10).Value = m.ReturnAt is { } back ? SchoolTime.Current.ToLocal(back).ToString("HH:mm") : "";
+            ws.Cell(r, 9).Value = TimeText.OfUtc(m.ExitAt);
+            ws.Cell(r, 10).Value = m.ReturnAt is { } back ? TimeText.OfUtc(back) : "";
             // An open movement has no final duration: only a returned one is exported with minutes.
             if (m.State == MovementState.Returned) ws.Cell(r, 11).Value = (int)Math.Floor(m.Duration.TotalMinutes);
             ws.Cell(r, 12).Value = m.IsOpen ? $"{FloorAuditLabels.Movement(m.State)} (not returned)" : FloorAuditLabels.Movement(m.State);

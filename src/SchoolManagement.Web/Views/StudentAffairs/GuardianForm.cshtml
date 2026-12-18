@@ -1,0 +1,102 @@
+@model GuardianForm
+@* Edit a guardian's contact details. A phone number already used by another guardian is shown first, to avoid duplicates. *@
+@{
+    var modal = Context.Request.IsAjax();
+    if (modal) { Layout = null; }
+    else { ViewData["Title"] = "Edit guardian"; ViewData["Nav"] = "StudentAffairs"; }
+}
+<div class="@(modal ? "modal__content saf-form" : "card form-page saf-form")" data-modal-wide>
+    <form action="/student-affairs/guardians/save" method="post" asp-antiforgery="true" data-ajax-form="@(modal ? "" : null)" data-loading autocomplete="off" style="display:contents">
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon("pencil", "icon--lg")</span>
+            <div><h2 class="modal__title">Edit guardian</h2><p class="modal__sub">Contact details are shared by every student the guardian is linked to.</p></div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body">
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px"></div>
+            <input type="hidden" asp-for="Id" />
+            <input type="hidden" asp-for="Version" />
+            @if (Model.PossibleDuplicates.Count > 0)
+            {
+                <div class="notice notice--warning" style="margin-bottom:14px">
+                    @Ui.Icon("users")
+                    <div class="notice__body"><strong>Same phone number as</strong>
+                        @foreach (var d in Model.PossibleDuplicates) { <div><a href="/student-affairs/guardians/@d.Id" target="_blank" rel="noopener" dir="auto">@d.FullName</a> · @Ui.Plural(d.Students, "student", "students")</div> }
+                        <label class="switch" style="margin-top:8px"><input type="checkbox" name="ConfirmDifferentPerson" value="true" /><span class="switch__track" aria-hidden="true"></span><span>This is a different person: save anyway</span></label>
+                    </div>
+                </div>
+            }
+            <div class="form-grid">
+                <fieldset class="saf-fieldset">
+                    <legend>Name</legend>
+                    <div class="saf-form-grid">
+                        <div class="field">
+                            <label class="label" asp-for="FullName">Full name <span class="req" aria-hidden="true">*</span></label>
+                            <input class="input" asp-for="FullName" dir="auto" maxlength="150" data-autofocus />
+                            <span asp-validation-for="FullName" class="field-validation-error"></span>
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="FullNameAr">Full name in Arabic</label>
+                            <input class="input" asp-for="FullNameAr" dir="rtl" maxlength="150" />
+                        </div>
+                    </div>
+                </fieldset>
+                <fieldset class="saf-fieldset">
+                    <legend>Contact</legend>
+                    <div class="saf-form-grid">
+                        <div class="field">
+                            <label class="label" asp-for="Phone">Phone <span class="req" aria-hidden="true">*</span></label>
+                            <input class="input" asp-for="Phone" type="tel" maxlength="30" />
+                            <span asp-validation-for="Phone" class="field-validation-error"></span>
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="Phone2">Second phone</label>
+                            <input class="input" asp-for="Phone2" type="tel" maxlength="30" />
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="Email">E-mail</label>
+                            <input class="input" asp-for="Email" type="email" maxlength="150" />
+                            <span asp-validation-for="Email" class="field-validation-error"></span>
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="Occupation">Occupation</label>
+                            <input class="input" asp-for="Occupation" dir="auto" maxlength="100" />
+                        </div>
+                        <div class="field" style="grid-column:1/-1">
+                            <label class="label" asp-for="Address">Address</label>
+                            <input class="input" asp-for="Address" dir="auto" maxlength="300" />
+                        </div>
+                    </div>
+                </fieldset>
+                @if (Model.CanEditRestricted)
+                {
+                    <fieldset class="saf-fieldset">
+                        <legend>Identity documents</legend>
+                        <div class="saf-form-grid">
+                            <div class="field">
+                                <label class="label" asp-for="NationalId">National ID</label>
+                                <input class="input" asp-for="NationalId" inputmode="numeric" maxlength="20" />
+                            </div>
+                            <div class="field">
+                                <label class="label" asp-for="PassportNumber">Passport number</label>
+                                <input class="input" asp-for="PassportNumber" maxlength="20" autocapitalize="characters" />
+                                <span class="hint">For a guardian without an Egyptian national ID.</span>
+                            </div>
+                        </div>
+                    </fieldset>
+                }
+                <fieldset class="saf-fieldset">
+                        <div class="field">
+                            <label class="label" asp-for="Notes">Notes</label>
+                            <textarea class="input" asp-for="Notes" rows="2" maxlength="500" dir="auto"></textarea>
+                        </div>
+                </fieldset>
+            </div>
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Cancel</button> }
+            else { <a class="btn btn--secondary" href="/student-affairs/guardians/@Model.Id">Cancel</a> }
+            <button class="btn btn--primary" type="submit">@Ui.Icon("check")Save</button>
+        </div>
+    </form>
+</div>

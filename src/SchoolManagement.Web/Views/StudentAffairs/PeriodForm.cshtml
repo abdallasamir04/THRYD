@@ -1,0 +1,54 @@
+@model AdmissionPeriodForm
+@{
+    var modal = Context.Request.IsAjax();
+    var heading = Model.Id is null ? "Add admission period" : "Edit admission period";
+    if (modal) { Layout = null; }
+    else { ViewData["Title"] = heading; ViewData["Nav"] = "StudentAffairs"; }
+}
+<div class="@(modal ? "modal__content saf-form" : "card form-page saf-form")">
+    <form action="/student-affairs/settings/periods" method="post" asp-antiforgery="true" data-ajax-form="@(modal ? "" : null)" data-loading style="display:contents">
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon("calendar", "icon--lg")</span>
+            <div><h2 class="modal__title">@heading</h2><p class="modal__sub">When the school takes applications.</p></div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body">
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px"></div>
+            <input type="hidden" asp-for="Id" />
+            <div class="form-grid form-grid--2">
+                <div class="field">
+                    <label class="label" asp-for="Name">Name <span class="req" aria-hidden="true">*</span></label>
+                    <input class="input" asp-for="Name" maxlength="100" data-autofocus />
+                    <span asp-validation-for="Name" class="field-validation-error"></span>
+                </div>
+                <div class="field">
+                    <label class="label" asp-for="AcademicYearId">Academic year <span class="req" aria-hidden="true">*</span></label>
+                    <select class="select" asp-for="AcademicYearId">
+                        <option value="">Choose…</option>
+                        @foreach (var (id, name) in Model.Years) { <option value="@id">@name</option> }
+                    </select>
+                    <span asp-validation-for="AcademicYearId" class="field-validation-error"></span>
+                </div>
+                <div class="field">
+                    <label class="label" for="OpensOn">Opens <span class="req" aria-hidden="true">*</span></label>
+                    <input class="input picker" type="date" id="OpensOn" name="OpensOn" value="@SaUi.Iso(Model.OpensOn)" required />
+                    <span asp-validation-for="OpensOn" class="field-validation-error"></span>
+                </div>
+                <div class="field">
+                    <label class="label" for="ClosesOn">Closes <span class="req" aria-hidden="true">*</span></label>
+                    <input class="input picker" type="date" id="ClosesOn" name="ClosesOn" value="@SaUi.Iso(Model.ClosesOn)" required />
+                    <span asp-validation-for="ClosesOn" class="field-validation-error"></span>
+                </div>
+                <div class="field" style="grid-column:1/-1">
+                    <label class="label" asp-for="Notes">Notes</label>
+                    <textarea class="input" asp-for="Notes" rows="2" maxlength="500"></textarea>
+                </div>
+                <label class="switch"><input type="checkbox" asp-for="IsActive" /><span class="switch__track" aria-hidden="true"></span><span>Active</span></label>
+            </div>
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Cancel</button> }
+            <button class="btn btn--primary" type="submit">@Ui.Icon("check")Save</button>
+        </div>
+    </form>
+</div>

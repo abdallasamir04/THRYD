@@ -19,7 +19,12 @@
 
     function reload(el, url) {
         if (busy()) return;
-        fetch(url, { headers: { "X-Requested-With": "XMLHttpRequest" }, credentials: "same-origin" })
+        var headers = { "X-Requested-With": "XMLHttpRequest" };
+        // The same view refreshing itself: staff-notice icons already logged in this interaction are not logged again
+        // (the server accepts only an id it issued to this account for this place).
+        var interaction = window.HealthNotices ? HealthNotices.interaction(el) : "";
+        if (interaction) headers["X-Health-Notice-Interaction"] = interaction;
+        fetch(url, { headers: headers, credentials: "same-origin" })
             .then(function (r) { return r.ok ? r.text() : null; })
             .then(function (html) {
                 if (html === null || busy()) return;

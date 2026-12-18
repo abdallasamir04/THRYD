@@ -1,0 +1,81 @@
+@model SchoolManagement.Web.Services.HealthClinic.QueuePage
+@using SchoolManagement.Web.Services.HealthClinic
+@{
+    var nurses = Model.Assignable.Where(a => a.Role == ClinicStaffRole.Nurse).ToList();
+    var doctors = Model.Assignable.Where(a => a.Role == ClinicStaffRole.Doctor).ToList();
+}
+<p class="hc-muted hc-queue__duty">
+    On duty: @(Model.OnDuty.Count == 0 ? "nobody checked in" : string.Join(", ", Model.OnDuty.Select(p => $"{p.Name} ({ClinicDayLabels.Role(p.Role)})")))
+    @if (Model.OnDuty.All(p => p.Role != ClinicStaffRole.Doctor)) { <span class="hc-pill hc-pill--warn">No doctor checked in</span> }
+</p>
+@if (Model.Rows.Count == 0)
+{
+    <div class="empty"><span class="empty__icon">@Ui.Icon("check")</span><p class="empty__title">Nobody is waiting</p><p class="empty__text">Students checked in appear here.</p></div>
+}
+else
+{
+    <ol class="hc-queue">
+        @foreach (var r in Model.Rows)
+        {
+            <li class="hc-qcard @(r.Urgency == ClinicUrgency.Emergency ? "hc-qcard--emergency" : r.Urgency == ClinicUrgency.Urgent ? "hc-qcard--urgent" : "")">
+                <div class="hc-qcard__head">
+                    <span class="hc-urg @ClinicDayLabels.UrgencyCss(r.Urgency)">@ClinicDayLabels.Urgency(r.Urgency)</span>
+                    <a class="hc-qcard__name" href="/clinic/visits/@r.VisitId" dir="auto">@r.StudentName</a>
+                    <span class="hc-muted">@(r.ClassName ?? HealthLabels.NotRecorded) · @r.Number</span>
+                </div>
+                <div class="hc-qcard__meta">
+                    <span class="hc-pill">@ClinicDayLabels.Stage(r.Stage)</span>
+                    <span>Waiting @r.Waiting</span><span class="hc-muted">in this step @r.InStage</span>
+                    @if (r.Bed is { } bed) { <span>Bed @bed</span> }
+                    @if (r.Nurse is { } n) { <span>Nurse: @n</span> }
+                    @if (r.Doctor is { } d) { <span>Doctor: @d</span> }
+                    @if (r.WaitingTooLong) { <span class="hc-pill hc-pill--warn">Waiting over @Model.WaitingAlertMinutes min</span> }
+                    @if (r.ObservationDue) { <span class="hc-pill hc-pill--warn">Observation reading due</span> }
+                    @if (r.ReferralPending) { <span class="hc-pill hc-pill--bad">Referral not departed</span> }
+                    @if (r.EmergencyOpen) { <a class="hc-pill hc-pill--bad" href="/clinic/visits/@r.VisitId/emergency">Emergency open</a> }
+                    @if (r.PickupIssue is { } pi) { <span class="hc-pill hc-pill--warn">@pi</span> }
+                </div>
+                <div class="hc-qcard__actions">
+                    <a class="btn btn--secondary btn--sm" href="/clinic/visits/@r.VisitId/assessment">Assess</a>
+                    <a class="btn btn--secondary btn--sm" href="/clinic/visits/@r.VisitId/consultation">Doctor</a>
+                    <a class="btn btn--secondary btn--sm" href="/clinic/visits/@r.VisitId/discharge">Discharge</a>
+                    @if (Model.CanManage)
+                    {
+                        <details class="hc-more">
+                            <summary class="btn btn--ghost btn--sm">Move / urgency / assign</summary>
+                            <div class="hc-more__body">
+                                <form method="post" action="/clinic/visits/@r.VisitId/stage" class="hc-inline">
+                                    @Html.AntiForgeryToken()<input type="hidden" name="version" value="@r.Version" />
+                                    <label class="label" for="st-@r.VisitId">Step</label>
+                                    <select class="select" id="st-@r.VisitId" name="stage">
+                                        @foreach (var s in ClinicQueueService.ManualStages.Where(s => ClinicQueueService.CanMove(r.Stage, s, r.Urgency)))
+                                        { <option value="@s">@ClinicDayLabels.Stage(s)</option> }
+                                    </select>
+                                    <button class="btn btn--primary btn--sm" type="submit">Move</button>
+                                </form>
+                                <form method="post" action="/clinic/visits/@r.VisitId/urgency" class="hc-inline">
+                                    @Html.AntiForgeryToken()<input type="hidden" name="version" value="@r.Version" />
+                                    <label class="label" for="ur-@r.VisitId">Urgency</label>
+                                    <select class="select" id="ur-@r.VisitId" name="urgency">
+                                        @foreach (var u in Enum.GetValues<ClinicUrgency>()) { <option value="@u" selected="@(u == r.Urgency)">@ClinicDayLabels.Urgency(u)</option> }
+                                    </select>
+                                    <label class="visually-hidden" for="urr-@r.VisitId">Reason (needed to lower)</label>
+                                    <input class="input" id="urr-@r.VisitId" name="reason" maxlength="300" placeholder="Reason (needed to lower)" />
+                                    <button class="btn btn--primary btn--sm" type="submit">Set</button>
+                                </form>
+                                <form method="post" action="/clinic/visits/@r.VisitId/assign" class="hc-inline">
+                                    @Html.AntiForgeryToken()<input type="hidden" name="version" value="@r.Version" />
+                                    <label class="label" for="an-@r.VisitId">Nurse</label>
+                                    <select class="select" id="an-@r.VisitId" name="nurseId"><option value="">Not assigned</option>@foreach (var n in nurses) { <option value="@n.Id">@n.Name</option> }</select>
+                                    <label class="label" for="ad-@r.VisitId">Doctor</label>
+                                    <select class="select" id="ad-@r.VisitId" name="doctorId"><option value="">Not assigned</option>@foreach (var d in doctors) { <option value="@d.Id">@d.Name</option> }</select>
+                                    <button class="btn btn--primary btn--sm" type="submit">Assign</button>
+                                </form>
+                            </div>
+                        </details>
+                    }
+                </div>
+            </li>
+        }
+    </ol>
+}

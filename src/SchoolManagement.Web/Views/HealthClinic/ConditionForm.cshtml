@@ -1,0 +1,128 @@
+@model SchoolManagement.Web.Services.HealthClinic.HealthConditionForm
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    A condition (ProfilesManage; needs a valid consent covering clinic records). The name, reaction and clinical detail stay in
+    the clinic (the detail is encrypted). Staff can see only the short notice and action, and only after the doctor or clinic
+    lead approves sharing and while a consent covers staff safety notices. The notice must not name the condition.
+*@
+@{
+    var editing = Model.Id is not null;
+    ViewData["Title"] = $"{Model.StudentName} · {(editing ? "Edit condition" : "Record condition")}";
+    ViewData["Nav"] = "HealthClinic";
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("students")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/students/@Model.StudentId" dir="auto">@Model.StudentName</a></li><li>@(editing ? "Edit condition" : "Record condition")</li></ol>
+            <h1 class="page-title">@(editing ? "Edit condition" : "Record condition")</h1>
+            <p class="page-sub">Record what the guardian or a medical document states. The system gives no clinical advice.</p>
+        </div>
+    </div>
+    <section class="card hc-form-card">
+        <form method="post" action="/clinic/students/@Model.StudentId/conditions" class="hc-form" data-loading>
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" role="alert"></div>
+            <input type="hidden" asp-for="Id" />
+            <input type="hidden" asp-for="Version" />
+            <input type="hidden" asp-for="StudentName" />
+            <input type="hidden" asp-for="WasApproved" />
+            <fieldset class="hc-fieldset">
+                <legend>The condition (clinic only)</legend>
+                <div class="form-grid form-grid--2">
+                    <div class="field">
+                        <label class="label" asp-for="Category">Category <span class="req" aria-hidden="true">*</span></label>
+                        <select class="select" asp-for="Category" required>
+                            <option value="">Choose…</option>
+                            @foreach (var c in Enum.GetValues<HealthConditionCategory>()) { <option value="@c" selected="@(Model.Category == c)">@HealthLabels.Category(c)</option> }
+                        </select>
+                        <span asp-validation-for="Category" class="field-validation-error"></span>
+                    </div>
+                    <div class="field">
+                        <label class="label" asp-for="Name">Name <span class="req" aria-hidden="true">*</span></label>
+                        <input class="input" asp-for="Name" dir="auto" required />
+                        <span asp-validation-for="Name" class="field-validation-error"></span>
+                    </div>
+                    <div class="field">
+                        <label class="label" asp-for="AllergenType">Allergen type (allergies)</label>
+                        <select class="select" asp-for="AllergenType">
+                            <option value="">Not recorded</option>
+                            @foreach (var a in Enum.GetValues<AllergenType>()) { <option value="@a" selected="@(Model.AllergenType == a)">@HealthLabels.Allergen(a)</option> }
+                        </select>
+                        <span asp-validation-for="AllergenType" class="field-validation-error"></span>
+                    </div>
+                    <div class="field">
+                        <label class="label" asp-for="AllergyClass">Allergen (specific)</label>
+                        <input class="input" asp-for="AllergyClass" dir="auto" />
+                        <span asp-validation-for="AllergyClass" class="field-validation-error"></span>
+                    </div>
+                    <div class="field">
+                        <label class="label" asp-for="Severity">Severity <span class="req" aria-hidden="true">*</span></label>
+                        <select class="select" asp-for="Severity" required>
+                            <option value="">Choose…</option>
+                            @foreach (var s in Enum.GetValues<ConditionSeverity>()) { <option value="@s" selected="@(Model.Severity == s)">@HealthLabels.Severity(s)</option> }
+                        </select>
+                        <span asp-validation-for="Severity" class="field-validation-error"></span>
+                    </div>
+                    <div class="field">
+                        <label class="label" asp-for="Source">Source <span class="req" aria-hidden="true">*</span></label>
+                        <select class="select" asp-for="Source" required>
+                            <option value="">Choose…</option>
+                            @foreach (var s in Enum.GetValues<ConditionSource>()) { <option value="@s" selected="@(Model.Source == s)">@HealthLabels.Source(s)</option> }
+                        </select>
+                        <span asp-validation-for="Source" class="field-validation-error"></span>
+                    </div>
+                    <div class="field">
+                        <label class="label" for="DiagnosedOn">Diagnosed on</label>
+                        <input class="input picker" type="date" id="DiagnosedOn" name="DiagnosedOn" value="@SaUi.Iso(Model.DiagnosedOn)" />
+                        <span asp-validation-for="DiagnosedOn" class="field-validation-error"></span>
+                    </div>
+                    <div class="field hc-span">
+                        <label class="label" asp-for="Reaction">Reaction</label>
+                        <textarea class="input" asp-for="Reaction" rows="2" dir="auto"></textarea>
+                        <span asp-validation-for="Reaction" class="field-validation-error"></span>
+                    </div>
+                    <div class="field hc-span">
+                        <label class="label" asp-for="ClinicalDetail">Clinical detail (encrypted)</label>
+                        <textarea class="input" asp-for="ClinicalDetail" rows="4" dir="auto"></textarea>
+                        <span asp-validation-for="ClinicalDetail" class="field-validation-error"></span>
+                    </div>
+                </div>
+            </fieldset>
+            <fieldset class="hc-fieldset">
+                <legend>Epinephrine</legend>
+                <label class="hc-check"><input type="checkbox" name="RequiresEpinephrine" value="true" checked="@Model.RequiresEpinephrine" /><span>An epinephrine auto-injector is required</span></label>
+                <div class="field">
+                    <label class="label" asp-for="EpinephrineLocation">Where it is kept</label>
+                    <input class="input" asp-for="EpinephrineLocation" dir="auto" />
+                    <span asp-validation-for="EpinephrineLocation" class="field-validation-error"></span>
+                </div>
+            </fieldset>
+            <fieldset class="hc-fieldset" aria-describedby="notice-hint">
+                <legend>Staff notice (what staff may see)</legend>
+                <p class="hint" id="notice-hint">Short and practical. Do not name the condition. Sharing needs the doctor's or clinic lead's approval; changing the notice, action or severity asks for approval again.</p>
+                <div class="form-grid form-grid--2">
+                    <div class="field">
+                        <label class="label" asp-for="StaffNotice">Notice</label>
+                        <input class="input" asp-for="StaffNotice" dir="auto" placeholder="e.g. Must not eat nuts" />
+                        <span asp-validation-for="StaffNotice" class="field-validation-error"></span>
+                    </div>
+                    <div class="field">
+                        <label class="label" asp-for="StaffAction">Action</label>
+                        <input class="input" asp-for="StaffAction" dir="auto" placeholder="e.g. Call the clinic at once" />
+                        <span asp-validation-for="StaffAction" class="field-validation-error"></span>
+                    </div>
+                </div>
+                <label class="hc-check"><input type="checkbox" name="ShareWithStaff" value="true" checked="@Model.ShareWithStaff" /><span>Propose sharing this notice with staff</span></label>
+                <span asp-validation-for="ShareWithStaff" class="field-validation-error"></span>
+                @if (Model.WasApproved) { <p class="hint">Sharing is approved now. Changing the notice, action, severity or sharing clears the approval.</p> }
+            </fieldset>
+            <div class="hc-form__foot">
+                <a class="btn btn--secondary" href="/clinic/students/@Model.StudentId">Cancel</a>
+                <button class="btn btn--primary" type="submit">@Ui.Icon("check")Save</button>
+            </div>
+        </form>
+    </section>
+</div>

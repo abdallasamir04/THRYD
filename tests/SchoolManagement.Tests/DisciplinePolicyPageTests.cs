@@ -122,9 +122,10 @@ public class DisciplinePolicyPageTests(DbFixture fx)
         // Other pages keep the footer.
         Assert.Contains("class=\"footer\"", await client.GetStringAsync("/"));
 
-        // One sidebar entry (People), active on its page; shown once on other pages.
-        Assert.Contains("href=\"/discipline-policy\" aria-current=\"page\"", Sidebar(html));
-        Assert.Contains("#i-scale", Sidebar(html));
-        Assert.Single(Regex.Matches(Sidebar(await client.GetStringAsync("/")), "href=\"/discipline-policy\""));
+        // No sidebar entry of its own: it opens from Students → Behavioural / Discipline → Discipline, so Students is active on it.
+        Assert.DoesNotContain("href=\"/discipline-policy\"", Sidebar(html));
+        Assert.DoesNotContain(">Discipline Policy<", Sidebar(html));
+        Assert.Contains("href=\"/students/hub\" aria-current=\"page\"", Sidebar(html));
+        Assert.DoesNotContain("href=\"/discipline-policy\"", Sidebar(await client.GetStringAsync("/")));
     }
 }

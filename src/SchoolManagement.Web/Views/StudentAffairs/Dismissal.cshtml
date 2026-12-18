@@ -1,0 +1,111 @@
+@model DismissalDetail
+@*
+    One early dismissal or temporary pickup: the request, the decision, the release (who, when, identity check) and the
+    student's registered pickup people, with any restriction shown first.
+*@
+@{
+    var d = Model.Request;
+    var s = Model.Student;
+    ViewData["Title"] = $"{d.Number} · {s.FullName}";
+    ViewData["Nav"] = "StudentAffairs";
+}
+@section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+
+<div class="saf-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/student-affairs">Student Affairs</a></li><li><a href="/student-affairs/dismissals?date=@SaUi.Iso(d.Date)">Pickup &amp; dismissal</a></li><li>@d.Number</li></ol>
+        </div>
+    </div>
+
+    <section class="saf-hero">
+        <span class="saf-hero__avatar" aria-hidden="true">@Ui.Initials(s.FullName)</span>
+        <div class="saf-hero__text">
+            <h1 class="saf-hero__name"><a href="/student-affairs/records/@s.Id" dir="auto" style="color:inherit">@s.FullName</a></h1>
+            <div class="saf-hero__meta">
+                <span class="badge badge--class">@s.ClassName</span><span class="num">@d.Number</span><span>·</span><span>@SaLabels.DismissalKind(d.Kind)</span><span>·</span><span>@SaUi.Day(d.Date)@(d.ValidUntil is { } u && u != d.Date ? $" – {SaUi.Day(u)}" : "")</span>
+                <span class="@SaUi.Badge(SaLabels.DismissalTone(d.Status))">@SaLabels.Dismissal(d.Status)</span>
+            </div>
+        </div>
+        <div class="saf-hero__actions">
+            @if (d.Status == DismissalStatus.Requested && Model.CanApprove)
+            {
+                <a class="btn btn--primary" href="/student-affairs/dismissals/@d.Id/decide/true" data-modal>@Ui.Icon("check")Approve</a>
+                <a class="btn btn--ghost" href="/student-affairs/dismissals/@d.Id/decide/false" data-modal>@Ui.Icon("x-circle")Reject</a>
+            }
+            @if (d.Status == DismissalStatus.Approved && Model.CanRelease && Model.IsActionable)
+            {
+                <a class="btn btn--primary" href="/student-affairs/dismissals/@d.Id/release" data-modal>@Ui.Icon("door")Record release</a>
+            }
+            @if (d.Status is DismissalStatus.Requested or DismissalStatus.Approved)
+            {
+                <a class="btn btn--ghost" href="/student-affairs/dismissals/@d.Id/cancel" data-modal>@Ui.Icon("x")Cancel</a>
+            }
+        </div>
+    </section>
+    <partial name="~/Views/StudentAffairs/_Nav.cshtml" model="@("dismissals")" />
+
+    @if (Model.RestrictedPickup.Count > 0)
+    {
+        <div class="saf-alert" role="alert">
+            @Ui.Icon("lock")
+            <div>@foreach (var p in Model.RestrictedPickup) { <div><strong dir="auto">@p.Name</strong> (@p.Relationship) must not collect this student.@if (Model.CanSeeRestricted && p.RestrictionNote is not null) { <span dir="auto"> @p.RestrictionNote</span> }</div> }</div>
+        </div>
+    }
+    @if (d.Status == DismissalStatus.Approved)
+    {
+        <div class="notice" role="status">@Ui.Icon("info")<div class="notice__body">Approved. The student stays in class until the release is recorded; nothing changes in attendance until then.</div></div>
+    }
+
+    <div class="saf-grid">
+        <div class="saf-stack">
+            <section class="card" aria-labelledby="req-title">
+                <div class="card__head"><div><h2 class="card__title" id="req-title">@Ui.Icon("file-text")Request</h2></div></div>
+                <div class="card__body">
+                    <dl class="saf-dl">
+                        <div><dt>Leaving at</dt><dd>@SaUi.Value(d.RequestedTime is { } t ? TimeText.Of(t) : null)</dd></div>
+                        <div><dt>Request came by</dt><dd>@SaLabels.Channel(d.Channel)</dd></div>
+                        <div><dt>Requested by</dt><dd dir="auto">@SaUi.Value(d.RequestedByGuardian?.FullName ?? d.RequestedByName)</dd></div>
+                        <div><dt>To be collected by</dt><dd dir="auto">@SaUi.Value(d.PickupGuardian?.FullName ?? d.PickupName)@(d.PickupRelation is null ? "" : $" ({d.PickupRelation})")</dd></div>
+                        <div><dt>Their phone</dt><dd>@SaUi.Value(d.PickupPhone)</dd></div>
+                        <div><dt>Their ID number</dt><dd>@SaUi.Value(d.PickupIdNumber)</dd></div>
+                        <div style="grid-column:1/-1"><dt>Reason</dt><dd dir="auto">@d.Reason</dd></div>
+                        @if (d.DecidedBy is not null) { <div style="grid-column:1/-1"><dt>Decision</dt><dd dir="auto">@d.DecidedBy · @Ui.DateTime(d.DecidedAt!.Value)@(d.DecisionNote is null ? "" : $" · {d.DecisionNote}")</dd></div> }
+                    </dl>
+                </div>
+            </section>
+            @if (d.Status == DismissalStatus.Released)
+            {
+                <section class="card" aria-labelledby="rel-title">
+                    <div class="card__head"><div><h2 class="card__title" id="rel-title">@Ui.Icon("door")Release</h2></div></div>
+                    <div class="card__body">
+                        <dl class="saf-dl">
+                            <div><dt>Released at</dt><dd>@Ui.DateTime(d.ReleasedAt!.Value)</dd></div>
+                            <div><dt>Recorded by</dt><dd>@SaUi.Value(d.ReleasedBy)</dd></div>
+                            <div><dt>Handed to</dt><dd dir="auto">@d.ReleasedToName (@d.ReleasedToRelation)</dd></div>
+                            <div><dt>Identity check</dt><dd>@(d.IdentityVerified ? $"Checked: {d.VerificationMethod}" : "Registered pickup guardian")</dd></div>
+                            <div><dt>ID number</dt><dd>@SaUi.Value(d.ReleasedToIdNumber)</dd></div>
+                            @if (d.ReleaseNote is not null) { <div><dt>Note</dt><dd dir="auto">@d.ReleaseNote</dd></div> }
+                        </dl>
+                    </div>
+                </section>
+            }
+            <section class="card" aria-labelledby="pick-title">
+                <div class="card__head"><div><h2 class="card__title" id="pick-title">@Ui.Icon("shield-check")Registered pickup people</h2><p class="card__sub">From the student's guardians.</p></div></div>
+                <div class="card__body">
+                    @if (Model.AllowedPickup.Count == 0) { <p class="saf-empty">@Ui.Icon("alert-triangle")<span>No guardian of this student is registered for pickup. Check the identity document of the person collecting.</span></p> }
+                    else
+                    {
+                        <ul class="saf-rows">
+                            @foreach (var p in Model.AllowedPickup)
+                            {
+                                <li class="saf-row"><div class="saf-row__main"><span class="saf-row__title" dir="auto">@p.Name</span><span class="saf-row__meta">@p.Relationship · @Ui.Phone(p.Phone, icon: false)</span></div></li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </section>
+        </div>
+        <partial name="~/Views/StudentAffairs/_Timeline.cshtml" model="Model.Timeline" />
+    </div>
+</div>

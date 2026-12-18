@@ -1,0 +1,114 @@
+@model EvidenceForm
+@*
+    Record or edit a piece of legal evidence about one guardian: what it is, who issued it, its dates, the students it
+    covers and a copy. Editing reviewed evidence sends it back for a new review (the earlier review checked other details).
+*@
+@{
+    var modal = Context.Request.IsAjax();
+    var editing = Model.Id is not null;
+    var heading = editing ? "Edit legal evidence" : "Record legal evidence";
+    if (modal) { Layout = null; }
+    else { ViewData["Title"] = heading; ViewData["Nav"] = "StudentAffairs"; }
+}
+@if (!modal)
+{
+    @section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+}
+<div class="@(modal ? "modal__content saf-form" : "card form-page saf-form")" data-modal-wide>
+    <form action="/student-affairs/evidence/save" method="post" enctype="multipart/form-data" asp-antiforgery="true" data-ajax-form="@(modal ? "" : null)" data-loading autocomplete="off" style="display:contents">
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon("scale", "icon--lg")</span>
+            <div><h2 class="modal__title">@heading</h2><p class="modal__sub" dir="auto">@Model.GuardianName</p></div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body">
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px"></div>
+            <input type="hidden" asp-for="Id" />
+            <input type="hidden" asp-for="GuardianId" />
+            <input type="hidden" asp-for="GuardianName" />
+            <input type="hidden" asp-for="Version" />
+            @if (Model.WasReviewed)
+            {
+                <p class="notice notice--warning">@Ui.Icon("alert-triangle")<span>This evidence was reviewed. Saving a change sends it back for a new review.</span></p>
+            }
+            <div class="form-grid">
+                <fieldset class="saf-fieldset">
+                    <legend>The document</legend>
+                    <div class="form-grid form-grid--2">
+                        <div class="field">
+                            <label class="label" asp-for="Kind">What it is</label>
+                            <select class="select" asp-for="Kind">
+                                @foreach (var k in Enum.GetValues<LegalEvidenceKind>()) { <option value="@k">@SaLabels.EvidenceKind(k)</option> }
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="Description">Description (required for Other)</label>
+                            <input class="input" asp-for="Description" maxlength="200" dir="auto" />
+                            <span asp-validation-for="Description" class="field-validation-error"></span>
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="IssuingAuthority">Issuing authority</label>
+                            <input class="input" asp-for="IssuingAuthority" maxlength="200" dir="auto" />
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="CourtName">Court</label>
+                            <input class="input" asp-for="CourtName" maxlength="200" dir="auto" />
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="CaseNumber">Case number</label>
+                            <input class="input" asp-for="CaseNumber" maxlength="80" dir="auto" />
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="IssuedOn">Issue date</label>
+                            <input class="input" asp-for="IssuedOn" type="date" />
+                            <span asp-validation-for="IssuedOn" class="field-validation-error"></span>
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="EffectiveFrom">Effective from</label>
+                            <input class="input" asp-for="EffectiveFrom" type="date" />
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="ExpiresOn">Expires on</label>
+                            <input class="input" asp-for="ExpiresOn" type="date" />
+                            <span class="hint">Empty = no expiry recorded.</span>
+                            <span asp-validation-for="ExpiresOn" class="field-validation-error"></span>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <fieldset class="saf-fieldset">
+                    <legend>Students covered</legend>
+                    @if (Model.Options.Count == 0) { <p class="faint">This guardian has no current student you can reach.</p> }
+                    <div class="saf-choices">
+                        @foreach (var o in Model.Options)
+                        {
+                            <label class="saf-choice"><input type="checkbox" name="StudentIds" value="@o.StudentId" checked="@Model.StudentIds.Contains(o.StudentId)" />
+                                <span class="saf-choice__body"><span class="saf-choice__title" dir="auto">@o.Name</span><span class="saf-choice__text">@o.ClassName</span></span></label>
+                        }
+                    </div>
+                    <span asp-validation-for="StudentIds" class="field-validation-error"></span>
+                </fieldset>
+
+                <fieldset class="saf-fieldset">
+                    <legend>Copy</legend>
+                    <div class="field">
+                        <label class="label" for="ev-file">@(Model.CurrentFileName is null ? "File (PDF, PNG or JPG, up to 15 MB)" : "Replace the copy (optional)")</label>
+                        <input class="input" type="file" id="ev-file" name="File" accept="@StudentDocumentFiles.Accept" />
+                        @if (Model.CurrentFileName is not null) { <span class="hint">Current copy: <span dir="auto">@Model.CurrentFileName</span>. A replaced copy stays in the store and in the history.</span> }
+                        else { <span class="hint">Optional now; a copy is needed before review.</span> }
+                        <span asp-validation-for="File" class="field-validation-error"></span>
+                    </div>
+                    <div class="field">
+                        <label class="label" asp-for="Notes">Notes</label>
+                        <textarea class="input" asp-for="Notes" rows="2" maxlength="500" dir="auto"></textarea>
+                    </div>
+                </fieldset>
+            </div>
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Cancel</button> }
+            else { <a class="btn btn--secondary" href="/student-affairs/guardians/@Model.GuardianId#evidence">Cancel</a> }
+            <button class="btn btn--primary" type="submit">@Ui.Icon("check")Save evidence</button>
+        </div>
+    </form>
+</div>

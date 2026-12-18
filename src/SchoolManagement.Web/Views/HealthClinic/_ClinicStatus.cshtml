@@ -1,0 +1,68 @@
+@model SchoolManagement.Web.Services.HealthClinic.ClinicStatusCard
+@*
+    The School Clinic card (Overview and Today), three compact areas:
+      head   the clinic icon with the name beside it; on the right the opening hours and the live status (what the status
+             means now, e.g. "Opens tomorrow at 7:30 AM", is the badge's tooltip and screen-reader text);
+      tiles  four separate compact tiles in one row: icon and label on the left, the number on the right. A tile is a link
+             only when its page exists and the viewer may open it (beds → Observation, staff → Staff & duty, in the clinic
+             → Queue); otherwise it is plain information;
+      foot   the emergency number (only when set) on the left; Clinic today, Queue and Receive a student (primary) on the right.
+    Styles: health-clinic.css "School Clinic card".
+*@
+<section class="hc-clinic hc-clinic--@Model.Tone" aria-labelledby="@Model.HeadingId">
+    <header class="hc-clinic__head">
+        <div class="hc-clinic__identity">
+            <span class="hc-clinic__mark" aria-hidden="true">@Ui.Icon("clinic")</span>
+            <h2 class="hc-clinic__name" id="@Model.HeadingId">@Model.Name</h2>
+        </div>
+        <div class="hc-clinic__state">
+            <p class="hc-clinic__badge" role="status" title="@Model.StatusDetail"><span class="hc-clinic__dot" aria-hidden="true"></span>@Model.StatusLabel<span class="visually-hidden">: @Model.StatusDetail</span></p>
+            @if (Model.Hours is { } hours)
+            {
+                <p class="hc-clinic__hours">@Ui.Icon("clock")<span>@if (Model.Days is { } days) { <span class="hc-clinic__nowrap">@days</span><span class="hc-clinic__sep" aria-hidden="true">·</span> }@if (hours.Split(" – ") is [var from, var to]) { <span class="hc-clinic__nowrap">@from –</span> <span class="hc-clinic__nowrap">@to</span> } else { @hours }</span></p>
+            }
+        </div>
+    </header>
+
+    <dl class="hc-clinic__tiles">
+        @foreach (var m in Model.Metrics)
+        {
+            <div class="hc-clinic__tile@(m.Warn ? " hc-clinic__tile--warn" : "")@(m.Href is null ? "" : " hc-clinic__tile--link")">
+                <dt class="hc-clinic__label">
+                    @Ui.Icon(m.Icon)
+                    @if (m.Href is { } href) { <a class="hc-clinic__go" href="@href">@m.Label</a> } else { <span>@m.Label</span> }
+                </dt>
+                <dd class="hc-clinic__value">@m.Value@if (m.Of is { } of) { <small> / @of</small> }</dd>
+            </div>
+        }
+    </dl>
+
+    <footer class="hc-clinic__foot">
+        @if (Model.Ambulance is not null || Model.ShowSetup)
+        {
+            <div class="hc-clinic__aside">
+                @if (Model.Ambulance is { } amb)
+                {
+                    <a class="hc-clinic__sos" href="tel:@amb.Replace(" ", "")" aria-label="Emergency: call an ambulance on @amb">@Ui.Icon("siren")<span>Ambulance</span><strong class="num">@amb</strong></a>
+                }
+                @if (Model.ShowSetup)
+                {
+                    <a class="hc-clinic__setup" href="/clinic/setup">Set up the clinic profile</a>
+                }
+            </div>
+        }
+        @if (Model.Primary is not null || Model.Actions.Count > 0)
+        {
+            <nav class="hc-clinic__actions" aria-label="Clinic actions">
+                @foreach (var a in Model.Actions)
+                {
+                    <a class="btn btn--secondary" href="@a.Href">@Ui.Icon(a.Icon)<span>@a.Label</span></a>
+                }
+                @if (Model.Primary is { } go)
+                {
+                    <a class="btn btn--primary hc-clinic__primary" href="@go.Href">@Ui.Icon(go.Icon)<span>@go.Label</span></a>
+                }
+            </nav>
+        }
+    </footer>
+</section>

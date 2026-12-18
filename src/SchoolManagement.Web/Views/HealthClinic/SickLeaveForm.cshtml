@@ -1,0 +1,59 @@
+@model SchoolManagement.Web.Services.HealthClinic.SickLeaveIntakePage
+@using SchoolManagement.Web.Entities
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → receive a sick-leave certificate (SickLeaveReceive). The scan is stored encrypted; the person receiving it
+    cannot open it again. No diagnosis is recorded.
+*@
+@{
+    ViewData["Title"] = "Receive a certificate · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    var f = Model.Form;
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("sick-leave")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/sick-leave">Sick leave</a></li><li>Receive</li></ol>
+            <h1 class="page-title">Receive a sick-leave certificate</h1>
+            <p class="page-sub">Record the dates and the issuer as printed. Do not record the diagnosis.</p>
+        </div>
+    </div>
+    @if (Model.Student is { } st) { <partial name="~/Views/HealthClinic/_StudentBand.cshtml" model="st" /> }
+
+    <section class="card hc-form-card">
+        <form method="post" action="/clinic/sick-leave" enctype="multipart/form-data" class="hc-form" data-loading>
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="StudentId" value="@f.StudentId" />
+            <input type="hidden" name="ClinicVisitId" value="@f.ClinicVisitId" />
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" role="alert"></div>
+            <div class="form-grid form-grid--2">
+                <div class="field"><label class="label" for="sl-from">First day <span class="req" aria-hidden="true">*</span></label><input class="input picker" type="date" id="sl-from" name="FromDate" value="@f.FromDate?.ToString("yyyy-MM-dd")" required />@Html.ValidationMessage("FromDate", null, new { @class = "field-validation-error" })</div>
+                <div class="field"><label class="label" for="sl-to">Last day <span class="req" aria-hidden="true">*</span></label><input class="input picker" type="date" id="sl-to" name="ToDate" value="@f.ToDate?.ToString("yyyy-MM-dd")" required />@Html.ValidationMessage("ToDate", null, new { @class = "field-validation-error" })</div>
+                <div class="field">
+                    <label class="label" for="sl-it">Issued by <span class="req" aria-hidden="true">*</span></label>
+                    <select class="select" id="sl-it" name="IssuerType" required>
+                        <option value="">Choose</option>
+                        @foreach (var t in Enum.GetValues<CertificateIssuerType>()) { <option value="@t" selected="@(f.IssuerType == t)">@SickLeaveLabels.Issuer(t)</option> }
+                    </select>
+                    @Html.ValidationMessage("IssuerType", null, new { @class = "field-validation-error" })
+                </div>
+                <div class="field"><label class="label" for="sl-in">Issuer's name <span class="req" aria-hidden="true">*</span></label><input class="input" id="sl-in" name="IssuerName" value="@f.IssuerName" maxlength="@SickLeaveCertificate.IssuerMaxLength" dir="auto" required />@Html.ValidationMessage("IssuerName", null, new { @class = "field-validation-error" })</div>
+                <div class="field"><label class="label" for="sl-no">Certificate number</label><input class="input" id="sl-no" name="CertificateNumber" value="@f.CertificateNumber" maxlength="@SickLeaveCertificate.CertificateNumberMaxLength" dir="auto" />@Html.ValidationMessage("CertificateNumber", null, new { @class = "field-validation-error" })</div>
+                <div class="field">
+                    <label class="label" for="sl-ch">Handed in at <span class="req" aria-hidden="true">*</span></label>
+                    <select class="select" id="sl-ch" name="Channel" required>
+                        @foreach (var c in Enum.GetValues<CertificateChannel>()) { <option value="@c" selected="@(f.Channel == c)">@SickLeaveStatusLabels.Channel(c)</option> }
+                    </select>
+                </div>
+                <div class="field hc-span"><label class="label" for="sl-file">Scan of the certificate</label><input class="input" type="file" id="sl-file" name="File" accept=".pdf,.jpg,.jpeg,.png" />@Html.ValidationMessage("File", null, new { @class = "field-validation-error" })</div>
+            </div>
+            <div class="hc-form__foot">
+                <a class="btn btn--ghost" href="/clinic/sick-leave">Cancel</a>
+                <button class="btn btn--primary" type="submit">@Ui.Icon("check")Record</button>
+            </div>
+        </form>
+    </section>
+</div>

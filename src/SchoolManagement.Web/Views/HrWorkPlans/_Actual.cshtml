@@ -1,6 +1,6 @@
 @model WorkActual
 @{
-    var arrival = Model.Arrival is { } t ? " · " + t.ToString("HH:mm") : "";
+    var arrival = Model.Arrival is { } t ? " · " + TimeText.Of(t) : "";
 }
 @switch (Model.State)
 {

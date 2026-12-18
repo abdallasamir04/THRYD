@@ -70,8 +70,10 @@ public sealed partial class ClassAddSectionTests(DbFixture fx)
             Assert.Contains($"<option value=\"kg2:2\">KG2 — next class {kg2Next}</option>", form);
             var token = Token(form);
 
-            // A grade without classes (High School's next new grade) starts at A, then B — while KG2's next letter is unchanged.
+            // A grade without classes (Grade 12, activated for this test) starts at A, then B — while KG2's next letter is unchanged.
+            await fx.SetGradeAsync("G12", true);
             var newGrade = ClassStages.AddableGrades(ClassStages.FindGroup("high")!.Value.Group, names).Max();
+            Assert.Equal(12, newGrade);
             Assert.DoesNotContain(names, n => ClassStages.GradeOf(n) == new ClassGrade("G", newGrade));
             foreach (var expected in new[] { $"G{newGrade}A", $"G{newGrade}B" })
             {
@@ -116,9 +118,10 @@ public sealed partial class ClassAddSectionTests(DbFixture fx)
         }
         finally
         {
-            // Other tests check the exact class order: remove only the classes this test added.
+            // Other tests check the exact class order: remove only the classes this test added, and lock Grade 12 again.
             await using var db = fx.NewContext();
             await db.Classes.Where(c => created.Contains(c.Name)).ExecuteDeleteAsync();
+            await fx.SetGradeAsync("G12", false);
         }
     }
 

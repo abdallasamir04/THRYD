@@ -1,0 +1,72 @@
+@model SchoolManagement.Web.Services.HealthClinic.SickLeavePage
+@using SchoolManagement.Web.Entities
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → review a sick-leave certificate (SickLeaveReview). Warnings help the reviewer; they never decide. Accepting
+    asks Attendance for an excuse, which stays pending until Attendance approves it.
+*@
+@{
+    var c = Model.Certificate;
+    ViewData["Title"] = $"{c.Number} · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("sick-leave")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/sick-leave">Sick leave</a></li><li>@c.Number</li></ol>
+            <h1 class="page-title">Certificate @c.Number <span class="hc-pill">@SickLeaveStatusLabels.Status(c.Status)</span></h1>
+            <p class="page-sub">@c.FromDate.ToString("d MMM yyyy") – @c.ToDate.ToString("d MMM yyyy") · received @ClinicVisitLabels.DateTime(c.ReceivedAt) at the @SickLeaveStatusLabels.Channel(c.ReceivedChannel).ToLowerInvariant()</p>
+        </div>
+    </div>
+    <partial name="~/Views/HealthClinic/_StudentBand.cshtml" model="Model.Student" />
+    <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
+    @foreach (var w in Model.Warnings) { <p class="hc-banner hc-banner--warn" role="status">@Ui.Icon("alert-triangle")<span>@w</span></p> }
+
+    <div class="hc-grid hc-grid--visit">
+        <section class="card" aria-labelledby="sl-title">
+            <div class="card__head"><h2 class="card__title" id="sl-title">@Ui.Icon("file-text")Certificate</h2></div>
+            <div class="card__body">
+                <dl class="hc-facts">
+                    <div><dt>Issued by</dt><dd>@SickLeaveLabels.Issuer(c.IssuerType) · <span dir="auto">@c.IssuerName</span></dd></div>
+                    <div><dt>Certificate number</dt><dd dir="auto">@(c.CertificateNumber ?? HealthLabels.NotRecorded)</dd></div>
+                    <div><dt>Received by</dt><dd dir="auto">@(c.ReceivedBy ?? HealthLabels.NotRecorded)</dd></div>
+                    <div><dt>Scan</dt><dd>@if (Model.FileName is { } fn) { <a href="/clinic/sick-leave/@c.Id/file" rel="noopener">@Ui.Icon("download", "icon--sm")<span dir="auto">@fn</span></a> } else { @HealthLabels.NotRecorded }</dd></div>
+                    @if (c.ReviewedAt is { } ra) { <div><dt>Decided</dt><dd>@ClinicVisitLabels.DateTime(ra) by <span dir="auto">@c.ReviewedBy</span></dd></div> }
+                    @if (c.DecisionReason is { } dr) { <div><dt>Reason</dt><dd dir="auto">@dr</dd></div> }
+                    <div><dt>Attendance excuse</dt><dd>@(Model.ExcuseState ?? "None")</dd></div>
+                </dl>
+            </div>
+        </section>
+        @if (c.Status == SickLeaveStatus.Received)
+        {
+            <section class="card" aria-labelledby="sld-title">
+                <div class="card__head"><h2 class="card__title" id="sld-title">@Ui.Icon("check-circle")Decision</h2></div>
+                <div class="card__body hc-stack">
+                    <form method="post" action="/clinic/sick-leave/@c.Id/decide" class="hc-form">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="version" value="@Model.Version" />
+                        <input type="hidden" name="accept" value="true" />
+                        <p class="hint">Accepting asks Attendance for an excuse for these days. Attendance decides; no attendance record is changed.</p>
+                        <button class="btn btn--primary btn--sm" type="submit">Accept</button>
+                    </form>
+                    <form method="post" action="/clinic/sick-leave/@c.Id/decide" class="hc-form">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="version" value="@Model.Version" />
+                        <input type="hidden" name="accept" value="false" />
+                        <div class="field"><label class="label" for="sl-rej">Reason it is not accepted</label><input class="input" id="sl-rej" name="reason" maxlength="@SickLeaveCertificate.ReasonMaxLength" dir="auto" required /></div>
+                        <button class="btn btn--secondary btn--sm" type="submit">Do not accept</button>
+                    </form>
+                    <form method="post" action="/clinic/sick-leave/@c.Id/withdraw" class="hc-form">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="version" value="@Model.Version" />
+                        <div class="field"><label class="label" for="sl-wd">Reason for withdrawing (for example handed in twice)</label><input class="input" id="sl-wd" name="reason" maxlength="@SickLeaveCertificate.ReasonMaxLength" dir="auto" required /></div>
+                        <button class="btn btn--ghost btn--sm" type="submit">Withdraw</button>
+                    </form>
+                </div>
+            </section>
+        }
+    </div>
+</div>

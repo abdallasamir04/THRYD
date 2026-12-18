@@ -234,7 +234,11 @@ public sealed class ClassFormModel
 // ---------- Classes → stages ----------
 
 /// <summary>One titled block of class cards on a stage page (a group such as KG1, or a grade such as G2).</summary>
-public sealed record ClassBlock(string Title, string? Subtitle, string? AddHref, string? OpenHref, IReadOnlyList<ClassRow> Classes);
+/// <param name="Locked">The grade is not activated: the block shows its locked state (no figures, no Add class) and opens the grade page.</param>
+public sealed record ClassBlock(string Title, string? Subtitle, string? AddHref, string? OpenHref, IReadOnlyList<ClassRow> Classes, bool Locked = false);
+
+/// <summary>A grade page's state: whether the grade is activated, and whether this person may activate it.</summary>
+public sealed record ClassGradePanel(GradeState State, bool CanActivate);
 
 /// <summary>Classes → stage (KG Stages) or stage → group (Lower Elementary): blocks of class cards.</summary>
 /// <summary>What the class page shows below its header.</summary>
@@ -281,6 +285,9 @@ public sealed class ClassStagePageViewModel
     public required IReadOnlyList<ClassBlock> Blocks { get; init; }
     public string? AddHref { get; init; }
     public string? Note { get; init; }
+
+    /// <summary>Set on a grade page (/classes/grades/g11): the grade's state, shown under the title, and the Activate panel when locked.</summary>
+    public ClassGradePanel? Grade { get; init; }
 
     /// <summary>The stage's accent (violet, blue, teal, indigo): meters and grade marks on the page.</summary>
     public string Tone { get; init; } = "violet";

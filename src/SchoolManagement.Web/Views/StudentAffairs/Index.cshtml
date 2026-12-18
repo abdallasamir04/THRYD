@@ -1,0 +1,211 @@
+@model StudentAffairsOverview
+@*
+    Student Affairs → Overview: today's work for the student-affairs office. Tiles count only students within the
+    viewer's reach; every number links to the list it summarises. Nothing is estimated: a part the person cannot open
+    is left out.
+*@
+@{
+    ViewData["Title"] = "Student Affairs";
+    ViewData["Nav"] = "StudentAffairs";
+    string Kpi(string tone) => tone switch { "success" => "kpi kpi--ok", "warning" => "kpi kpi--warn", "primary" => "kpi", _ => "kpi kpi--blue" };
+    string IconOf(string label) => label switch
+    {
+        "Active students" => "users", "Records complete" => "check-circle", "Without a guardian" => "shield-check",
+        "Early dismissals today" => "door", "Withdrawals in progress" => "swap", _ => "file-check",
+    };
+}
+@section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+
+<div class="saf-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li>Student Affairs</li></ol>
+            <h1 class="page-title">Student Affairs</h1>
+            <p class="page-sub">Admissions, student records, guardians, pickup, transfers and documents in one place.</p>
+            @if (Model.SetupGaps.Count > 0)
+            {
+                <a class="saf-headnote" href="/student-affairs/settings#setup" title="@string.Join(" ", Model.SetupGaps)">@Ui.Icon("alert-circle")@(Model.SetupGaps.Count == 1 ? "1 setting needs attention" : $"{Model.SetupGaps.Count} settings need attention")</a>
+            }
+        </div>
+        <div class="page-head__actions">
+            @if (Model.Can.Dismissals) { <a class="btn btn--secondary" href="/student-affairs/dismissals/new" data-modal>@Ui.Icon("door")Early dismissal</a> }
+            @if (Model.Can.Admissions) { <a class="btn btn--primary" href="/student-affairs/admissions/new" data-modal>@Ui.Icon("user-plus")New application</a> }
+        </div>
+    </div>
+
+    <partial name="~/Views/StudentAffairs/_Nav.cshtml" model="@("overview")" />
+
+    <ul class="kpis saf-kpis">
+        @foreach (var t in Model.Tiles)
+        {
+            <li>
+                @if (t.Href is not null)
+                {
+                    <a class="@Kpi(t.Tone)" href="@t.Href">
+                        <span class="kpi__icon">@Ui.Icon(IconOf(t.Label))</span>
+                        <span class="kpi__label">@t.Label</span>
+                        <span class="kpi__value">@Ui.Count(t.Value)</span>
+                        @if (t.Note is not null) { <span class="kpi__meta">@t.Note of active students</span> }
+                    </a>
+                }
+                else
+                {
+                    <div class="@Kpi(t.Tone)">
+                        <span class="kpi__icon">@Ui.Icon(IconOf(t.Label))</span>
+                        <span class="kpi__label">@t.Label</span>
+                        <span class="kpi__value">@Ui.Count(t.Value)</span>
+                        @if (t.Note is not null) { <span class="kpi__meta">@t.Note of active students</span> }
+                    </div>
+                }
+            </li>
+        }
+    </ul>
+
+    @if (Model.DataQuality.Count > 0 || Model.Pipeline.Count > 0)
+    {
+        <div class="@(Model.DataQuality.Count > 0 && Model.Pipeline.Count > 0 ? "saf-grid saf-stretch" : "saf-stack")">
+            @if (Model.DataQuality.Count > 0)
+            {
+                <section class="card" aria-labelledby="dq-title">
+                    <div class="card__head"><div><h2 class="card__title" id="dq-title">Records and follow-up</h2><p class="card__sub">Each figure opens its list.</p></div>
+                        <a class="btn btn--ghost btn--sm" href="/student-affairs/data-quality">How these are counted @Ui.Icon("arrow-right", "icon--sm")</a></div>
+                    <div class="card__body">
+                        <ul class="saf-stats">
+                            @foreach (var i in Model.DataQuality)
+                            {
+                                var value = i.Value is { } v ? (i.IsPercent ? $"{v.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)}%" : Ui.Count((int)v)) : null;
+                                var tone = value is null ? "none" : i.Tone is "warning" or "error" ? i.Tone : "plain";
+                                <li>
+                                    @if (i.Href is not null && value is not null)
+                                    {
+                                        <a class="saf-stat" href="@i.Href"><span class="saf-stat__label">@i.Label</span><span class="saf-stat__value saf-stat__value--@tone">@value</span></a>
+                                    }
+                                    else
+                                    {
+                                        <div class="saf-stat"><span class="saf-stat__label">@i.Label@if (i.Unavailable is not null) { <span class="saf-stat__note">@i.Unavailable</span> }</span><span class="saf-stat__value saf-stat__value--@tone">@(value ?? "—")</span></div>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                </section>
+            }
+            @if (Model.Pipeline.Count > 0)
+            {
+                var most = Math.Max(1, Model.Pipeline.Max(p => p.Item2));
+                <section class="card" aria-labelledby="pipeline-title">
+                    <div class="card__head"><div><h2 class="card__title" id="pipeline-title" title="All academic years">Admissions pipeline</h2></div>
+                        <a class="btn btn--ghost btn--sm" href="/student-affairs/admissions">View all @Ui.Icon("arrow-right", "icon--sm")</a></div>
+                    <div class="card__body">
+                        <ol class="saf-stages">
+                            @foreach (var (label, count, href) in Model.Pipeline)
+                            {
+                                <li><a href="@href"><span class="saf-stages__label">@label</span><span class="saf-stages__value">@Ui.Count(count)</span><span class="saf-stages__bar" aria-hidden="true"><span style="width:@(count * 100 / most)%"></span></span></a></li>
+                            }
+                        </ol>
+                    </div>
+                </section>
+            }
+        </div>
+    }
+
+    <div class="saf-grid">
+        <div class="saf-stack">
+            @if (Model.Can.Dismissals)
+            {
+                <section class="card" aria-labelledby="today-title">
+                    <div class="card__head"><div><h2 class="card__title" id="today-title">@Ui.Icon("door")Early dismissals today</h2><p class="card__sub">Released only when the gate records it.</p></div>
+                        <a class="btn btn--ghost btn--sm" href="/student-affairs/dismissals">Open the board @Ui.Icon("arrow-right", "icon--sm")</a></div>
+                    <div class="card__body">
+                        @if (Model.TodayDismissals.Count == 0) { <p class="saf-empty">@Ui.Icon("door")<span>No early dismissal is requested for today.</span></p> }
+                        else
+                        {
+                            <ul class="saf-rows">
+                                @foreach (var d in Model.TodayDismissals)
+                                {
+                                    <li class="saf-row">
+                                        <div class="saf-row__main">
+                                            <span class="saf-row__title"><a href="/student-affairs/dismissals/@d.Id" dir="auto">@d.StudentName</a></span>
+                                            <span class="saf-row__meta">@d.ClassName@(d.RequestedTime is { } t ? $" · at {TimeText.Of(t)}" : "") · <span dir="auto">@(d.PickupName ?? SaLabels.NotRecorded)</span></span>
+                                        </div>
+                                        <span class="saf-row__end"><span class="@SaUi.Badge(SaLabels.DismissalTone(d.Status))">@SaLabels.Dismissal(d.Status)</span></span>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </div>
+                </section>
+            }
+            @if (Model.Can.Withdrawals)
+            {
+                <section class="card" aria-labelledby="wd-title">
+                    <div class="card__head"><div><h2 class="card__title" id="wd-title">@Ui.Icon("swap")Withdrawals in progress</h2><p class="card__sub">By last day of attendance.</p></div>
+                        <a class="btn btn--ghost btn--sm" href="/student-affairs/withdrawals">View all @Ui.Icon("arrow-right", "icon--sm")</a></div>
+                    <div class="card__body">
+                        @if (Model.OpenWithdrawals.Count == 0) { <p class="saf-empty">@Ui.Icon("swap")<span>No withdrawal is in progress. Withdrawals start from a student's record.</span></p> }
+                        else
+                        {
+                            <ul class="saf-rows">
+                                @foreach (var w in Model.OpenWithdrawals)
+                                {
+                                    <li class="saf-row">
+                                        <div class="saf-row__main">
+                                            <span class="saf-row__title"><a href="/student-affairs/withdrawals/@w.Id" dir="auto">@w.StudentName</a></span>
+                                            <span class="saf-row__meta">@w.Number · @w.ClassName · last day @SaUi.Day(w.EffectiveDate) · cleared @w.Cleared of @w.Total</span>
+                                        </div>
+                                        <span class="saf-row__end"><span class="@SaUi.Badge(SaLabels.WithdrawalTone(w.Status))">@SaLabels.Withdrawal(w.Status)</span></span>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </div>
+                </section>
+            }
+            @if (Model.Can.Attendance)
+            {
+                <section class="card" aria-labelledby="att-title">
+                    <div class="card__head"><div><h2 class="card__title" id="att-title">@Ui.Icon("clipboard-check")Attendance to follow up</h2><p class="card__sub">From School Attendance, read only.</p></div>
+                        <a class="btn btn--ghost btn--sm" href="/student-affairs/attendance">View all @Ui.Icon("arrow-right", "icon--sm")</a></div>
+                    <div class="card__body">
+                        @if (Model.AttendanceAlerts.Count == 0) { <p class="saf-empty">@Ui.Icon("check-circle")<span>School Attendance has no open alert to follow up.</span></p> }
+                        else
+                        {
+                            <ul class="saf-rows">
+                                @foreach (var a in Model.AttendanceAlerts)
+                                {
+                                    <li class="saf-row">
+                                        <div class="saf-row__main">
+                                            <span class="saf-row__title" dir="auto">@a.StudentName</span>
+                                            <span class="saf-row__meta">@a.ClassName · @(a.Type == AttendanceAlertType.ConsecutiveAbsence ? $"{a.DayCount} school days absent" : "Missed a lesson") · @SaUi.Day(a.LastDate)@(a.HasReleasedDismissal ? " · released early that day" : "")</span>
+                                        </div>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </div>
+                </section>
+            }
+        </div>
+        <section class="card saf-sticky" aria-labelledby="recent-title">
+            <div class="card__head"><div><h2 class="card__title" id="recent-title">@Ui.Icon("activity")Recent activity</h2><p class="card__sub">Latest changes.</p></div></div>
+            <div class="card__body">
+                @if (Model.Recent.Count == 0) { <p class="saf-empty">@Ui.Icon("activity")<span>Nothing has been recorded in Student Affairs yet.</span></p> }
+                else
+                {
+                    <ol class="saf-timeline saf-scroll">
+                        @foreach (var a in Model.Recent)
+                        {
+                            <li class="saf-timeline__item">
+                                <span class="saf-timeline__dot" aria-hidden="true"></span>
+                                <div>
+                                    <p class="saf-timeline__what"><strong>@a.Action</strong>@if (a.Summary is not null) { <span dir="auto"> · @a.Summary</span> }</p>
+                                    <p class="saf-timeline__meta">@(a.Actor ?? "System") · @Ui.Ago(a.At)</p>
+                                </div>
+                            </li>
+                        }
+                    </ol>
+                }
+            </div>
+        </section>
+    </div>
+</div>

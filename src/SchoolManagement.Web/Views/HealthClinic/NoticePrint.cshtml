@@ -1,0 +1,53 @@
+@model SchoolManagement.Web.Services.HealthClinic.StaffNoticePrint
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    The printable staff-notice list (each print is logged before this page is built). Only the approved minimum notice and
+    action, for students in the viewer's reach with a valid consent covering staff safety notices. No condition names.
+*@
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>@Model.Title</title>
+    <link rel="stylesheet" href="~/css/health-notices.css" asp-append-version="true" />
+</head>
+<body class="hn-print">
+    <main>
+        <header class="hn-print__head">
+            <h1>@Model.Title</h1>
+            <p>@(Model.ClassName is null ? "" : Model.ClassName + " · ")Printed @Ui.DateTime(Model.PrintedAt)@(Model.PrintedBy is null ? "" : " by " + Model.PrintedBy)</p>
+            <p class="hn-print__note">Confidential: for staff responsible for these students. Do not display publicly. For details, contact the school clinic.</p>
+            <button class="hn-print__button" type="button" onclick="window.print()">Print</button>
+        </header>
+        @if (Model.Students.Count == 0)
+        {
+            <p>No staff notice to show.</p>
+        }
+        else
+        {
+            <table class="hn-print__table">
+                <thead><tr><th scope="col">Student</th><th scope="col">Notice</th><th scope="col">Action</th><th scope="col">Severity</th></tr></thead>
+                <tbody>
+                    @foreach (var s in Model.Students)
+                    {
+                        @foreach (var (n, i) in s.Notices.Select((n, i) => (n, i)))
+                        {
+                            <tr>
+                                @if (i == 0) { <td rowspan="@s.Notices.Count" dir="auto">@s.StudentName</td> }
+                                <td dir="auto">@n.Notice@(n.RequiresEpinephrine ? " (epinephrine auto-injector)" : "")</td>
+                                <td dir="auto">@(n.Action ?? HealthLabels.NotRecorded)</td>
+                                <td>@n.SeverityLabel</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        }
+    </main>
+</body>
+</html>

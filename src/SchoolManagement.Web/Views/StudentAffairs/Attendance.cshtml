@@ -1,0 +1,83 @@
+@model AttendanceFollowUpPage
+@*
+    Student Affairs → Attendance follow-up. Read only: the open alerts of School Attendance and the students absent or late
+    most often in the last 30 days. Attendance is recorded and corrected in School Attendance, never here; an early release
+    is shown next to an alert for the same day but does not excuse anything automatically.
+*@
+@{
+    ViewData["Title"] = "Attendance follow-up";
+    ViewData["Nav"] = "StudentAffairs";
+}
+@section Head { <link rel="stylesheet" href="~/css/student-affairs.css" asp-append-version="true" /> }
+
+<div class="saf-page">
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/student-affairs">Student Affairs</a></li><li>Attendance follow-up</li></ol>
+            <h1 class="page-title">Attendance follow-up</h1>
+            <p class="page-sub">Students to call about. Attendance itself is kept in School Attendance.</p>
+        </div>
+        <div class="page-head__actions"><a class="btn btn--secondary" href="/attendance">@Ui.Icon("external-link")Open School Attendance</a></div>
+    </div>
+
+    <partial name="~/Views/StudentAffairs/_Nav.cshtml" model="@("attendance")" />
+
+    @{
+        var period = $"{SaUi.Day(Model.From)} – {SaUi.Day(Model.To)}";
+        var hasFrequent = Model.Frequent.Count > 0;
+    }
+    <div class="@(hasFrequent ? "saf-grid" : "saf-stack")">
+        <section class="card table-card" aria-labelledby="al-title">
+            <div class="card__head">
+                <div><h2 class="card__title" id="al-title">Open attendance alerts</h2><p class="card__sub">Followed up and closed in School Attendance.</p></div>
+                <span class="saf-count@(Model.Alerts.Count > 0 ? " saf-count--warning" : "")">@Model.Alerts.Count</span>
+            </div>
+            @if (Model.Alerts.Count == 0)
+            {
+                <div class="empty"><span class="empty__icon">@Ui.Icon("check-circle")</span><p class="empty__title">No open attendance alert</p><p class="empty__text">School Attendance raises an alert when a student is absent or late repeatedly; none is waiting for follow-up.</p></div>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="table table--stack saf-fixed">
+                        <colgroup><col class="saf-w-name" /><col /><col class="saf-w-xl" /><col class="saf-w-sm" /></colgroup>
+                        <thead><tr><th>Student</th><th>Alert</th><th>Dates</th><th>State</th></tr></thead>
+                        <tbody>
+                            @foreach (var a in Model.Alerts)
+                            {
+                                <tr>
+                                    <td data-label="Student"><a href="/student-affairs/records/@a.StudentId" dir="auto"><strong>@a.StudentName</strong></a><div class="faint">@a.ClassName</div></td>
+                                    <td data-label="Alert">@(a.Type == AttendanceAlertType.ConsecutiveAbsence ? $"{a.DayCount} school days absent in a row" : "Absent from a lesson")@if (a.HasReleasedDismissal) { <div class="faint">Released early that day (recorded)</div> }</td>
+                                    <td data-label="Dates" class="num">@SaUi.Day(a.FirstDate)@(a.LastDate != a.FirstDate ? $" – {SaUi.Day(a.LastDate)}" : "")</td>
+                                    <td data-label="State"><a class="badge @(a.Status == AttendanceAlertStatus.Open ? "badge--warning" : "badge--primary")" href="/attendance/alerts/@a.AlertId">@(a.Status == AttendanceAlertStatus.Open ? "Open" : "Following up")</a></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            @if (!hasFrequent)
+            {
+                <p class="saf-panel-foot">@Ui.Icon("check-circle", "icon--sm")No student was absent or late 3 times or more (@period).</p>
+            }
+        </section>
+        @if (hasFrequent)
+        {
+            <section class="card" aria-labelledby="fr-title">
+                <div class="card__head"><div><h2 class="card__title" id="fr-title">Often absent or late</h2><p class="card__sub">@period · 3 or more days</p></div></div>
+                <div class="card__body">
+                    <ul class="saf-rows">
+                        @foreach (var f in Model.Frequent)
+                        {
+                            <li class="saf-row">
+                                <div class="saf-row__main"><span class="saf-row__title"><a href="/student-affairs/records/@f.StudentId" dir="auto">@f.StudentName</a></span><span class="saf-row__meta">@f.ClassName</span></div>
+                                <span class="saf-row__num" title="Days absent"><strong>@f.Absences</strong> absent</span>
+                                <span class="saf-row__num" title="Days late"><strong>@f.Late</strong> late</span>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            </section>
+        }
+    </div>
+</div>

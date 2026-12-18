@@ -1,27 +1,39 @@
 @model TimetableCenterViewModel
 @using SchoolManagement.Web.Services.Timetables
 @*
-    Academics → Timetables: every timetable of the school in one place. Categories come from the registered
-    ITimetableSource types and are chosen on their own page (Timetable Categories → Categories.cshtml, which opens
-    /timetables?category=…); the filters shown here depend on the category. Download one timetable, the ticked ones,
-    a whole category, a department's schedules or the entire school (several PDFs → one ZIP with folders).
-    Create Table (a dialog) gives a class without a timetable its own empty one.
+    Academics → Timetables → one category (/timetables?category=…; /timetables itself is the landing page, Home.cshtml).
+    Categories come from the registered ITimetableSource types and are chosen on Timetable Categories (Categories.cshtml);
+    the filters shown here depend on the category. Download one timetable, the ticked ones, a whole category, a
+    department's schedules or the entire school (several PDFs → one ZIP with folders). Create Table (a dialog) gives a
+    class without a timetable its own empty one.
+    Class Timetables: a card per class in the Classes page's stages (_ClassBoard.cshtml); the other categories: a list.
+    Selection (data-tt-all / data-tt-item, timetables.js) and the download form are the same for both.
 *@
 @{
-    ViewData["Title"] = "Timetables";
+    ViewData["Title"] = Model.Source.Title;
     ViewData["Nav"] = "Timetables";
     var m = Model;
     var r = m.Request;
     var s = m.Source;
     var docs = m.Items.Count * r.Weeks.Count;
     var weekly = r.Weeks.Count > 1 ? $" × {r.Weeks.Count} weeks" : "";
+    var board = s is ClassTimetableSource;
+}
+@section Head {
+    @if (board)
+    {
+        <link rel="stylesheet" href="~/css/classes.css" asp-append-version="true" />
+        <link rel="stylesheet" href="~/css/timetables.css" asp-append-version="true" />
+    }
 }
 
 <div class="page-head">
     <div class="page-head__text">
-        <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><span aria-current="page">Timetables</span></li></ol>
-        <h1 class="page-title">Timetables</h1>
-        <p class="page-sub">Every timetable of the school in one place — read live from the class timetable, P.E., duties and time slots. Download any one, a group, a whole category, or the entire school.</p>
+        <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/timetables">Timetables</a></li><li><span aria-current="page">@s.Title</span></li></ol>
+        <h1 class="page-title">@s.Title</h1>
+        <p class="page-sub">@(board
+            ? "Every class's weekly timetable, grouped by stage. Open a class, or download one, a selection or all of them."
+            : "Read live from the school's records. Download any one, a selection, the whole category or the entire school.")</p>
     </div>
     <div class="page-head__actions">
         <a class="btn btn--secondary" href="/timetables/create" data-modal>@Ui.Icon("plus")Create Table</a>
@@ -99,79 +111,76 @@
     }
 </form>
 
-<section class="card table-card" aria-labelledby="tt-list-title">
-    <div class="card__head tt-list-head">
-        <div>
-            <h2 class="card__title" id="tt-list-title">@Ui.Icon(s.Icon)@s.Title@(m.DepartmentName is null ? "" : " · " + m.DepartmentName)@(r.Subject is null ? "" : " · " + r.Subject)</h2>
-            <p class="card__sub">@s.Description</p>
-        </div>
-        <div class="tt-actions">
-            @if (m.Items.Count > 0)
-            {
-                <button class="btn btn--primary" type="submit" form="tt-download" data-preparing="Preparing the selected timetables — the download starts when it is ready.">@Ui.Icon("download")Download selected</button>
-            }
-            <a class="btn btn--secondary" href="@m.Query("/timetables/download-all", ("departmentId", null), ("subject", null), ("teacherId", null), ("classId", null))"
-               data-preparing="Preparing all @s.Title.ToLowerInvariant() — the download starts when it is ready.">@Ui.Icon("download")Download all @s.Title.ToLowerInvariant()</a>
-            @if (r.DepartmentId is { } deptId && m.DepartmentName is { } deptName)
-            {
-                <a class="btn btn--secondary" href="@m.Query("/timetables/department", ("category", null), ("departmentId", deptId), ("subject", null), ("teacherId", null), ("classId", null))"
-                   data-preparing="Preparing all @deptName schedules — the download starts when it is ready.">@Ui.Icon("layers")All @deptName schedules (ZIP)</a>
-            }
-        </div>
-    </div>
-
-    @if (m.Items.Count == 0)
-    {
-        <div class="empty">
-            <span class="empty__icon">@Ui.Icon(s.Icon)</span>
-            <p class="empty__title">No @s.Title.ToLowerInvariant() for this selection</p>
-            <p class="empty__text">Timetables are read from the existing records — change the filters or the week.</p>
-        </div>
-    }
-    else
-    {
-        <form id="tt-download" method="get" action="/timetables/download" data-no-unsaved>
-            <input type="hidden" name="category" value="@s.Key" />
-            @if (r.YearId is { } yid) { <input type="hidden" name="yearId" value="@yid" /> }
-            <input type="hidden" name="from" value="@m.From" />
-            <input type="hidden" name="to" value="@m.To" />
-            @if (r.Day is { } day) { <input type="hidden" name="day" value="@day.ToString().ToLowerInvariant()" /> }
-            @if (m.Has(TimetableFilters.Department) && r.DepartmentId is { } did) { <input type="hidden" name="departmentId" value="@did" /> }
-            @if (m.Has(TimetableFilters.Subject) && r.Subject is { } subj) { <input type="hidden" name="subject" value="@subj" /> }
-            @if (m.Has(TimetableFilters.Teacher) && r.TeacherId is { } tid) { <input type="hidden" name="teacherId" value="@tid" /> }
-            @if (m.Has(TimetableFilters.Class) && r.ClassId is { } cid) { <input type="hidden" name="classId" value="@cid" /> }
-        </form>
-        <div class="tt-select-bar">
-            <label class="tt-check"><input type="checkbox" data-tt-all checked /><span>Select all</span></label>
-            <span class="muted" data-tt-count>@m.Items.Count of @m.Items.Count selected · @Ui.Plural(docs, "PDF", "PDFs")@weekly@(docs > 1 ? " in one ZIP" : "")</span>
-        </div>
-        <ul class="tt-list" data-weeks="@r.Weeks.Count">
-            @{ string? lastGroup = null; }
-            @foreach (var item in m.Items)
-            {
-                if (item.Group is not null && item.Group != lastGroup)
+@if (board)
+{
+    <partial name="_ClassBoard" model="m" />
+}
+else
+{
+    <section class="card table-card" aria-labelledby="tt-list-title">
+        <div class="card__head tt-list-head">
+            <div>
+                <h2 class="card__title" id="tt-list-title">@Ui.Icon(s.Icon)@s.Title@(m.DepartmentName is null ? "" : " · " + m.DepartmentName)@(r.Subject is null ? "" : " · " + r.Subject)</h2>
+                <p class="card__sub">@s.Description</p>
+            </div>
+            <div class="tt-actions">
+                @if (m.Items.Count > 0)
                 {
-                    lastGroup = item.Group;
-                    <li class="tt-group" role="presentation">@item.Group</li>
+                    <button class="btn btn--primary" type="submit" form="tt-download" data-preparing="Preparing the selected timetables — the download starts when it is ready.">@Ui.Icon("download")Download selected</button>
                 }
-                <li class="tt-item">
-                    <label class="tt-check"><input type="checkbox" name="ids" value="@item.Id" form="tt-download" checked data-tt-item aria-label="Select @item.Name" /></label>
-                    <div class="tt-item__main">
-                        <strong dir="auto">@item.Name</strong>
-                        <span class="person__meta" dir="auto">@item.Detail</span>
-                    </div>
-                    <div class="tt-item__actions">
-                        @if (item.PageUrl is not null)
-                        {
-                            <a class="btn btn--ghost btn--sm" href="@item.PageUrl">@Ui.Icon("eye", "icon--sm")Open</a>
-                        }
-                        <a class="btn btn--secondary btn--sm" href="@m.Query("/timetables/download", ("ids", item.Id))" title="Download @item.Name">@Ui.Icon("file-pdf", "icon--sm")@(r.Weeks.Count > 1 ? "ZIP" : "PDF")</a>
-                    </div>
-                </li>
-            }
-        </ul>
-    }
-</section>
+                <a class="btn btn--secondary" href="@m.Query("/timetables/download-all", ("departmentId", null), ("subject", null), ("teacherId", null), ("classId", null))"
+                   data-preparing="Preparing all @s.Title.ToLowerInvariant() — the download starts when it is ready.">@Ui.Icon("download")Download all @s.Title.ToLowerInvariant()</a>
+                @if (r.DepartmentId is { } deptId && m.DepartmentName is { } deptName)
+                {
+                    <a class="btn btn--secondary" href="@m.Query("/timetables/department", ("category", null), ("departmentId", deptId), ("subject", null), ("teacherId", null), ("classId", null))"
+                       data-preparing="Preparing all @deptName schedules — the download starts when it is ready.">@Ui.Icon("layers")All @deptName schedules (ZIP)</a>
+                }
+            </div>
+        </div>
+
+        @if (m.Items.Count == 0)
+        {
+            <div class="empty">
+                <span class="empty__icon">@Ui.Icon(s.Icon)</span>
+                <p class="empty__title">No @s.Title.ToLowerInvariant() for this selection</p>
+                <p class="empty__text">Timetables are read from the existing records — change the filters or the week.</p>
+            </div>
+        }
+        else
+        {
+            <partial name="_DownloadForm" model="m" />
+            <div class="tt-select-bar">
+                <label class="tt-check"><input type="checkbox" data-tt-all checked /><span>Select all</span></label>
+                <span class="muted" data-tt-count>@m.Items.Count of @m.Items.Count selected · @Ui.Plural(docs, "PDF", "PDFs")@weekly@(docs > 1 ? " in one ZIP" : "")</span>
+            </div>
+            <ul class="tt-list" data-weeks="@r.Weeks.Count">
+                @{ string? lastGroup = null; }
+                @foreach (var item in m.Items)
+                {
+                    if (item.Group is not null && item.Group != lastGroup)
+                    {
+                        lastGroup = item.Group;
+                        <li class="tt-group" role="presentation">@item.Group</li>
+                    }
+                    <li class="tt-item">
+                        <label class="tt-check"><input type="checkbox" name="ids" value="@item.Id" form="tt-download" checked data-tt-item aria-label="Select @item.Name" /></label>
+                        <div class="tt-item__main">
+                            <strong dir="auto">@item.Name</strong>
+                            <span class="person__meta" dir="auto">@item.Detail</span>
+                        </div>
+                        <div class="tt-item__actions">
+                            @if (item.PageUrl is not null)
+                            {
+                                <a class="btn btn--ghost btn--sm" href="@item.PageUrl">@Ui.Icon("eye", "icon--sm")Open</a>
+                            }
+                            <a class="btn btn--secondary btn--sm" href="@m.Query("/timetables/download", ("ids", item.Id))" title="Download @item.Name">@Ui.Icon("file-pdf", "icon--sm")@(r.Weeks.Count > 1 ? "ZIP" : "PDF")</a>
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+}
 
 @section Scripts {
     <script src="~/js/timetables.js" asp-append-version="true"></script>

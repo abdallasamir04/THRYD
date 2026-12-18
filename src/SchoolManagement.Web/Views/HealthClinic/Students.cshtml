@@ -1,0 +1,83 @@
+@model SchoolManagement.Web.Services.HealthClinic.ClinicStudentsPage
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → Students (ProfilesView). Condition names appear here only (a clinic page), and only for students with a
+    valid consent covering clinic records. Opening the list is logged.
+*@
+@{
+    ViewData["Title"] = "Health profiles · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    var q = Model.Query;
+    var filters = new (string? Key, string Label)[] { (null, "All"), ("alerts", "With conditions"), ("critical", "Critical"), ("shared", "Notice shared"), ("noconsent", "No clinic-records consent") };
+    string Url(string? filter, int page = 1) => $"/clinic/students?filter={filter}&classId={q.ClassId}&search={Uri.EscapeDataString(q.Search ?? "")}&page={page}";
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("students")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/">Dashboard</a></li><li><a href="/clinic">Health &amp; Clinic</a></li><li>Health profiles</li></ol>
+            <h1 class="page-title">Health profiles</h1>
+            <p class="page-sub">Health profiles and conditions. Conditions show only where a valid consent covers clinic records. Opening this list is logged.</p>
+        </div>
+    </div>
+
+    <section class="card">
+        <form class="hc-filters hc-filters--top" method="get" action="/clinic/students" role="search">
+            <div class="field">
+                <label class="label" for="hc-search">Student name</label>
+                <input class="input" id="hc-search" name="search" value="@q.Search" dir="auto" />
+            </div>
+            <div class="field">
+                <label class="label" for="hc-class">Class</label>
+                <select class="select" id="hc-class" name="classId">
+                    <option value="">All classes</option>
+                    @foreach (var (id, name) in Model.Classes) { <option value="@id" selected="@(q.ClassId == id)">@name</option> }
+                </select>
+            </div>
+            <input type="hidden" name="filter" value="@q.Filter" />
+            <button class="btn btn--secondary" type="submit">@Ui.Icon("search")Search</button>
+        </form>
+        <nav class="segmented hc-segmented" aria-label="Show">
+            @foreach (var (key, label) in filters)
+            {
+                <a href="@Url(key)" aria-current="@(q.Filter == key ? "page" : null)">@label</a>
+            }
+        </nav>
+        @if (Model.Rows.Items.Count == 0)
+        {
+            <div class="empty"><span class="empty__icon">@Ui.Icon("users")</span><p class="empty__title">No students match</p><p class="empty__text">Try another name, class or filter.</p></div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table table--stack hc-table">
+                    <thead><tr><th scope="col">Student</th><th scope="col">Class</th><th scope="col">Conditions</th><th scope="col">Highest severity</th><th scope="col">Clinic-records consent</th><th scope="col">Profile</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in Model.Rows.Items)
+                        {
+                            <tr>
+                                <td data-label="Student"><a href="/clinic/students/@r.Id" dir="auto">@r.FullName</a></td>
+                                <td data-label="Class">@(r.ClassName ?? HealthLabels.NotRecorded)</td>
+                                <td data-label="Conditions">
+                                    @if (!r.ClinicRecordsConsent) { <span class="hc-muted">Withheld</span> }
+                                    else if (r.ConditionNames.Count == 0) { <span class="hc-muted">None recorded</span> }
+                                    else { <span dir="auto">@string.Join(", ", r.ConditionNames)</span> }
+                                </td>
+                                <td data-label="Highest severity">@if (r.Highest is { } h) { <span class="hc-pill @HealthLabels.SeverityTone(h)">@HealthLabels.Severity(h)</span> } else { <span class="hc-muted">—</span> }</td>
+                                <td data-label="Clinic-records consent">@(r.ClinicRecordsConsent ? "Valid" : "Not valid")</td>
+                                <td data-label="Profile">@(r.HasProfile ? "Recorded" : HealthLabels.NotRecorded)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="hc-pager">
+                <span class="hc-muted">Page @Model.Rows.Page of @Math.Max(1, (int)Math.Ceiling(Model.Rows.TotalCount / (double)Model.Rows.PageSize)) · @Ui.Plural(Model.Rows.TotalCount, "student", "students")</span>
+                @if (Model.Rows.Page > 1) { <a class="btn btn--secondary btn--sm" href="@Url(q.Filter, Model.Rows.Page - 1)">Previous</a> }
+                @if (Model.Rows.Page * Model.Rows.PageSize < Model.Rows.TotalCount) { <a class="btn btn--secondary btn--sm" href="@Url(q.Filter, Model.Rows.Page + 1)">Next</a> }
+            </div>
+        }
+    </section>
+</div>

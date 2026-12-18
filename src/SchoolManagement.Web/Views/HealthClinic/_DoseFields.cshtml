@@ -1,0 +1,31 @@
+@model string
+@using SchoolManagement.Web.Entities
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    The fields every dose form shares: what happened, the five rights, the dose given and a note. The prefix keeps ids unique
+    when two forms are on one page.
+*@
+@{
+    var p = Model;
+    var rights = new (MedicationRights Right, string Label)[]
+    {
+        (MedicationRights.Student, "Right student (name and photo checked)"), (MedicationRights.Drug, "Right medicine (label checked)"),
+        (MedicationRights.Dose, "Right dose (as ordered)"), (MedicationRights.Route, "Right route"), (MedicationRights.Time, "Right time"),
+    };
+}
+<div class="field">
+    <label class="label" for="@p-outcome">What happened <span class="req" aria-hidden="true">*</span></label>
+    <select class="select" id="@p-outcome" name="Outcome" required>
+        <option value="">Choose</option>
+        @foreach (var o in Enum.GetValues<MedicationOutcome>()) { <option value="@o">@MedicationLabels.Outcome(o)</option> }
+    </select>
+</div>
+<div class="field"><label class="label" for="@p-dose">Dose given (if different from the order, as given)</label><input class="input" id="@p-dose" name="DoseGiven" maxlength="@MedicationAdministration.DoseMaxLength" dir="auto" /></div>
+<fieldset class="hc-fieldset hc-span">
+    <legend>Before giving a dose, confirm</legend>
+    @foreach (var (right, label) in rights)
+    {
+        <label class="hc-check"><input type="checkbox" name="Rights" value="@right" /><span>@label</span></label>
+    }
+</fieldset>
+<div class="field hc-span"><label class="label" for="@p-note">Note (required when held, missed, late or not completed)</label><textarea class="input" id="@p-note" name="Note" rows="2" maxlength="@MedicationAdministration.NoteMaxLength" dir="auto"></textarea></div>

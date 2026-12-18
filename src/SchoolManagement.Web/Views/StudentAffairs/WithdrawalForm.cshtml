@@ -1,0 +1,88 @@
+@model WithdrawalForm
+@* Start a withdrawal for a student. The clearance checklist is created from the active clearance departments. *@
+@{
+    var modal = Context.Request.IsAjax();
+    if (modal) { Layout = null; }
+    else { ViewData["Title"] = "Withdrawal"; ViewData["Nav"] = "StudentAffairs"; }
+}
+<div class="@(modal ? "modal__content saf-form" : "card form-page saf-form")" data-modal-wide>
+    <form action="/student-affairs/withdrawals/new" method="post" asp-antiforgery="true" data-ajax-form="@(modal ? "" : null)" data-loading autocomplete="off" style="display:contents">
+        <div class="modal__head">
+            <span class="modal__icon">@Ui.Icon("swap", "icon--lg")</span>
+            <div><h2 class="modal__title">Withdrawal or transfer out</h2><p class="modal__sub" dir="auto">@Model.StudentName</p></div>
+            <button class="icon-btn modal__close" type="button" data-modal-close aria-label="Close">@Ui.Icon("x")</button>
+        </div>
+        <div class="modal__body">
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px"></div>
+            <input type="hidden" asp-for="StudentId" />
+            <input type="hidden" asp-for="StudentName" />
+            <div class="form-grid">
+                <fieldset class="saf-fieldset">
+                    <legend>Withdrawal</legend>
+                    <div class="saf-form-grid">
+                        <div class="field">
+                            <label class="label" asp-for="Type">Type</label>
+                            <select class="select" asp-for="Type">
+                                @foreach (var t in Enum.GetValues<WithdrawalType>()) { <option value="@t">@SaLabels.WithdrawalType(t)</option> }
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label class="label" for="EffectiveDate">Last day of attendance <span class="req" aria-hidden="true">*</span></label>
+                            <input class="input picker" type="date" id="EffectiveDate" name="EffectiveDate" value="@SaUi.Iso(Model.EffectiveDate)" required />
+                            <span asp-validation-for="EffectiveDate" class="field-validation-error"></span>
+                        </div>
+                        <div class="field" style="grid-column:1/-1">
+                            <label class="label" asp-for="DestinationSchool">Destination school</label>
+                            <input class="input" asp-for="DestinationSchool" dir="auto" maxlength="150" />
+                        </div>
+                    </div>
+                </fieldset>
+                <fieldset class="saf-fieldset">
+                    <legend>Requester</legend>
+                    <div class="saf-form-grid">
+                        <div class="field">
+                            <label class="label" asp-for="RequestedByGuardianId">Requested by</label>
+                            <select class="select" asp-for="RequestedByGuardianId">
+                                <option value="">Someone else (name below)</option>
+                                @foreach (var (id, name) in Model.Guardians) { <option value="@id">@name</option> }
+                            </select>
+                            <span asp-validation-for="RequestedByGuardianId" class="field-validation-error"></span>
+                        </div>
+                        <div class="field">
+                            <label class="label" asp-for="RequestedByName">Name (if not a listed guardian)</label>
+                            <input class="input" asp-for="RequestedByName" dir="auto" maxlength="150" />
+                        </div>
+                        <p class="hint" style="grid-column:1/-1">A withdrawal or transfer is an educational decision: it is accepted from the guardian recorded as holding educational guardianship, on evidence or a school decision. Custody, being the primary contact, living with the student or pickup permission do not count by themselves.</p>
+                        @if (Model.CanOverrideAuthority)
+                        {
+                            <div class="field" style="grid-column:1/-1">
+                                <label class="label" asp-for="AuthorityOverrideReason">Override reason (only when the requester is not an established educational guardian)</label>
+                                <textarea class="input" asp-for="AuthorityOverrideReason" rows="2" maxlength="1000" dir="auto"></textarea>
+                                <span asp-validation-for="AuthorityOverrideReason" class="field-validation-error"></span>
+                            </div>
+                        }
+                    </div>
+                </fieldset>
+                <fieldset class="saf-fieldset">
+                    <div class="saf-form-grid">
+                        <div class="field" style="grid-column:1/-1">
+                            <label class="label" asp-for="Reason">Reason <span class="req" aria-hidden="true">*</span></label>
+                            <textarea class="input" asp-for="Reason" rows="3" maxlength="1000" dir="auto" data-autofocus></textarea>
+                            <span asp-validation-for="Reason" class="field-validation-error"></span>
+                        </div>
+                        <div class="field" style="grid-column:1/-1">
+                            <label class="label" asp-for="Notes">Notes</label>
+                            <textarea class="input" asp-for="Notes" rows="2" maxlength="1000" dir="auto"></textarea>
+                        </div>
+                    </div>
+                </fieldset>
+            </div>
+            <p class="hint" style="margin-top:12px">The student stays enrolled until the withdrawal is approved and completed.</p>
+        </div>
+        <div class="modal__foot">
+            @if (modal) { <button class="btn btn--secondary" type="button" data-modal-close>Cancel</button> }
+            else { <a class="btn btn--secondary" href="/student-affairs/records/@Model.StudentId">Cancel</a> }
+            <button class="btn btn--primary" type="submit">@Ui.Icon("check")Start withdrawal</button>
+        </div>
+    </form>
+</div>

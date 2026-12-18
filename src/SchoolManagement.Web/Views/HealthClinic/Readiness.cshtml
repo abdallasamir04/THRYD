@@ -1,0 +1,66 @@
+@model SchoolManagement.Web.Services.HealthClinic.ClinicReadinessPage
+@using SchoolManagement.Web.Services.HealthClinic
+@*
+    Health & Clinic → Settings → Readiness (SetupManage, read-only). What THRYD checks itself before real medical data, and the
+    legal and governance items it cannot check. Nothing here switches real data on.
+*@
+@{
+    ViewData["Title"] = "Readiness · Health & Clinic";
+    ViewData["Nav"] = "HealthClinic";
+    string Pill(ReadinessState s) => s switch { ReadinessState.Done => "hc-pill--ok", ReadinessState.Open => "hc-pill--warn", _ => "" };
+    string Label(ReadinessState s) => s switch { ReadinessState.Done => "Done", ReadinessState.Open => "To do", _ => "School" };
+}
+@section Head { <link rel="stylesheet" href="~/css/health-clinic.css" asp-append-version="true" /> }
+
+<div class="hc-page hc-readiness">
+    <partial name="~/Views/HealthClinic/_Head.cshtml" model="@("settings")" />
+    <div class="page-head">
+        <div class="page-head__text">
+            <ol class="crumbs"><li><a href="/clinic">Health &amp; Clinic</a></li><li><a href="/clinic/settings">Settings</a></li><li>Readiness</li></ol>
+            <h1 class="page-title">Readiness</h1>
+            <p class="page-sub">What THRYD checks itself, and the legal and governance duties that stay with the school. THRYD never marks a legal item as done.</p>
+        </div>
+    </div>
+
+    <p class="hc-banner @(Model.RecordsLocked ? "hc-banner--warn" : "")" role="status">@Ui.Icon(Model.RecordsLocked ? "lock" : "check")<span>@(Model.RealDataApproved
+        ? "Clinical records are open on this installation, encrypted with the production key ring. Every record still needs the guardian's consent, a clinic permission and leaves an access-log entry."
+        : Model.Synthetic ? "This is a synthetic test database: records open under the development key, never real data."
+        : "Clinical records are locked on this installation (HealthClinic:RealDataApproved is false).")</span></p>
+
+    @foreach (var (title, items, id) in new[] { ("Checked by THRYD", Model.Technical, "tech"), ("Clinic day setup", Model.Operational, "day"), ("Legal and governance: the school's responsibility (not checked by THRYD)", Model.Legal, "legal") })
+    {
+        <section class="card table-card" aria-labelledby="rd-@id">
+            <div class="card__head"><div><h2 class="card__title" id="rd-@id">@title</h2></div></div>
+            <div class="table-wrap">
+                <table class="table table--stack hc-table">
+                    <thead><tr><th scope="col">Gate</th><th scope="col">Item</th><th scope="col">State</th><th scope="col">Detail</th></tr></thead>
+                    <tbody>
+                        @foreach (var i in items)
+                        {
+                            <tr>
+                                <td data-label="Gate">@i.Code</td>
+                                <td data-label="Item"><strong>@i.Title</strong></td>
+                                <td data-label="State"><span class="hc-pill @Pill(i.State)">@Label(i.State)</span></td>
+                                <td data-label="Detail">@i.Detail@if (i.Link is { } link) { <text> </text><a class="link" href="@link">@(i.LinkText ?? "Open")</a> }</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+
+    @if (!Model.RealDataApproved)
+    {
+    <section class="card">
+        <div class="card__head"><div><h2 class="card__title">@Ui.Icon("lock")Switching real data on</h2></div></div>
+        <div class="card__body">
+            <ol class="hc-list">
+                <li>Configure the production key ring (HealthClinic:KeyRing) and run <code>clinic-keyring init</code>; back up the certificate and the key folder.</li>
+                <li>Set <code>HealthClinic:RealDataApproved=true</code> in the server's configuration and restart. THRYD refuses to start without the production key ring.</li>
+            </ol>
+            <p class="hint">Full steps: docs/erp/HEALTH_CLINIC_PRODUCTION_READINESS_CHECKLIST.md.</p>
+        </div>
+    </section>
+    }
+</div>
