@@ -80,6 +80,28 @@ public sealed class ClinicKeyRingOptions
     /// <summary>"CurrentUser" (default) or "LocalMachine": the Windows certificate store holding the certificate (store "My").</summary>
     public string? CertificateStore { get; set; }
 
+    /// <summary>
+    /// Optional, for hosts whose application cannot use a Windows certificate store (shared hosting): an absolute path to a
+    /// PKCS#12 (.pfx) file holding the certificate and its private key, under the same location rule as <see cref="Directory"/>.
+    /// When set, <see cref="CertificateStore"/> is not used; the file's certificate must have <see cref="CertificateThumbprint"/>.
+    /// The private key is loaded in memory only (never written to a user profile or store).
+    /// </summary>
+    public string? CertificateFile { get; set; }
+
+    /// <summary>
+    /// The password of <see cref="CertificateFile"/>. Supply it only through the host's environment
+    /// (<c>HealthClinic__KeyRing__CertificatePassword</c>), never in a settings file, the repository or a deployment package.
+    /// </summary>
+    public string? CertificatePassword { get; set; }
+
+    /// <summary>
+    /// Opt-in for hosts where the application folder is the only writable place (default false): <see cref="Directory"/> and
+    /// <see cref="CertificateFile"/> may then lie inside the application's <c>App_Data</c> folder, which is never served, never
+    /// committed (App_Data/.gitignore) and never in the deployment package. Everywhere else in the application stays refused.
+    /// With it, both may also be given relative to the application folder (e.g. <c>App_Data/clinic-keyring</c>).
+    /// </summary>
+    public bool AllowInsideApplicationData { get; set; }
+
     public bool IsConfigured => !string.IsNullOrWhiteSpace(Directory) || !string.IsNullOrWhiteSpace(CertificateThumbprint);
 }
 

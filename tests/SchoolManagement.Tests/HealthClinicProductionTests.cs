@@ -427,6 +427,125 @@ public sealed class HealthClinicProductionTests(DbFixture fx)
         Assert.Contains("not configured", output.ToString());
     }
 
+    // ------------------------------------------------------------------ the production key ring on shared hosting (MonsterASP)
+
+    /// <summary>Writes a throwaway test certificate as a password-protected .pfx file; returns its thumbprint.</summary>
+    private static string WritePfx(string path, string password, int bits = 3072)
+    {
+        using var rsa = RSA.Create(bits);
+        var request = new CertificateRequest("CN=THRYD clinic key ring (test)", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, certificate.Export(X509ContentType.Pkcs12, password));
+        return certificate.Thumbprint;
+    }
+
+    private static IConfiguration KeyRingConfig(Dictionary<string, string?> keyRing) => new ConfigurationBuilder()
+        .AddInMemoryCollection(keyRing.ToDictionary(kv => "HealthClinic:KeyRing:" + kv.Key, kv => kv.Value)).Build();
+
+    [Fact]
+    public void On_shared_hosting_the_key_ring_reads_its_certificate_from_a_pinned_pfx_file_in_App_Data_and_survives_a_restart()
+    {
+        var (contentRoot, _) = Folders();
+        var appData = Path.Combine(contentRoot, "App_Data", "clinic-keyring");
+        var pfxPath = Path.Combine(contentRoot, "App_Data", "clinic-keyring-certificate", "keyring.pfx");
+        const string password = "test-only-password";
+        var thumbprint = WritePfx(pfxPath, password);
+        var settings = new Dictionary<string, string?>
+        {
+            ["Directory"] = appData, ["CertificateThumbprint"] = thumbprint, ["CertificateFile"] = pfxPath,
+            ["CertificatePassword"] = password, ["AllowInsideApplicationData"] = "true",
+        };
+
+        // Initialised once by the command; the application itself never creates a key.
+        var output = new StringWriter();
+        Assert.Equal(0, ClinicKeyRingCommand.Run(KeyRingConfig(settings), contentRoot, ["clinic-keyring", "init"], output));
+        Assert.Equal(3, ClinicKeyRingCommand.Run(KeyRingConfig(settings), contentRoot, ["clinic-keyring", "init"], output));   // never twice
+        Assert.Equal(0, ClinicKeyRingCommand.Run(KeyRingConfig(settings), contentRoot, ["clinic-keyring", "status"], output));
+        Assert.Contains("All versions unwrap", output.ToString());
+        Assert.DoesNotContain(password, output.ToString());
+        Assert.Equal(new[] { "clinic-key-v1.json" }, Directory.GetFiles(appData).Select(Path.GetFileName).ToArray());
+
+        // "Restart": a new ring from the same settings reads the same key; values encrypted before decrypt after.
+        var options = KeyRingConfig(settings).GetSection(HealthClinicOptions.Section).Get<HealthClinicOptions>()!;
+        var context = new ClinicFieldContext("ClinicVisits", "ComplaintText", "1");
+        var stored = new ClinicFieldCipher(ProductionClinicKeyRing.FromOptions(options.KeyRing, contentRoot)).Encrypt("synthetic complaint", context);
+        var restarted = ProductionClinicKeyRing.FromOptions(options.KeyRing, contentRoot);
+        Assert.Equal([1], restarted.Verify());
+        Assert.Equal("synthetic complaint", new ClinicFieldCipher(restarted).Decrypt(stored, context));
+
+        // The startup validation reads the ring from the file (real data approved, not synthetic).
+        var services = new ServiceCollection()
+            .AddSingleton(Options.Create(new HealthClinicOptions { Enabled = true, RealDataApproved = true, KeyRing = options.KeyRing }))
+            .AddSingleton<IWebHostEnvironment>(new TestHostEnvironment(contentRoot))
+            .AddSingleton<IClinicKeyRing>(ClinicKeyRings.Create)
+            .BuildServiceProvider();
+        HealthClinicStartup.Validate(services);
+        Assert.IsType<ProductionClinicKeyRing>(services.GetRequiredService<IClinicKeyRing>());
+    }
+
+    [Fact]
+    public void On_shared_hosting_a_wrong_password_another_certificate_or_a_folder_outside_App_Data_is_refused_and_nothing_is_created()
+    {
+        var (contentRoot, outside) = Folders();
+        var appData = Path.Combine(contentRoot, "App_Data", "clinic-keyring");
+        var pfxPath = Path.Combine(contentRoot, "App_Data", "cert", "keyring.pfx");
+        var thumbprint = WritePfx(pfxPath, "right");
+        var ring = (string? password, string thumb) => ProductionClinicKeyRing.FromOptions(new ClinicKeyRingOptions
+        {
+            Directory = appData, CertificateThumbprint = thumb, CertificateFile = pfxPath, CertificatePassword = password, AllowInsideApplicationData = true,
+        }, contentRoot);
+
+        Assert.Equal(1, ring("right", thumbprint).AddVersion(DateTime.UtcNow));
+        var wrongPassword = Assert.Throws<ClinicCryptoException>(() => ring("wrong", thumbprint).Verify());
+        Assert.Equal("The key-ring certificate file could not be opened (wrong password or damaged file).", wrongPassword.Message);   // fixed text, no password
+        var otherPfx = Path.Combine(contentRoot, "App_Data", "cert", "other.pfx");
+        var otherThumbprint = WritePfx(otherPfx, "right");
+        Assert.Throws<ClinicCryptoException>(() => ring("right", otherThumbprint).Verify());              // pinned: the file must have the thumbprint
+        Assert.Throws<ClinicCryptoException>(() => ProductionClinicKeyRing.FromOptions(new ClinicKeyRingOptions
+        {
+            Directory = appData, CertificateThumbprint = thumbprint, CertificateFile = Path.Combine(contentRoot, "App_Data", "cert", "missing.pfx"),
+            CertificatePassword = "right", AllowInsideApplicationData = true,
+        }, contentRoot).Verify());
+
+        // Inside the application only App_Data, and only with the opt-in; wwwroot, the app folder itself and App_Data itself never.
+        Assert.Throws<InvalidOperationException>(() => new ProductionClinicKeyRing(appData, contentRoot, Loader(NewCertificatePfx())));
+        foreach (var refused in new[] { Path.Combine(contentRoot, "wwwroot", "keys"), Path.Combine(contentRoot, "keys"), Path.Combine(contentRoot, "App_Data") })
+            Assert.Throws<InvalidOperationException>(() => new ProductionClinicKeyRing(refused, contentRoot, Loader(NewCertificatePfx()), allowInsideApplicationData: true));
+        Assert.Throws<InvalidOperationException>(() => ProductionClinicKeyRing.FromOptions(new ClinicKeyRingOptions
+        {
+            Directory = appData, CertificateThumbprint = thumbprint, CertificateFile = Path.Combine(contentRoot, "wwwroot", "keyring.pfx"), AllowInsideApplicationData = true,
+        }, contentRoot));
+        Assert.Throws<InvalidOperationException>(() => ProductionClinicKeyRing.FromOptions(new ClinicKeyRingOptions
+        {
+            Directory = appData, CertificateThumbprint = thumbprint, CertificateFile = pfxPath,
+        }, contentRoot));                                                                                  // without the opt-in: refused as before
+
+        // With the opt-in, paths relative to the application folder (a shared host's absolute path is often unknown) read the same ring;
+        // a relative path that leaves App_Data is refused, and without the opt-in relative paths stay refused.
+        var relative = ProductionClinicKeyRing.FromOptions(new ClinicKeyRingOptions
+        {
+            Directory = Path.Combine("App_Data", "clinic-keyring"), CertificateThumbprint = thumbprint, CertificateFile = Path.Combine("App_Data", "cert", "keyring.pfx"),
+            CertificatePassword = "right", AllowInsideApplicationData = true,
+        }, contentRoot);
+        Assert.Equal(Path.GetFullPath(appData), relative.Directory);
+        Assert.Equal([1], relative.Verify());
+        Assert.Throws<InvalidOperationException>(() => new ProductionClinicKeyRing(Path.Combine("App_Data", "..", "keys"), contentRoot, Loader(NewCertificatePfx()), allowInsideApplicationData: true));
+        Assert.Throws<InvalidOperationException>(() => new ProductionClinicKeyRing(Path.Combine("App_Data", "clinic-keyring"), contentRoot, Loader(NewCertificatePfx())));
+        Assert.False(Directory.Exists(outside));
+        Assert.Single(Directory.GetFiles(appData));
+    }
+
+    private sealed class TestHostEnvironment(string contentRoot) : IWebHostEnvironment
+    {
+        public string WebRootPath { get; set; } = Path.Combine(contentRoot, "wwwroot");
+        public IFileProvider WebRootFileProvider { get; set; } = new NullFileProvider();
+        public string ApplicationName { get; set; } = "SchoolManagement.Web";
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
+        public string ContentRootPath { get; set; } = contentRoot;
+        public string EnvironmentName { get; set; } = "Production";
+    }
+
     // ------------------------------------------------------------------ individual Super Admin identity (O15)
 
     [Fact]

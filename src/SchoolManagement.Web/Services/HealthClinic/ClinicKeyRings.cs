@@ -69,9 +69,9 @@ public sealed class ProductionClinicKeyRing : IClinicKeyRing
     private readonly Lock _gate = new();
     private Dictionary<int, ClinicKey>? _keys;
 
-    public ProductionClinicKeyRing(string directory, string contentRoot, Func<X509Certificate2?> certificate)
+    public ProductionClinicKeyRing(string directory, string contentRoot, Func<X509Certificate2?> certificate, bool allowInsideApplicationData = false)
     {
-        _directory = CheckDirectory(directory, contentRoot);
+        _directory = CheckDirectory(directory, contentRoot, allowInsideApplicationData);
         _certificate = certificate;
     }
 
@@ -80,8 +80,15 @@ public sealed class ProductionClinicKeyRing : IClinicKeyRing
         if (string.IsNullOrWhiteSpace(o.Directory) || string.IsNullOrWhiteSpace(o.CertificateThumbprint))
             throw new InvalidOperationException("HealthClinic:KeyRing needs both Directory and CertificateThumbprint.");
         var thumbprint = NormaliseThumbprint(o.CertificateThumbprint);
+        if (!string.IsNullOrWhiteSpace(o.CertificateFile))
+        {
+            // Shared hosting: the certificate comes from a .pfx file (same location rule as the key folder), pinned by thumbprint.
+            var file = CheckLocation(o.CertificateFile, contentRoot, o.AllowInsideApplicationData, "HealthClinic:KeyRing:CertificateFile");
+            var password = o.CertificatePassword;
+            return new ProductionClinicKeyRing(o.Directory, contentRoot, () => LoadCertificateFile(file, password, thumbprint), o.AllowInsideApplicationData);
+        }
         var location = StoreLocationOf(o.CertificateStore);
-        return new ProductionClinicKeyRing(o.Directory, contentRoot, () => FindCertificate(thumbprint, location));
+        return new ProductionClinicKeyRing(o.Directory, contentRoot, () => FindCertificate(thumbprint, location), o.AllowInsideApplicationData);
     }
 
     public bool IsDevelopmentKey => false;
@@ -183,17 +190,50 @@ public sealed class ProductionClinicKeyRing : IClinicKeyRing
         return digits.Length is > 0 and < 10 && digits.All(char.IsAsciiDigit) && int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var v) ? v : 0;
     }
 
-    /// <summary>An absolute folder outside the application, its repository, wwwroot and App_Data; otherwise refused.</summary>
-    public static string CheckDirectory(string directory, string contentRoot)
+    /// <summary>
+    /// An absolute folder outside the application, its repository, wwwroot and App_Data; otherwise refused. With
+    /// <paramref name="allowInsideApplicationData"/> (HealthClinic:KeyRing:AllowInsideApplicationData, for hosts where the
+    /// application folder is the only writable place) a folder strictly inside the application's App_Data is accepted too.
+    /// </summary>
+    public static string CheckDirectory(string directory, string contentRoot, bool allowInsideApplicationData = false) =>
+        CheckLocation(directory, contentRoot, allowInsideApplicationData, "HealthClinic:KeyRing:Directory");
+
+    private static string CheckLocation(string path, string contentRoot, bool allowInsideApplicationData, string setting)
     {
-        if (string.IsNullOrWhiteSpace(directory) || !Path.IsPathFullyQualified(directory))
-            throw new InvalidOperationException("HealthClinic:KeyRing:Directory must be an absolute folder.");
-        var full = Path.GetFullPath(directory);
         var root = Path.GetFullPath(contentRoot);
+        // With the opt-in, a relative path (e.g. App_Data/clinic-keyring) is read from the application folder: a shared host's
+        // absolute site path is often not known. It must still end up strictly inside App_Data (checked below).
+        if (allowInsideApplicationData && !string.IsNullOrWhiteSpace(path) && !Path.IsPathRooted(path)) path = Path.Combine(root, path);
+        if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path))
+            throw new InvalidOperationException($"{setting} must be an absolute path.");
+        var full = Path.GetFullPath(path);
+        if (allowInsideApplicationData)
+        {
+            var appData = Path.Combine(root, "App_Data");
+            if (IsInside(full, appData) && !string.Equals(Path.TrimEndingDirectorySeparator(full), appData, StringComparison.OrdinalIgnoreCase))
+                return full;                                       // never served, never committed, never packaged
+        }
         var repository = System.IO.Directory.GetParent(root)?.Parent?.FullName ?? root;
         if (IsInside(full, root) || IsInside(full, repository))
-            throw new InvalidOperationException("HealthClinic:KeyRing:Directory must be outside the application and its repository.");
+            throw new InvalidOperationException(allowInsideApplicationData
+                ? $"{setting} must be inside the application's App_Data folder, or outside the application and its repository."
+                : $"{setting} must be outside the application and its repository.");
         return full;
+    }
+
+    /// <summary>The certificate from a .pfx file, private key in memory only; refused unless it has the configured thumbprint.</summary>
+    private static X509Certificate2 LoadCertificateFile(string path, string? password, string thumbprint)
+    {
+        if (!File.Exists(path)) throw new ClinicCryptoException("The key-ring certificate file was not found.");
+        X509Certificate2 certificate;
+        try { certificate = X509CertificateLoader.LoadPkcs12FromFile(path, password, X509KeyStorageFlags.EphemeralKeySet); }
+        catch (CryptographicException) { throw new ClinicCryptoException("The key-ring certificate file could not be opened (wrong password or damaged file)."); }
+        if (!string.Equals(certificate.Thumbprint, thumbprint, StringComparison.OrdinalIgnoreCase))
+        {
+            certificate.Dispose();
+            throw new ClinicCryptoException("The key-ring certificate file does not have the configured CertificateThumbprint.");
+        }
+        return certificate;
     }
 
     public static string NormaliseThumbprint(string thumbprint)
